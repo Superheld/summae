@@ -99,6 +99,67 @@ the inventory row that follows from it.
 and add whatever survives to `docs/gdpr-conformance.md` §1. **Built in the meantime: nothing** — the
 exceptions are named, guarded and pointed here.
 
+## IMPL-048 — the adapters agree on row order and stored bytes by coincidence, not by contract
+
+**Found 2026-08-30** while working out what it would take to run on a SQL database other than SQLite
+(`docs/proposals/language-neutral-core.md` §9).
+
+Two halves, one cause: **nothing declares what the storage layer has to guarantee**, so both engines
+satisfy the determinism invariants through details of SQLite that no document names.
+
+**Row order.** The Node repositories order by `ORDER BY rowid` in nine places — a column that exists
+in no other engine. PHP does something *different* at the same places: `accounts`, `partners` and
+`vouchers` carry **no `ORDER BY` at all** (SQL guarantees nothing about it; SQLite happens to return
+scan order), while `open_items` orders by `opened_at, id` and `assets` by `id`. Most of the
+divergence is absorbed downstream, because the projections and several repositories re-sort in
+application code — but `open_items.all()` and `assets.all()` are sorted in **neither** language's
+application code. They agree today only because UUIDv7 is time-ordered, so id order equals insertion
+order equals rowid.
+
+That matters because `journalExport` emits its `vouchers` and `partners` streams in repository order
+without sorting them itself (`journal-export.ts:65/72`, PHP identical) — byte identity of the
+normative export rests on two repository implementations having independently chosen the same sort.
+
+**Stored bytes.** `t.json()` / `$table->json()` maps to Postgres `json` (textual, safe) but to
+MySQL's native `JSON`, which is binary: it **reorders object keys and strips whitespace**. Since
+format 0.10 the cross-test compares the stored documents byte-exact, so on MySQL it would compare
+something the database rewrote. The audit hash chain is unaffected — `AuditRecord::hash` hashes the
+re-canonicalised parsed record, not the stored bytes — but the comparison is not.
+
+**What is already true, so the gap is bounded:** on SQLite both engines are correct and the
+cross-test proves it on 358 documents. Nothing is wrong in what ships. What is missing is the
+*contract* that makes it stay true off SQLite.
+
+**What would close it.** State the order rule — every `all()` returns a documented total order,
+established in application code, identical in both languages — and give it a contract test in both,
+the way `ExitCodesTest` guards the error catalogue. Pin the JSON columns to `text`. Both are small
+and neither waits on the engine question in the memo.
+
+## IMPL-049 — a posting is several statements and no transaction
+
+**Found 2026-08-30**, same reading as IMPL-048.
+
+There is no transaction anywhere in the stack: a grep over both adapters, both runners and both cores
+finds no `beginTransaction`, no `transaction`, no `BEGIN`. A `postVoucher` is a voucher insert, a
+journal insert, *n* open-item inserts and an audit insert as separate statements. A crash between
+them leaves a voucher without its entry, or an entry without its audit record — in books whose whole
+claim is that the journal is append-only and the trail complete.
+
+**Why it has not bitten:** against a local SQLite file, in one process, the window is small. It is
+also the only setup that ships. Against a network database it is an ordinary Tuesday, which is why
+this surfaced while asking about Postgres rather than before.
+
+**What is already true:** the sequence-number `unique(tenant_id, fiscal_year, sequence_number)` is a
+real defence against the one concurrency failure NF-6 names, and the audit hash chain makes a *missing*
+record visible after the fact (`auditTrailIntegrity` reports the break). Neither prevents the torn
+write; both mean it would not pass unnoticed.
+
+**What would close it — and why it is not an adapter fix.** The ports have no unit of work, so there
+is no seam an embedder could wrap either. A Laravel user can put `DB::transaction()` around a call;
+a Node user has nothing. Closing it means a concept at the port layer, in both languages, and it
+belongs with the bulk-load shape sketched in `docs/proposals/language-neutral-core.md` §10 — the
+reads are already bulk, and an explicit commit is what a write buffer would give for free.
+
 ## What is closed, and the pattern in it
 
 Everything else that stood here is in [`FINDINGS-CLOSED.md`](FINDINGS-CLOSED.md) with what was
