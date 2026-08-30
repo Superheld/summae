@@ -6,6 +6,7 @@ namespace Summae\Core\Policies\Projection;
 
 use Summae\Core\DomainError;
 use Summae\Core\Substrate\CalendarDate;
+use Summae\Core\Substrate\JsonNumber;
 
 /**
  * The legal forms a jurisdiction knows, and which one this tenant is (F-CORE-039).
@@ -77,15 +78,16 @@ final class LegalFormRegistry
             $resolution = is_array($form['resolution'] ?? null) ? $form['resolution'] : [];
             $bySizeClass = [];
             foreach (is_array($resolution['bySizeClass'] ?? null) ? $resolution['bySizeClass'] : [] as $size => $months) {
-                if (is_int($months)) {
-                    $bySizeClass[(string) $size] = $months;
+                $whole = JsonNumber::asInteger($months);
+                if ($whole !== null) {
+                    $bySizeClass[(string) $size] = $whole;
                 }
             }
             $forms[(string) $name] = [
                 'label' => is_string($form['label'] ?? null) ? $form['label'] : (string) $name,
                 'resolution' => [
                     'required' => ($resolution['required'] ?? null) === true,
-                    'deadlineMonths' => is_int($resolution['deadlineMonths'] ?? null) ? $resolution['deadlineMonths'] : null,
+                    'deadlineMonths' => JsonNumber::asInteger($resolution['deadlineMonths'] ?? null),
                     'basis' => is_string($resolution['basis'] ?? null) ? $resolution['basis'] : null,
                     'bySizeClass' => $bySizeClass,
                 ],

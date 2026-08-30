@@ -216,3 +216,9 @@ xx-12-constraint-applies-when
 xx-13-pack-version-ordering
 duplicate-vouchers
 account-validity
+
+# The adversarial-input pass of 2026-08-30 (IMPL-054…IMPL-060): inputs that were deliberately
+# wrong, and used to come back as a plausible answer instead of a refusal.
+parameter-contract-boundaries
+negative-unit-value
+gdpdu-control-character

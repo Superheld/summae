@@ -10,6 +10,7 @@ use Summae\Core\Port\DeferralRepository;
 use Summae\Core\Substrate\AccountNumber;
 use Summae\Core\Substrate\CalendarDate;
 use Summae\Core\Substrate\Currency;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\Uuid;
 use Summae\Laravel\Schema\SchemaInstaller;
@@ -79,8 +80,8 @@ final readonly class DatabaseDeferralRepository implements DeferralRepository
             /** @var array<string, mixed> $entryMoney */
             $entryMoney = is_array($entry['amount'] ?? null) ? $entry['amount'] : [];
             $plan[] = [
-                'fiscalYear' => is_int($entry['fiscalYear'] ?? null) ? $entry['fiscalYear'] : 0,
-                'period' => is_int($entry['period'] ?? null) ? $entry['period'] : 0,
+                'fiscalYear' => JsonNumber::integerOr($entry['fiscalYear'] ?? null, 0),
+                'period' => JsonNumber::integerOr($entry['period'] ?? null, 0),
                 'amount' => Hydrator::money($entryMoney, $this->currency),
             ];
         }
@@ -93,8 +94,8 @@ final readonly class DatabaseDeferralRepository implements DeferralRepository
             /** @var array<string, mixed> $entryMoney */
             $entryMoney = is_array($entry['amount'] ?? null) ? $entry['amount'] : [];
             $released[] = [
-                'fiscalYear' => is_int($entry['fiscalYear'] ?? null) ? $entry['fiscalYear'] : 0,
-                'period' => is_int($entry['period'] ?? null) ? $entry['period'] : 0,
+                'fiscalYear' => JsonNumber::integerOr($entry['fiscalYear'] ?? null, 0),
+                'period' => JsonNumber::integerOr($entry['period'] ?? null, 0),
                 'amount' => Hydrator::money($entryMoney, $this->currency),
                 'date' => CalendarDate::of(is_string($entry['date'] ?? null) ? $entry['date'] : '1970-01-01'),
                 'entryId' => Uuid::fromString($entry['entryId']),

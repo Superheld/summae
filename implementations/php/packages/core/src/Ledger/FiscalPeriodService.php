@@ -9,6 +9,7 @@ use Summae\Core\Port\FiscalYearRepository;
 use Summae\Core\Port\JournalRepository;
 use Summae\Core\Substrate\FiscalYear;
 use Summae\Core\Substrate\IdGenerator;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Period;
 
 /**
@@ -43,21 +44,16 @@ final readonly class FiscalPeriodService
         // empty and correct-looking instead of saying the year does not exist. A fiscal year is a
         // positive whole number; 2028.5 or -5 are caller mistakes, not values to round into shape.
         // JSON knows no int/float split: `2027.0` arrives as a float here and as a plain number
-        // in Node, so a whole-valued float counts as the same input in both languages.
-        $rawYear = $input['year'] ?? null;
+        // in Node, so a whole-valued float counts as the same input in both languages. The rule
+        // used to be written out here and nowhere else, which is how forty other reads went on
+        // using `is_int` (IMPL-054); it lives in `JsonNumber` now.
+        $rawYear = JsonNumber::asInteger($input['year'] ?? null);
 
-        // Bounded at 2^53-1 (Node's Number.isSafeInteger), not at PHP_INT_MAX: an int this side
-        // can hold but Node cannot represent exactly would be accepted here and rejected there —
-        // same input, different answer, which is the one thing the equivalence policy forbids.
-        if (is_float($rawYear) && $rawYear === floor($rawYear) && abs($rawYear) <= self::MAX_EXACT_INT) {
-            $rawYear = (int) $rawYear;
-        }
-
-        if (!is_int($rawYear) || $rawYear <= 0 || $rawYear > self::MAX_EXACT_INT) {
+        if ($rawYear === null || $rawYear <= 0 || $rawYear > self::MAX_EXACT_INT) {
             throw new DomainError(
                 'E_INPUT_INVALID',
                 'createFiscalYear requires "year" as a positive whole number',
-                ['year' => DomainError::rejectedValue($rawYear)],
+                ['year' => DomainError::rejectedValue($input['year'] ?? null)],
             );
         }
 
@@ -149,20 +145,21 @@ final readonly class FiscalPeriodService
 
     private function requireFiscalYear(mixed $year): FiscalYear
     {
-        $fiscalYear = is_int($year) ? $this->fiscalYears->byYear($year) : null;
+        $requested = JsonNumber::asInteger($year);
+        $fiscalYear = $requested === null ? null : $this->fiscalYears->byYear($requested);
 
         return $fiscalYear ?? throw new DomainError('E_PERIOD_UNKNOWN', sprintf(
             'Fiscal year %s is not created',
-            is_int($year) ? (string) $year : '?',
+            $requested === null ? '?' : (string) $requested,
         ));
     }
 
     /** @param array<string, mixed> $input */
     private function periodNumber(array $input): int
     {
-        $period = $input['period'] ?? null;
+        $period = JsonNumber::asInteger($input['period'] ?? null);
 
-        if (!is_int($period)) {
+        if ($period === null) {
             throw new DomainError('E_PERIOD_UNKNOWN', 'Period number missing');
         }
 

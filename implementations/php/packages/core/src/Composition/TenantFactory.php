@@ -19,6 +19,7 @@ use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\IdGenerator;
 use Summae\Core\Policies\Expansion\Tax\TaxCodeRegistry;
 use Summae\Core\Policies\Expansion\Tax\TaxProfile;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Tenant;
 
 /**
@@ -75,7 +76,7 @@ final readonly class TenantFactory
         $defaults = is_array($profile['defaults'] ?? null) ? $profile['defaults'] : [];
         $taxProfile = TaxProfile::fromData($defaults, $vatPeriods);
 
-        $currencyScale = is_int($packPolicy['currencyScale'] ?? null) ? $packPolicy['currencyScale'] : null;
+        $currencyScale = JsonNumber::asInteger($packPolicy['currencyScale'] ?? null);
         $granularity = is_string($packPolicy['taxRoundingGranularity'] ?? null)
             ? $packPolicy['taxRoundingGranularity']
             : 'perVoucher';
@@ -137,7 +138,7 @@ final readonly class TenantFactory
             $accountCount++;
         }
 
-        $year = is_int($input['firstFiscalYear'] ?? null) ? $input['firstFiscalYear'] : 0;
+        $year = JsonNumber::integerOr($input['firstFiscalYear'] ?? null, 0);
         if ($year > 0) {
             $tenant->fiscalYears->add(FiscalYear::create(
                 $tenant->ids->next(),

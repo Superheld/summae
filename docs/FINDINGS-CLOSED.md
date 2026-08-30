@@ -138,6 +138,14 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-050 the account subtype repertoire and the format disagreed | ✅ **RESOLVED 2026-08-30** — `AccountSubtype` carries a long note on why a closed list beats a free string, and `ACCOUNT_SUBTYPES` a docblock saying it is published because *"a claim nothing checks goes stale"*. Nothing checked either. Format 0.10 added `inventory` and `provision` to both engines and to both shipped packs, the CHANGELOG announced the growth *"from eleven to thirteen"*, and `format.schema.json` went on declaring **eleven** for two weeks with every gate green — 29 accounts in `de` and `us` carried a subtype the format did not know. Invisible because `$defs/module.data` is deliberately open (so pack modules are never held against `$defs/account`) and because the cross-test compares stored accounts between engines without validating them. Schema corrected and `AccountRepertoireTest`/`account-repertoire.test.ts` now hold both repertoires — **and their order**, which is reported to embeddings that build a select — against it in both languages. Found while working the app inbox's F-35, which asked for the smaller thing: `ACCOUNT_TYPES` is now exported beside `ACCOUNT_SUBTYPES` (PHP never had the gap — a native enum enumerates itself, which is why it went unnoticed on the side that erases) |
 | IMPL-051 no pack fixture has ever run against a database | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
 | IMPL-053 the two languages sort strings differently above the BMP | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
+| IMPL-054 PHP read a whole-valued float as "not an integer" at forty call sites | ✅ **RESOLVED 2026-08-30** — `api-parameters.json` says under `types.integer` that `2026` and `2026.0` are the same value and both are accepted; Node gets that from `Number.isInteger` and PHP does not. `Parameters::asInteger` was built to end the `is_int($x ?? null) ? $x : <default>` idiom and its own docblock said so; the migration reached eighteen call sites and stopped, leaving **forty**. The damage was never uniform: `closePeriod` closed the period in Node and raised `E_PERIOD_UNKNOWN` here, so one engine's books moved and the other's did not; `createVoucher` stored `economicYear` on one side of a shared database and dropped it on the other; `gdpduExport` fell back to *all years* here while Node exported the one asked for — over-disclosure on the data carrier handed to a tax auditor. The rule now has one home (`Substrate\JsonNumber`, importable from every layer) and `WholeNumberParityTest` greps the four source trees for the idiom with a reasoned exception list |
+| IMPL-055 a JSON object whose keys spell a list was booked as one | ✅ **RESOLVED 2026-08-30** — `json_decode($raw, true)` turns `{"0":a,"1":b}` into an array `array_is_list()` calls a list, so a posting whose `lines` arrived as a numeric-keyed object was **written here and refused by Node**: one engine had a journal entry with a sequence number in its `journalExport` manifest, the other had an empty ledger. It was order-dependent on top of that — `{"1":b,"0":a}` was correctly refused — so whether a voucher was booked depended on how the client sorted its JSON keys. Caught at the JSON boundary, where the distinction still exists (`Substrate\JsonInput`), and narrow on purpose: only the exact sequence `0…n-1` is ambiguous. The first version of the check was **inert**, because `get_object_vars` casts a numeric string key to an int and `"0" !== 0`; `JsonInputTest` pins that trap |
+| IMPL-056 the quantity was sign-checked and the unit value was not | ✅ **RESOLVED 2026-08-30** — `unitCost: "-12.50"` posted a stock position of −5,000.00: a negative asset with a matching entry on the change account, a loss the books had not incurred. `marketValue` had the same hole one field over, and it is the one that wins the lower-of-cost-or-market comparison. **Identical in both engines**, which is why nothing could see it — the cross-test and the shared oracle compare the two answers with each other, and both were the same wrong number. Zero stays legal (written-off stock is worth nothing, and nothing is not less than nothing), pinned by `negative-unit-value` |
+| IMPL-057 the CLI substituted a plausible default for a broken argument | ✅ **RESOLVED 2026-08-30** — three inline copies of the same three lines, each getting all three failure modes wrong the same way. `--input @typo.json` ran the operation on `{}` and answered `E_ENTRY_TOO_FEW_LINES`, a data error the caller did not have; `--params '[1,2]'` became `{}` in Node and returned `{"rows":[]}` with **exit 0**, a report for input the CLI never read; `--params '5'` left as `E_UNEXPECTED` plus a PHP `TypeError`. One door per language now (`JsonArgument` / `json-argument.ts`), byte-identical messages and exit codes, `rejectedValue` exported from the Node core so the `details` payload can match |
+| IMPL-058 the parameter contract stopped one step short, three times | ✅ **RESOLVED 2026-08-30** — `required: true` was declared on fifteen projections and enforced by nothing, because the validator walks the params the *caller sent* and a missing one is exactly what that cannot see: `trialBalance {}` was a complete, authoritative-looking, empty set of books and `journalExport {}` was the whole ledger. The `date` type checked the shape and left whether the date exists to `CalendarDate`, where `2026-02-30` detonated as a raw `InvalidValue` past the catalogue. And every `InvalidValue`/`CurrencyMismatch` from a value object left the dispatcher unclassified, so a 65-character account number reached the CLI as `E_UNEXPECTED`. All three are `E_INPUT_INVALID` now, in both languages; the contract file gained an `absentRequired` rule saying so |
+| IMPL-059 an out-of-range period came back as a plausible zero | ✅ **RESOLVED 2026-08-30** — `vatReturn {quarter: 9}` matched no entry and filed 0.00 in every box, while `month: 13` right beside it was refused: the same parameter family, two different readings. `quarter: 0` was worse, because 0 is the sentinel for *no quarter given* — an explicit zero silently meant the whole year. `trialBalance {throughPeriod: 0}` returned a complete, empty trial balance. Range-checked on **presence** now, so absence and zero cannot collapse; deliberately no upper bound on `throughPeriod`, because a fiscal year may have any number of periods and a number past the last one honestly means "all of them" |
+| IMPL-060 the JSON and XML output contracts were broken by unvalidated input | ✅ **RESOLVED 2026-08-30** — two limbs, one shape. On the **CLI**, an unknown flag left as an uncaught Symfony `RuntimeException` with a stack trace and exit **255** here and as commander's own line with exit 1 there; `init --dir` on a missing directory printed two raw PHP warnings and then `Call to undefined method Illuminate\Container\Container::basePath()`; a missing workspace was `E_UNEXPECTED`. On the **Z3 data carrier**, a control character in `mediaName` or the tenant name landed in `index.xml` raw — U+0000–U+0008, U+000B, U+000C and U+000E–U+001F are outside XML 1.0's grammar and have no escape, so the DTD-declared document handed to an auditor stopped being XML at that byte. Refused rather than stripped: dropping a character changes what the record says, in the one document whose point is to be a faithful copy |
+| IMPL-061 the conformance runner never closed a database connection | ✅ **RESOLVED 2026-08-30** — every fixture opened a fresh connection and the tenant held it for the whole run. Invisible against SQLite `:memory:`, where the database dies with the object; against Postgres each one is a **server-side client slot**. The suite had been sitting just under the default `max_connections` of 100, and three new fixtures pushed it over: the run died from fixture 182 onward with `sorry, too many clients already`, in a cascade that read as 32 unrelated failures. Closed at the start of the next fixture rather than the end of this one, because a fixture may build several tenants and nothing knows when the last is finished with. A leak whose symptom is "the suite is fine until it suddenly is not, at a size nobody chose" is worth closing rather than raising a limit for |
 | IMPL-052 PHP escaped the forward slash and Node did not | ✅ **RESOLVED 2026-08-30** — `JSON_UNESCAPED_SLASHES` was set in **two** of the ten PHP encode sites. The eight without it included the persistence hydrator, so on a shared database a stored string containing `/` came out as different bytes from the two engines, and every CLI output path, which is the documented surface. Exactly IMPL-046's shape (`[]` vs `{}`) and invisible for exactly its reason: no fixture had ever put a slash inside a stored string, so nothing compared the one byte that differed. The fixture that finally did was written for an *unrelated* app finding, and the cross-test caught it on its first run — 368 green, 1 red, on the string "Versicherungsprämie 2026/2027". RFC 8785 does not escape the solidus, so Node was right. Both flags now everywhere, and `JsonEncodingParityTest` greps the four source trees so the next `json_encode` cannot be added without them; its one exception (an encode/decode round trip whose bytes never leave the process) fails if it stops being one |
 
 SPEC-004, IMPL-008, the IMPL-005 remainder, IMPL-015 and IMPL-018 were all closed on 2026-08-16, and IMPL-019 +
@@ -2578,6 +2586,60 @@ straight into the column and read it back through a second tenant instance, whic
 adapter suites are for. `fehlerkatalog.md` and `abdeckung.md` now say that instead of listing it as
 the last real gap.
 
+
+## IMPL-054 to IMPL-060 — the adversarial-input pass — ✅ RESOLVED 2026-08-30
+
+**Found 2026-08-30** by sending deliberately wrong input at both engines before tagging 0.19.0, and
+closed the same day. Seven findings, and the reason they are written up together is that six of the
+seven are **one failure shape**: *a broken input came back as a plausible answer instead of a
+refusal.* An empty trial balance, a VAT return with 0.00 in every box, a report for parameters the
+CLI never read, a stock position of −5,000.00, a Z3 carrier containing every year instead of the one
+requested. None of them looks like a failure at the call site. That is what makes them worse than a
+crash, and it is why the pass was worth running at all.
+
+**Two of them wrote to the books differently in the two languages**, which is the top quality policy
+failing rather than a bug in one engine: IMPL-054's `closePeriod` moved one engine's period status
+and not the other's, and IMPL-055's numeric-keyed `lines` produced a journal entry here and an empty
+ledger there — with different `journalExport` manifest hashes, the artefact the whole determinism
+contract exists to keep identical. The individual entries are in the status table above.
+
+**Three of them were invisible to every existing gate for a reason worth naming**, because it
+recurs. IMPL-056 (the negative unit value) was *identical in both engines*, so the cross-test and
+the shared oracle — which compare the two answers with each other — agreed on the same wrong number.
+IMPL-058's `required` was declared in the contract, mirrored into both languages' constants, and
+compared against the file by a test that checks the **declaration** rather than the enforcement.
+And IMPL-054 could not be written as a fixture at all: `CanonicalJson` forbids floats outright, and
+in Node `JSON.parse('2026.0')` yields `2026` before any test can see it. **The one shape both shared
+test formats erase is the one shape the two languages disagreed about** — which is less a gap in the
+suite than the explanation for the whole family. Its test is therefore per-language
+(`WholeNumberInputTest` for the behaviour, `WholeNumberParityTest` for the idiom), the same way
+`JsonEncodingParityTest` guards only the side that can diverge.
+
+**Two things the pass changed that were not defects, and both are worth naming because they are
+decisions rather than fixes.** Enforcing `required` broke the SF-15 cross-test, whose oracle *is*
+`journalExport` without a fiscal year — the whole ledger across every year a fixture writes. Two
+readings were possible; the evidence picked one. The projection has always defined the absent case
+(`tables(null)`), `gdpduExport` declares the same parameter optional with the same meaning and an
+explicit comment, and a caller has depended on it for the life of the project. So the **declaration**
+was what was wrong, not fourteen call sites, and `journalExport.fiscalYear` is optional now with the
+reasoning written into the contract file. The second is IMPL-061: three more fixtures pushed the
+Postgres run past `max_connections`, which was not caused by this pass but was uncovered by it.
+
+**What was already true, so the exposure was bounded:** nothing here is reachable from the pack data
+or from a well-formed client. Every case needs a caller sending something the API does not accept —
+a float where an integer is meant, a JSON object where an array is declared, a negative price, a
+control character in a media name. What made them worth a release delay is that the library's answer
+to all of them was *yes*.
+
+**What the pass did not find, which is the other half of a hunt's value.** Money and decimals came
+back clean against both engines twice over — roughly thirty hostile amounts (`"1e5"`, `"-0.00"`,
+`"NaN"`, a 40-digit amount, fullwidth digits, U+2212 minus, mixed currency and scale across lines),
+plus an independent second run — and `brick/math` against `big.js` agreed byte for byte on every
+one, including the decimal-echo invariant that is the hardest case in the book. So did the book
+invariants (unbalanced entries, over-allocation, double finalize, an account outside its validity
+window), the string surface (NUL, control characters, RTL overrides, NFC vs NFD, 5,000 characters)
+and pack input (unknown pack, unresolvable version, manifest as an integer). A clean result there is
+worth recording precisely because nobody writes it down otherwise.
 
 ## IMPL-048 — the adapters agreed on row order and stored bytes by coincidence — ✅ RESOLVED 2026-08-30
 

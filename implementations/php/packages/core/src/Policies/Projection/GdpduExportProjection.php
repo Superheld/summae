@@ -12,6 +12,7 @@ use Summae\Core\Port\PartnerRepository;
 use Summae\Core\Port\VoucherRepository;
 use Summae\Core\Substrate\Clock;
 use Summae\Core\Substrate\Currency;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Timestamp;
 use Summae\Core\Substrate\Uuid;
 
@@ -88,7 +89,7 @@ final readonly class GdpduExportProjection
             ]);
         }
 
-        $fiscalYear = isset($params['fiscalYear']) && is_int($params['fiscalYear']) ? $params['fiscalYear'] : null;
+        $fiscalYear = JsonNumber::asInteger($params['fiscalYear'] ?? null);
         $tables = $this->tables($fiscalYear);
 
         $rendered = [];
@@ -184,8 +185,34 @@ final readonly class GdpduExportProjection
         return implode(self::RECORD_DELIMITER, $out) . self::RECORD_DELIMITER;
     }
 
-    private static function xmlText(string $value): string
+    /**
+     * XML 1.0 cannot represent most control characters **at all** — not raw, and not as an escape
+     * (IMPL-060). U+0000–U+0008, U+000B, U+000C and U+000E–U+001F are simply outside the grammar;
+     * only tab, newline and carriage return are allowed. A `mediaName` or a tenant name carrying
+     * one landed in `index.xml` verbatim and the file stopped being XML: every parser rejects it at
+     * that byte.
+     *
+     * That is worse here than almost anywhere else, because `index.xml` is the **DTD-declared data
+     * carrier** handed to a tax auditor (F-IO-012). An export that cannot be opened is not a
+     * partial answer, it is no answer — and it failed at the auditor's end rather than ours.
+     *
+     * Refused rather than stripped, and that is the whole decision: silently dropping a character
+     * changes what the books say the record was, in the one document whose point is to be a
+     * faithful copy. The refusal names the field so the caller can fix it at the source.
+     */
+    private static function xmlText(string $value, string $field): string
     {
+        foreach (preg_split('//u', $value, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $character) {
+            $code = mb_ord($character, 'UTF-8');
+            if ($code < 0x20 && $code !== 0x09 && $code !== 0x0A && $code !== 0x0D) {
+                throw new DomainError('E_INPUT_INVALID', sprintf(
+                    'gdpduExport: %s contains a control character XML cannot carry (U+%04X)',
+                    $field,
+                    $code,
+                ), ['field' => $field]);
+            }
+        }
+
         return str_replace(['&', '<', '>'], ['&amp;', '&lt;', '&gt;'], $value);
     }
 
@@ -409,12 +436,12 @@ final readonly class GdpduExportProjection
         $out[] = '<DataSet>';
         $out[] = '  <Version>1.0</Version>';
         $out[] = '  <DataSupplier>';
-        $out[] = '    <Name>' . self::xmlText($this->tenantName) . '</Name>';
-        $out[] = '    <Location>' . self::xmlText($this->tenantId->value) . '</Location>';
-        $out[] = '    <Comment>summae, exportiert ' . self::xmlText(Timestamp::canonical($this->clock->now())) . '</Comment>';
+        $out[] = '    <Name>' . self::xmlText($this->tenantName, 'the tenant name') . '</Name>';
+        $out[] = '    <Location>' . self::xmlText($this->tenantId->value, 'the tenant id') . '</Location>';
+        $out[] = '    <Comment>summae, exportiert ' . self::xmlText(Timestamp::canonical($this->clock->now()), 'the export timestamp') . '</Comment>';
         $out[] = '  </DataSupplier>';
         $out[] = '  <Media>';
-        $out[] = '    <Name>' . self::xmlText($mediaName) . '</Name>';
+        $out[] = '    <Name>' . self::xmlText($mediaName, '"mediaName"') . '</Name>';
         foreach ($tables as $table) {
             foreach ($this->tableXml($table) as $line) {
                 $out[] = $line;
@@ -438,9 +465,9 @@ final readonly class GdpduExportProjection
 
         $out = [];
         $out[] = '    <Table>';
-        $out[] = '      <URL>' . self::xmlText(self::text($table['url'] ?? null)) . '</URL>';
-        $out[] = '      <Name>' . self::xmlText(self::text($table['name'] ?? null)) . '</Name>';
-        $out[] = '      <Description>' . self::xmlText(self::text($table['description'] ?? null)) . '</Description>';
+        $out[] = '      <URL>' . self::xmlText(self::text($table['url'] ?? null), 'a table url') . '</URL>';
+        $out[] = '      <Name>' . self::xmlText(self::text($table['name'] ?? null), 'a table name') . '</Name>';
+        $out[] = '      <Description>' . self::xmlText(self::text($table['description'] ?? null), 'a table description') . '</Description>';
         $out[] = '      <UTF8 />';
         // Amounts are written the way summae stores them — a dot decimal and no grouping — so the
         // symbols are declared rather than left to the standard's German defaults, which would read
@@ -448,9 +475,9 @@ final readonly class GdpduExportProjection
         $out[] = '      <DecimalSymbol>.</DecimalSymbol>';
         $out[] = '      <DigitGroupingSymbol>,</DigitGroupingSymbol>';
         $out[] = '      <VariableLength>';
-        $out[] = '        <ColumnDelimiter>' . self::xmlText(self::COLUMN_DELIMITER) . '</ColumnDelimiter>';
+        $out[] = '        <ColumnDelimiter>' . self::xmlText(self::COLUMN_DELIMITER, 'the column delimiter') . '</ColumnDelimiter>';
         $out[] = '        <RecordDelimiter>&#13;&#10;</RecordDelimiter>';
-        $out[] = '        <TextEncapsulator>' . self::xmlText(self::TEXT_ENCAPSULATOR) . '</TextEncapsulator>';
+        $out[] = '        <TextEncapsulator>' . self::xmlText(self::TEXT_ENCAPSULATOR, 'the text encapsulator') . '</TextEncapsulator>';
         // The DTD requires every primary key BEFORE the ordinary columns, whatever their order in
         // the file: ((VariablePrimaryKey+, VariableColumn*) | (VariableColumn+)).
         foreach ($columns as $column) {
@@ -472,9 +499,9 @@ final readonly class GdpduExportProjection
         foreach ($foreignKeys as $key) {
             $out[] = '        <ForeignKey>';
             foreach ($key['columns'] as $name) {
-                $out[] = '          <Name>' . self::xmlText($name) . '</Name>';
+                $out[] = '          <Name>' . self::xmlText($name, 'a column name') . '</Name>';
             }
-            $out[] = '          <References>' . self::xmlText($key['references']) . '</References>';
+            $out[] = '          <References>' . self::xmlText($key['references'], 'a foreign key reference') . '</References>';
             $out[] = '        </ForeignKey>';
         }
         $out[] = '      </VariableLength>';
@@ -495,8 +522,8 @@ final readonly class GdpduExportProjection
 
         $out = [];
         $out[] = '        <' . $element . '>';
-        $out[] = '          <Name>' . self::xmlText(self::text($column['name'] ?? null)) . '</Name>';
-        $out[] = '          <Description>' . self::xmlText(self::text($column['description'] ?? null)) . '</Description>';
+        $out[] = '          <Name>' . self::xmlText(self::text($column['name'] ?? null), 'a column name') . '</Name>';
+        $out[] = '          <Description>' . self::xmlText(self::text($column['description'] ?? null), 'a column description') . '</Description>';
         if (($type['kind'] ?? '') === 'alphanumeric') {
             $out[] = '          <AlphaNumeric />';
         } elseif (($type['kind'] ?? '') === 'date') {

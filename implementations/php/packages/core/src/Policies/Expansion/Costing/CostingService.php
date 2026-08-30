@@ -17,6 +17,7 @@ use Summae\Core\Substrate\AccountType;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Exception\InvalidValue;
 use Summae\Core\Substrate\IdGenerator;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\PeriodRef;
 use Summae\Core\Substrate\Rational;
@@ -289,8 +290,8 @@ final class CostingService
     public function run(array $input): CostingRun
     {
         $this->applyPendingScheme();
-        $fiscalYear = is_int($input['fiscalYear'] ?? null) ? $input['fiscalYear'] : 0;
-        $period = is_int($input['period'] ?? null) ? $input['period'] : 0;
+        $fiscalYear = JsonNumber::integerOr($input['fiscalYear'] ?? null, 0);
+        $period = JsonNumber::integerOr($input['period'] ?? null, 0);
         $periodRef = new PeriodRef($fiscalYear, $period);
 
         // Primary-cost intake: expense lines with costCenter dimension.

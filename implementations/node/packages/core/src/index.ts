@@ -17,7 +17,11 @@ export { PeriodRef } from './substrate/period-ref.js';
 export { DimensionValue } from './substrate/dimension-value.js';
 
 // Fehler
-export { DomainError } from './domain-error.js';
+// `rejectedValue` travels with it: PHP carries the same helper as `DomainError::rejectedValue`, a
+// public static that every embedder there already has, while this side kept it module-private — so
+// an adapter or CLI on this side could not build the one detail field both languages must agree on
+// byte for byte. Same asymmetry as `ACCOUNT_TYPES` (IMPL-050), same fix.
+export { DomainError, rejectedValue } from './domain-error.js';
 
 // Ledger
 export {

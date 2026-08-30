@@ -15,6 +15,7 @@ use Summae\Core\Port\VoucherRepository;
 use Summae\Core\Substrate\Clock;
 use Summae\Core\Substrate\Exception\InvalidValue;
 use Summae\Core\Substrate\IdGenerator;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Uuid;
 
 /**
@@ -135,7 +136,7 @@ final readonly class PartnerService
             $name,
             $kind,
             is_string($input['vatId'] ?? null) ? $input['vatId'] : null,
-            is_int($input['paymentTermsDays'] ?? null) ? $input['paymentTermsDays'] : null,
+            JsonNumber::asInteger($input['paymentTermsDays'] ?? null),
             $accountNumbers,
             $address,
         );

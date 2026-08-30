@@ -9,6 +9,7 @@ use Summae\Core\Policies\Expansion\Assets\Asset;
 use Summae\Core\Policies\Expansion\Assets\AssetRoute;
 use Summae\Core\Port\AssetRepository;
 use Summae\Core\Substrate\AccountNumber;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Uuid;
@@ -150,7 +151,7 @@ final readonly class DatabaseAssetRepository implements AssetRepository
             $bookingMoney = is_array($booking['amount'] ?? null) ? $booking['amount'] : [];
 
             $depreciations[] = [
-                'planMonth' => is_int($booking['planMonth'] ?? null) ? $booking['planMonth'] : 0,
+                'planMonth' => JsonNumber::integerOr($booking['planMonth'] ?? null, 0),
                 'date' => Hydrator::date($booking['date'] ?? null) ?? throw new \RuntimeException('depreciation date missing'),
                 'amount' => Hydrator::money($bookingMoney, $this->currency),
                 'entryId' => Uuid::fromString(is_string($booking['entryId'] ?? null) ? $booking['entryId'] : ''),
@@ -169,7 +170,7 @@ final readonly class DatabaseAssetRepository implements AssetRepository
             Hydrator::money($cost, $this->currency),
             Hydrator::date($data['acquiredOn'] ?? null) ?? throw new \RuntimeException('acquiredOn missing'),
             AssetRoute::from(is_string($data['route'] ?? null) ? $data['route'] : 'capitalize'),
-            is_int($data['usefulLifeMonths'] ?? null) ? $data['usefulLifeMonths'] : null,
+            JsonNumber::asInteger($data['usefulLifeMonths'] ?? null),
             $schedule,
             Uuid::fromString(is_string($data['voucherId'] ?? null) ? $data['voucherId'] : ''),
             $depreciations,
@@ -183,9 +184,9 @@ final readonly class DatabaseAssetRepository implements AssetRepository
             is_string($data['depreciationMethod'] ?? null) ? $data['depreciationMethod'] : null,
             ($data['scheduleRevised'] ?? false) === true,
             $this->optionalMoney($data['specialDepreciationBudget'] ?? null),
-            is_int($data['specialDepreciationWindowEnd'] ?? null) ? $data['specialDepreciationWindowEnd'] : null,
-            is_int($data['totalUnits'] ?? null) ? $data['totalUnits'] : null,
-            is_int($data['reportedUnits'] ?? null) ? $data['reportedUnits'] : 0,
+            JsonNumber::asInteger($data['specialDepreciationWindowEnd'] ?? null),
+            JsonNumber::asInteger($data['totalUnits'] ?? null),
+            JsonNumber::integerOr($data['reportedUnits'] ?? null, 0),
             $originalSchedule,
         );
     }

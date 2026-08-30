@@ -12,6 +12,79 @@ versioning per SemVer (0.x: minor may break).
 
 ## Unreleased
 
+### An adversarial-input pass before 0.19.0 — seven findings, and six of them were the same shape
+
+Deliberately wrong input was sent at both engines before tagging. Seven defects came back
+(IMPL-054 … IMPL-060), and six share one failure shape: **a broken input came back as a plausible
+answer instead of a refusal.** An empty trial balance, a VAT return with 0.00 in every box, a report
+for parameters the CLI never read, a stock position of −5,000.00, a GoBD Z3 data carrier containing
+every year instead of the one requested. None of them looks like a failure at the call site.
+
+**Two wrote to the books differently in the two languages**, which is the top quality policy failing
+rather than a bug in one engine:
+
+- **`2026.0` was not an integer here and was one in Node** (IMPL-054). The parameter contract says
+  under `types.integer` that `2026` and `2026.0` are the same value and both are accepted; Node gets
+  that from `Number.isInteger` and PHP does not. `Parameters::asInteger` existed to end the old
+  `is_int(…) ? … : <default>` idiom and said so in its own docblock — the migration reached eighteen
+  call sites and stopped, leaving forty. `closePeriod` therefore closed the period in one engine and
+  raised `E_PERIOD_UNKNOWN` in the other, `createVoucher` stored `economicYear` on one side of a
+  shared database and dropped it on the other, and `gdpduExport` fell back to *all years* here while
+  Node exported the one asked for. The rule now has one home (`Substrate\JsonNumber`) and
+  `WholeNumberParityTest` greps for the idiom.
+- **A JSON object whose keys spell a list was booked as one** (IMPL-055). `{"0":a,"1":b}` becomes a
+  PHP list under `json_decode(…, true)`, so a posting sent that way was written here and refused by
+  Node — one engine with a journal entry in its manifest, the other with an empty ledger and
+  different content hashes. It was order-dependent too: `{"1":b,"0":a}` was correctly refused, so
+  whether a voucher was booked depended on how the client sorted its keys. Caught at the JSON
+  boundary now, where the distinction still exists.
+
+**The rest, in one line each:**
+
+- A **negative `unitCost`** posted a negative stock position with a matching entry on the change
+  account — the quantity was sign-checked and the unit value was not (IMPL-056).
+- The **CLI substituted `{}`** for a missing `@file`, a JSON array or a bare number, so a typo came
+  back as `E_ENTRY_TOO_FEW_LINES` and `--params '[1,2]'` produced a report with exit 0 (IMPL-057).
+- **`required: true` was declared on fifteen projections and enforced by nothing**, an impossible
+  date like `2026-02-30` passed the shape check and detonated later as a raw exception, and every
+  value-object refusal left the dispatcher unclassified as `E_UNEXPECTED` (IMPL-058).
+- **`quarter: 9` filed a return with 0.00 in every box** while `month: 13` beside it was refused, and
+  an explicit `quarter: 0` silently meant the whole year (IMPL-059).
+- An **unknown CLI flag** left as a stack trace with exit 255, `init --dir` on a missing directory
+  leaked a Laravel internal, and a **control character** in `mediaName` made `index.xml` — the
+  DTD-declared carrier handed to an auditor — stop being XML at that byte (IMPL-060).
+
+**Three were invisible to every existing gate, for reasons worth repeating.** The negative unit value
+was *identical in both engines*, so the cross-test and the shared oracle agreed on the same wrong
+number. `required` was declared, mirrored into both languages and compared against the contract file
+by a test that checks the declaration rather than the enforcement. And the whole-valued float
+**cannot be written as a fixture at all**: `CanonicalJson` forbids floats, and in Node
+`JSON.parse('2026.0')` yields `2026` before a test can see it — the one shape both shared test
+formats erase is the one shape the two languages disagreed about.
+
+**What the pass did NOT find is part of the result.** Money and decimals came back clean against both
+engines, twice, over roughly thirty hostile amounts — `"1e5"`, `"-0.00"`, `"NaN"`, a 40-digit amount,
+fullwidth digits, U+2212 minus, mixed currency and scale across lines — including the decimal-echo
+invariant where `brick/math` keeps scale and `big.js` normalises. So did the book invariants, the
+string surface and pack input.
+
+**Two decisions came out of the pass rather than two more fixes.** Enforcing `required` broke the
+SF-15 cross-test, whose oracle *is* `journalExport` without a fiscal year — the whole ledger across
+every year a fixture writes. The projection has always defined that absent case, `gdpduExport`
+declares the same parameter optional with the same meaning, and a caller has depended on it for the
+life of the project: so the **declaration** was wrong rather than fourteen call sites, and
+`journalExport.fiscalYear` is optional now with the reasoning in the contract file. And the three new
+fixtures pushed the Postgres run past `max_connections` (IMPL-061) — the runner opened a connection
+per fixture and closed none, which is invisible against SQLite `:memory:` and a server-side client
+slot against Postgres. The suite had been sitting just under the limit; it dies at 214 and now closes
+what it opens.
+
+New test data: `parameter-contract-boundaries`, `negative-unit-value` and `gdpdu-control-character`
+in the conformance suite, `WholeNumberInputTest` / `WholeNumberParityTest` / `JsonInputTest` /
+`JsonArgumentTest` / `CliErrorContractTest` per language, and an `absentRequired` rule in
+`api-parameters.json`.
+
+
 ### The order of a repository read is a contract now, not a property of SQLite (IMPL-048)
 
 Two adapters agreed on the order of every list they return, and nothing said they had to. Node

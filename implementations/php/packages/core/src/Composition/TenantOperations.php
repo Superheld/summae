@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Summae\Core\Composition;
 
 use Summae\Core\DomainError;
+use Summae\Core\Substrate\Exception\CurrencyMismatch;
+use Summae\Core\Substrate\Exception\InvalidValue;
 use Summae\Core\Ledger\AuditWriter;
 use Summae\Core\Policies\Projection\AccountSheetProjection;
 use Summae\Core\Policies\Projection\AssetRegisterProjection;
@@ -37,6 +39,7 @@ use Summae\Core\Policies\Projection\TrialBalanceProjection;
 use Summae\Core\Policies\Projection\UnfinalizedEntriesProjection;
 use Summae\Core\Policies\Projection\VatReturnProjection;
 use Summae\Core\Records\OpenItem;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\PostResult;
 use Summae\Core\Tenant;
@@ -67,6 +70,20 @@ final readonly class TenantOperations
         // declared type.
         OperationParameters::validate($op, $input);
 
+        try {
+            return $this->dispatchOperation($op, $input);
+        } catch (InvalidValue | CurrencyMismatch $e) {
+            throw self::asInputError($e, $op);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     *
+     * @return array<string, mixed>
+     */
+    private function dispatchOperation(string $op, array $input): array
+    {
         $tenant = $this->tenant;
         $ledger = $tenant->ledger;
 
@@ -93,7 +110,7 @@ final readonly class TenantOperations
             'defineDimensionValue' => $ledger->defineDimensionValue($input),
             'createFiscalYear' => [
                 'year' => $ledger->createFiscalYear($input)->year,
-                'periodCount' => count($tenant->fiscalYears->byYear(is_int($input['year'] ?? null) ? $input['year'] : 0)?->periods() ?? []),
+                'periodCount' => count($tenant->fiscalYears->byYear(JsonNumber::integerOr($input['year'] ?? null, 0))?->periods() ?? []),
             ],
             'createPartner' => $this->serialize($tenant->partnerService->create($input)),
             'deactivatePartner' => $this->serialize($tenant->partnerService->setStatus($input, 'inactive')),
@@ -161,12 +178,26 @@ final readonly class TenantOperations
      */
     public function project(string $name, array $params): array
     {
-        $tenant = $this->tenant;
-
         // The parameter contract is checked here, before routing: one place instead of one check
         // per projection, and the same place in both languages. Projections below therefore read
         // parameters that are either absent or of the declared type.
         ProjectionParameters::validate($name, $params);
+
+        try {
+            return $this->computeProjection($name, $params);
+        } catch (InvalidValue | CurrencyMismatch $e) {
+            throw self::asInputError($e, $name);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     *
+     * @return array<string, mixed>
+     */
+    private function computeProjection(string $name, array $params): array
+    {
+        $tenant = $this->tenant;
 
         return match ($name) {
             'accounts' => (new AccountsProjection($tenant->accounts))->compute($params),
@@ -372,4 +403,27 @@ final readonly class TenantOperations
         /** @var array<string, mixed> */
         return json_decode($json, true, 512, JSON_THROW_ON_ERROR);
     }
+
+    /**
+     * A value object refusing a value is a caller error, and it leaves as one (IMPL-058).
+     *
+     * `InvalidValue` and `CurrencyMismatch` are what the substrate throws when something it is
+     * handed cannot be the thing it is meant to be: `2026-02-30` is not a date, a 65-character
+     * string is not an account number, a settlement in USD is not an allocation against a EUR
+     * item. Every one of those is the caller's mistake — and every one of them used to leave the
+     * dispatcher as a **raw exception**, past the error catalogue, past the exit-code mapping, and
+     * out of the CLI as `E_UNEXPECTED` with a class name in it. `E_UNEXPECTED` means *summae failed
+     * to classify this*; it is a bug report, and a mistyped date is not one.
+     *
+     * Wrapped at the dispatcher rather than at each of the eighty handlers, for the same reason the
+     * parameter contract is validated here: one place, and the same place in both languages. The
+     * message is passed through untouched, because the value objects' messages are already
+     * mirrored word for word — that is what makes the two engines answer identically rather than
+     * merely both refusing.
+     */
+    private static function asInputError(\Throwable $e, string $operation): DomainError
+    {
+        return new DomainError('E_INPUT_INVALID', $e->getMessage(), ['operation' => $operation]);
+    }
+
 }

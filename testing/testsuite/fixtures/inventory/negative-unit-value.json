@@ -1,0 +1,96 @@
+{
+  "fixture": "negative-unit-value",
+  "description": "IMPL-056: the quantity was sign-checked and the unit value was not, so `unitCost: \"-12.50\"` posted a stock position of -5,000.00 — a negative asset with a matching entry on the change account, which is a loss the books had not incurred. Identical in both engines, which is why no cross-test and no shared oracle could see it: they compare the two answers with each other, and both were the same wrong number. A value per unit is a magnitude; the two halves of the same multiplication simply never got the same reading. `marketValue` runs through the same path and is checked here for the same reason.",
+  "covers": ["F-CORE-050"],
+  "setup": {
+    "tenant": { "name": "Bestand GmbH", "baseCurrency": "EUR" },
+    "accounts": [
+      { "number": "1120", "name": "Fertige Erzeugnisse", "type": "asset", "subtype": "inventory" },
+      { "number": "4100", "name": "Bestandsveränderungen", "type": "revenue" }
+    ],
+    "fiscalYears": [{ "year": 2026, "start": "2026-01-01", "end": "2026-12-31" }],
+    "ruleModules": {
+      "inventory": { "categories": [{ "account": "1120", "changeAccount": "4100" }] }
+    }
+  },
+  "steps": [
+    {
+      "op": "valuateInventory",
+      "input": {
+        "fiscalYear": 2026,
+        "period": 12,
+        "valuationDate": "2026-12-31",
+        "categories": [{ "account": "1120", "quantity": "400", "unitCost": "-12.50" }]
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID",
+        "comment": "Used to post: closingValue -5000.00, change -5000.00, posted true."
+      }
+    },
+    {
+      "op": "valuateInventory",
+      "input": {
+        "fiscalYear": 2026,
+        "period": 12,
+        "valuationDate": "2026-12-31",
+        "categories": [{ "account": "1120", "quantity": "400", "unitCost": "12.50", "marketValue": "-1.00" }]
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID",
+        "comment": "The same hole one field over: the lower of cost and market is taken, so a negative market value wins and lands on the balance sheet."
+      }
+    },
+    {
+      "op": "valuateInventory",
+      "input": {
+        "fiscalYear": 2026,
+        "period": 12,
+        "valuationDate": "2026-12-31",
+        "categories": [{ "account": "1120", "quantity": "-400", "unitCost": "12.50" }]
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID",
+        "comment": "The half that was already guarded, kept here so the pair is visible in one place."
+      }
+    },
+    {
+      "op": "valuateInventory",
+      "input": {
+        "fiscalYear": 2026,
+        "period": 12,
+        "valuationDate": "2026-12-31",
+        "categories": [{ "account": "1120", "quantity": "400", "unitCost": "0.00" }]
+      },
+      "expect": {
+        "result": { "posted": false, "version": 1 },
+        "comment": "Positive, and the boundary the guard must not cross: ZERO is a legitimate value — written-off stock is worth nothing, and nothing is not less than nothing. Nothing is posted because the change against an opening value of zero is zero."
+      }
+    },
+    {
+      "op": "valuateInventory",
+      "input": {
+        "fiscalYear": 2026,
+        "period": 12,
+        "valuationDate": "2026-12-31",
+        "categories": [{ "account": "1120", "quantity": "400", "unitCost": "12.50" }]
+      },
+      "expect": {
+        "result": { "posted": true, "version": 2 },
+        "comment": "Positive: an ordinary valuation still values."
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "inventoryValuation",
+      "params": {},
+      "expect": {
+        "valuations": [
+          { "version": 1, "categories": [{ "account": "1120", "closingValue": "0.00" }] },
+          { "version": 2, "categories": [{ "account": "1120", "closingValue": "5000.00" }] }
+        ],
+        "comment": "Only the two accepted runs are on the record — a refused valuation writes nothing."
+      }
+    }
+  ]
+}
