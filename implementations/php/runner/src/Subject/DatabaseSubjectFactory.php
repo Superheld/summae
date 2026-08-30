@@ -17,8 +17,31 @@ use Summae\Laravel\Schema\SchemaInstaller;
  */
 final class DatabaseSubjectFactory implements SubjectFactory
 {
+    /**
+     * The connections the CURRENT fixture opened, closed when the next one starts (IMPL-061).
+     *
+     * Every fixture gets a fresh connection and nothing ever closed one. Against SQLite
+     * `:memory:` that is invisible — the database dies with the object — but against Postgres each
+     * one is a **server-side client slot**, and the tenant holds the connection alive for the whole
+     * run. At 211 fixtures the suite sat just under the default `max_connections` of 100 open at
+     * once; three more fixtures pushed it over and the run died with `sorry, too many clients
+     * already` from fixture 182 onward, in a cascade that looked like 32 unrelated failures. A
+     * resource leak whose symptom is "the suite is fine until it suddenly is not, at a size nobody
+     * chose" is worth closing rather than raising a limit for.
+     *
+     * Closed at the START of the next fixture rather than at the end of this one, deliberately: a
+     * fixture may build SEVERAL tenants (the multi-tenant cases do), and each gets its own
+     * connection. Nothing here knows when the last one has been used, but the next `create()` is a
+     * point where all of them are certainly finished with.
+     *
+     * @var list<\Illuminate\Database\Connection>
+     */
+    private array $open = [];
+
     public function create(): Subject
     {
+        $this->closeOpenConnections();
+
         return new CoreSubject(function (string $name, mixed ...$args): Tenant {
             $connection = $this->freshConnection();
 
@@ -78,6 +101,17 @@ final class DatabaseSubjectFactory implements SubjectFactory
         SchemaInstaller::drop($schema);
         SchemaInstaller::create($schema);
 
+        $this->open[] = $connection;
+
         return $connection;
+    }
+
+    private function closeOpenConnections(): void
+    {
+        foreach ($this->open as $connection) {
+            $connection->disconnect();
+        }
+
+        $this->open = [];
     }
 }

@@ -8,6 +8,7 @@ use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Query\Builder;
 use Summae\Core\Records\AuditRecord;
 use Summae\Core\Port\AuditTrail;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Uuid;
 use Summae\Laravel\Schema\SchemaInstaller;
 
@@ -161,8 +162,8 @@ final readonly class DatabaseAuditTrail implements AuditTrail
 
         $count = (clone $query)->count();
 
-        $offset = max(0, is_int($criteria['offset'] ?? null) ? $criteria['offset'] : 0);
-        $limit = is_int($criteria['limit'] ?? null) ? $criteria['limit'] : null;
+        $offset = max(0, JsonNumber::integerOr($criteria['offset'] ?? null, 0));
+        $limit = JsonNumber::asInteger($criteria['limit'] ?? null);
 
         $page = $query->orderBy('seq');
 

@@ -27,6 +27,11 @@ import { DomainError, rejectedValue } from '../../domain-error.js';
  * cash-basis taxation or a reversal is involved, which is why it had to become a window here rather
  * than arithmetic there.
  */
+/** Was the parameter given at all? `0` is a sentinel here, so absence and zero must not collapse. */
+function present(value: unknown): boolean {
+  return value !== undefined && value !== null;
+}
+
 function inPeriod(date: CalendarDate, year: number, quarter: number, month: number): boolean {
   if (date.year() !== year) return false;
   if (month !== 0) return date.month() === month;
@@ -75,9 +80,20 @@ export class VatReturnProjection {
       });
     }
 
-    if (month !== 0 && (month < 1 || month > 12)) {
+    // Range-checked on PRESENCE, not on the resolved value (IMPL-059). `0` is the sentinel for
+    // "no month given", so an explicit `month: 0` used to mean the whole year — a caller asking for
+    // a period that does not exist got an authoritative-looking return for a different one. And
+    // `quarter` had no range check at all beside this one, so `quarter: 9` matched no entry and
+    // came back as a filing with 0.00 in every box: the plausible zero this contract exists to stop.
+    if (present(params.month) && (month < 1 || month > 12)) {
       throw new DomainError('E_INPUT_INVALID', 'vatReturn: "month" must be between 1 and 12', {
         month: rejectedValue(params.month),
+      });
+    }
+
+    if (present(params.quarter) && (quarter < 1 || quarter > 4)) {
+      throw new DomainError('E_INPUT_INVALID', 'vatReturn: "quarter" must be between 1 and 4', {
+        quarter: rejectedValue(params.quarter),
       });
     }
     const asOf = typeof params.asOf === 'string' ? CalendarDate.of(params.asOf) : null;

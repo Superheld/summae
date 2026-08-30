@@ -8,6 +8,7 @@ use Summae\Core\DomainError;
 use Summae\Core\Port\AccountRepository;
 use Summae\Core\Port\JournalRepository;
 use Summae\Core\Substrate\Currency;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\Side;
 
@@ -49,7 +50,9 @@ final readonly class CashJournalProjection
     public function compute(array $params): array
     {
         $fiscalYear = $params['fiscalYear'] ?? null;
-        if (!is_int($fiscalYear)) {
+        $fiscalYear = JsonNumber::asInteger($fiscalYear);
+
+        if ($fiscalYear === null) {
             throw new DomainError('E_INPUT_INVALID', 'cashJournal requires the parameter "fiscalYear"', [
                 'fiscalYear' => DomainError::rejectedValue($fiscalYear),
             ]);

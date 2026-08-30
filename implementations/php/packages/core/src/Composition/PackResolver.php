@@ -9,6 +9,7 @@ use Summae\Core\Policies\Expansion\Tax\TaxProfile;
 use Summae\Core\Substrate\AccountSubtype;
 use Summae\Core\Policies\Expansion\Tax\TaxMechanisms;
 use Summae\Core\Substrate\CanonicalJson;
+use Summae\Core\Substrate\JsonNumber;
 
 /**
  * Pack resolver (`resolvePack`) — pure resolution of a manifest against a
@@ -430,7 +431,7 @@ final class PackResolver
                         'legalForms.forms.' . (string) $name . ' without resolution.required (I9)',
                     );
                 }
-                if ($resolution['required'] === true && !is_int($resolution['deadlineMonths'] ?? null)) {
+                if ($resolution['required'] === true && JsonNumber::asInteger($resolution['deadlineMonths'] ?? null) === null) {
                     throw new DomainError(
                         'E_PACK_INCOHERENT',
                         'legalForms.forms.' . (string) $name . ' requires a resolution but names no deadline (I9)',
@@ -890,8 +891,8 @@ final class PackResolver
         if ($granularity === null || !in_array($granularity, self::TAX_GRANULARITIES, true)) {
             throw new DomainError('E_POLICY_INVALID', 'Invalid taxRoundingGranularity');
         }
-        $scale = $policy['currencyScale'] ?? null;
-        if (!is_int($scale) || $scale < 0 || $scale > 4) {
+        $scale = JsonNumber::asInteger($policy['currencyScale'] ?? null);
+        if ($scale === null || $scale < 0 || $scale > 4) {
             throw new DomainError('E_POLICY_INVALID', 'currencyScale outside 0–4');
         }
     }

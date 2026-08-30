@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Summae\Cli\Command;
 
 use Summae\Cli\ErrorOutput;
+use Summae\Cli\JsonArgument;
 use Summae\Cli\Workspace;
 use Summae\Core\Composition\TenantOperations;
 use Symfony\Component\Console\Command\Command;
@@ -62,15 +63,6 @@ final class OpCommand extends Command
      */
     private function payload(InputInterface $input): array
     {
-        $raw = $input->getOption('input');
-        $raw = is_string($raw) ? $raw : '{}';
-
-        if (str_starts_with($raw, '@')) {
-            $content = file_get_contents(substr($raw, 1));
-            $raw = is_string($content) ? $content : '{}';
-        }
-
-        /** @var array<string, mixed> */
-        return json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        return JsonArgument::read($input->getOption('input'), 'input');
     }
 }

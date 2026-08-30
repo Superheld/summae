@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Summae\Runner;
 
+use Summae\Core\Substrate\JsonInput;
+
 final class FixtureLoader
 {
     /**
@@ -24,7 +26,7 @@ final class FixtureLoader
 
         $raw = file_get_contents($file);
         /** @var array<string, mixed> $data */
-        $data = json_decode(is_string($raw) ? $raw : '{}', true, 512, JSON_THROW_ON_ERROR);
+        $data = JsonInput::decode(is_string($raw) ? $raw : '{}', 'fixture');
 
         $out = [];
         foreach (is_array($data['superseded'] ?? null) ? $data['superseded'] : [] as $entry) {

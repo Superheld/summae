@@ -12,6 +12,7 @@ use Summae\Core\Policies\Projection\UnappropriatedResult;
 use Summae\Core\Port\JournalRepository;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Exception\InvalidValue;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\Side;
 
@@ -72,7 +73,9 @@ final class ResultAppropriationService
         ['allocationAccount' => $allocationAccount, 'targets' => $offered] = $this->plug();
 
         $fiscalYear = $input['fiscalYear'] ?? null;
-        if (!is_int($fiscalYear)) {
+        $fiscalYear = JsonNumber::asInteger($fiscalYear);
+
+        if ($fiscalYear === null) {
             throw new DomainError(
                 'E_INPUT_INVALID',
                 'appropriateResult requires the parameter "fiscalYear"',

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Summae\Core\Policies\Projection;
 
 use Summae\Core\Port\CostingRunRepository;
+use Summae\Core\Substrate\JsonNumber;
 
 /**
  * Which costing runs exist (F-KLR-001).
@@ -35,8 +36,8 @@ final readonly class CostingRunsProjection
      */
     public function compute(array $params): array
     {
-        $fiscalYear = is_int($params['fiscalYear'] ?? null) ? $params['fiscalYear'] : null;
-        $period = is_int($params['period'] ?? null) ? $params['period'] : null;
+        $fiscalYear = JsonNumber::asInteger($params['fiscalYear'] ?? null);
+        $period = JsonNumber::asInteger($params['period'] ?? null);
 
         // all() is already sorted by period, then version — the order a reader of a period's history
         // wants, and the order the next version number comes from. Filtering keeps it.

@@ -20,6 +20,7 @@ use Summae\Core\Substrate\CalendarDate;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Exception\InvalidValue;
 use Summae\Core\Substrate\IdGenerator;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\Uuid;
 
@@ -392,7 +393,7 @@ final class ProvisionService
             return [$amount, null];
         }
 
-        $fromMonths = is_int($rule['fromMonths'] ?? null) ? $rule['fromMonths'] : 12;
+        $fromMonths = JsonNumber::integerOr($rule['fromMonths'] ?? null, 12);
         $months = self::monthsBetween($from, $dueDate);
 
         if ($months <= $fromMonths) {

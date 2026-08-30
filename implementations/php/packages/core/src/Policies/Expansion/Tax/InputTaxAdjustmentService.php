@@ -18,6 +18,7 @@ use Summae\Core\Substrate\CalendarDate;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Exception\InvalidValue;
 use Summae\Core\Substrate\IdGenerator;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\Uuid;
 
@@ -242,8 +243,8 @@ final class InputTaxAdjustmentService
             if (!is_array($period) || ($period['assetKind'] ?? null) !== $assetKind) {
                 continue;
             }
-            $years = $period['years'] ?? null;
-            if (is_int($years) && $years > 0) {
+            $years = JsonNumber::asInteger($period['years'] ?? null);
+            if ($years !== null && $years > 0) {
                 return $years;
             }
         }

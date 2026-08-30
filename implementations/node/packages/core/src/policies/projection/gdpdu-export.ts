@@ -104,7 +104,32 @@ function csv(columns: readonly Column[], rows: ReadonlyArray<ReadonlyArray<strin
   return [header, ...body].join(RECORD_DELIMITER) + RECORD_DELIMITER;
 }
 
-function xmlText(value: string): string {
+/**
+ * XML 1.0 cannot represent most control characters **at all** — not raw, and not as an escape
+ * (IMPL-060). U+0000–U+0008, U+000B, U+000C and U+000E–U+001F are simply outside the grammar; only
+ * tab, newline and carriage return are allowed. A `mediaName` or a tenant name carrying one landed
+ * in `index.xml` verbatim and the file stopped being XML: every parser rejects it at that byte.
+ *
+ * That is worse here than almost anywhere else, because `index.xml` is the **DTD-declared data
+ * carrier** handed to a tax auditor (F-IO-012). An export that cannot be opened is not a partial
+ * answer, it is no answer — and it failed at the auditor's end rather than ours.
+ *
+ * Refused rather than stripped, and that is the whole decision: silently dropping a character
+ * changes what the books say the record was, in the one document whose point is to be a faithful
+ * copy. The refusal names the field so the caller can fix it at the source.
+ */
+function xmlText(value: string, field: string): string {
+  for (const character of value) {
+    const code = character.codePointAt(0) ?? 0;
+    if (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) {
+      throw new DomainError(
+        'E_INPUT_INVALID',
+        `gdpduExport: ${field} contains a control character XML cannot carry (U+${code.toString(16).toUpperCase().padStart(4, '0')})`,
+        { field },
+      );
+    }
+  }
+
   return value
     .split('&').join('&amp;')
     .split('<').join('&lt;')
@@ -353,12 +378,12 @@ export class GdpduExportProjection {
     out.push('<DataSet>');
     out.push('  <Version>1.0</Version>');
     out.push('  <DataSupplier>');
-    out.push(`    <Name>${xmlText(this.tenantName)}</Name>`);
-    out.push(`    <Location>${xmlText(this.tenantId.value)}</Location>`);
-    out.push(`    <Comment>summae, exportiert ${xmlText(this.clock.now().toISOString())}</Comment>`);
+    out.push(`    <Name>${xmlText(this.tenantName, 'the tenant name')}</Name>`);
+    out.push(`    <Location>${xmlText(this.tenantId.value, 'the tenant id')}</Location>`);
+    out.push(`    <Comment>summae, exportiert ${xmlText(this.clock.now().toISOString(), 'the export timestamp')}</Comment>`);
     out.push('  </DataSupplier>');
     out.push('  <Media>');
-    out.push(`    <Name>${xmlText(mediaName)}</Name>`);
+    out.push(`    <Name>${xmlText(mediaName, '"mediaName"')}</Name>`);
     for (const table of tables) out.push(...this.tableXml(table));
     out.push('  </Media>');
     out.push('</DataSet>');
@@ -368,9 +393,9 @@ export class GdpduExportProjection {
   private tableXml(table: TableSpec): string[] {
     const out: string[] = [];
     out.push('    <Table>');
-    out.push(`      <URL>${xmlText(table.url)}</URL>`);
-    out.push(`      <Name>${xmlText(table.name)}</Name>`);
-    out.push(`      <Description>${xmlText(table.description)}</Description>`);
+    out.push(`      <URL>${xmlText(table.url, 'a table url')}</URL>`);
+    out.push(`      <Name>${xmlText(table.name, 'a table name')}</Name>`);
+    out.push(`      <Description>${xmlText(table.description, 'a table description')}</Description>`);
     out.push('      <UTF8 />');
     // Amounts are written the way summae stores them — a dot decimal and no grouping — so the
     // symbols are declared rather than left to the standard's German defaults, which would read
@@ -378,9 +403,9 @@ export class GdpduExportProjection {
     out.push('      <DecimalSymbol>.</DecimalSymbol>');
     out.push('      <DigitGroupingSymbol>,</DigitGroupingSymbol>');
     out.push('      <VariableLength>');
-    out.push(`        <ColumnDelimiter>${xmlText(COLUMN_DELIMITER)}</ColumnDelimiter>`);
+    out.push(`        <ColumnDelimiter>${xmlText(COLUMN_DELIMITER, 'the column delimiter')}</ColumnDelimiter>`);
     out.push('        <RecordDelimiter>&#13;&#10;</RecordDelimiter>');
-    out.push(`        <TextEncapsulator>${xmlText(TEXT_ENCAPSULATOR)}</TextEncapsulator>`);
+    out.push(`        <TextEncapsulator>${xmlText(TEXT_ENCAPSULATOR, 'the text encapsulator')}</TextEncapsulator>`);
     // The DTD requires every primary key BEFORE the ordinary columns, whatever their order in the
     // file: `((VariablePrimaryKey+, VariableColumn*) | (VariableColumn+))`.
     for (const column of table.columns.filter((c) => c.primaryKey === true)) {
@@ -391,8 +416,8 @@ export class GdpduExportProjection {
     }
     for (const key of table.foreignKeys ?? []) {
       out.push('        <ForeignKey>');
-      for (const name of key.columns) out.push(`          <Name>${xmlText(name)}</Name>`);
-      out.push(`          <References>${xmlText(key.references)}</References>`);
+      for (const name of key.columns) out.push(`          <Name>${xmlText(name, 'a column name')}</Name>`);
+      out.push(`          <References>${xmlText(key.references, 'a foreign key reference')}</References>`);
       out.push('        </ForeignKey>');
     }
     out.push('      </VariableLength>');
@@ -403,8 +428,8 @@ export class GdpduExportProjection {
   private columnXml(element: string, column: Column): string[] {
     const out: string[] = [];
     out.push(`        <${element}>`);
-    out.push(`          <Name>${xmlText(column.name)}</Name>`);
-    out.push(`          <Description>${xmlText(column.description)}</Description>`);
+    out.push(`          <Name>${xmlText(column.name, 'a column name')}</Name>`);
+    out.push(`          <Description>${xmlText(column.description, 'a column description')}</Description>`);
     if (column.type.kind === 'alphanumeric') {
       out.push('          <AlphaNumeric />');
     } else if (column.type.kind === 'date') {

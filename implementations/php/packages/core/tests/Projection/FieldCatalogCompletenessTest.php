@@ -96,7 +96,10 @@ final class FieldCatalogCompletenessTest extends TestCase
         $ops->execute('reverse', ['entryId' => $entryId, 'entryDate' => '2026-03-02']);
 
         /** @var array<string, mixed> $export */
-        $export = $ops->project('journalExport', []);
+        // `fiscalYear` is a declared REQUIRED parameter and enforced since IMPL-058; this call used
+        // to omit it and get the whole ledger, which was the same silent default the enforcement
+        // removed.
+        $export = $ops->project('journalExport', ['fiscalYear' => 2026]);
 
         return $export;
     }

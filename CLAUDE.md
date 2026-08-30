@@ -313,6 +313,19 @@ unnoticed (a misspelled field, an undeclared key, a routing gap). Five obligatio
 
 A contract surface without its own guard is a gate-gap finding, same as an untested requirement.
 
+**And there is a class of defect the shared formats cannot hold at all — know it before you reach for
+a fixture.** Both shared test formats round JSON through a serialiser, so anything the serialiser
+*erases* is invisible to them: `CanonicalJson` rejects floats outright, and `JSON.parse('2026.0')`
+yields `2026` in Node before any assertion runs. The whole-valued float was therefore unwriteable as
+a fixture **and** unwriteable as a CLI scenario — which is precisely why forty PHP call sites read it
+as "not an integer" for a year while Node accepted it, and why `closePeriod` moved one engine's books
+and not the other's (IMPL-054). The same holds for a JSON object whose keys spell a list, which
+`json_decode(…, true)` flattens on the PHP side (IMPL-055). **When the thing under test is how a
+language reads its own input, the test belongs beside that language** — `WholeNumberInputTest`,
+`JsonInputTest`, `JsonEncodingParityTest` — and a grep guard over the source trees is what keeps the
+idiom from creeping back. Reaching for a fixture there does not merely fail; it fails in a way that
+looks like the fixture format's problem.
+
 **GoBD claims are a census, not a slogan.** `docs/gobd-conformance.md` maps every GoBD obligation to
 one of three statuses — verified (naming the fixture/test), open (named and scoped), or not verifiable
 in a library (and therefore the embedding app's, collected in the summae-app repo's

@@ -27,8 +27,29 @@
  */
 export type ParameterType = 'integer' | 'string' | 'date' | 'boolean' | 'object' | 'array' | 'money';
 
-/** ISO calendar date, zoneless. Whether the date exists is `CalendarDate`'s business. */
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+/**
+ * ISO calendar date, zoneless — **and a date that exists** (IMPL-058).
+ *
+ * This used to be the shape alone, with a comment saying whether the date exists is
+ * `CalendarDate`'s business. It is, and that was exactly the problem: `2026-02-30` passed the
+ * parameter contract, reached a projection, and detonated in `CalendarDate` as a raw `InvalidValue`
+ * — past the catalogue, out of the CLI as `E_UNEXPECTED`. The contract is the place that answers
+ * "is this a date", so it answers the whole question here.
+ */
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function isCalendarDate(value: string): boolean {
+  const match = ISO_DATE.exec(value);
+  if (match === null) return false;
+
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  if (month < 1 || month > 12 || day < 1) return false;
+
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const lengths = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+  return day <= (lengths[month - 1] ?? 0);
+}
 
 /**
  * A whole number. JSON has no int/float split, so 2026 and 2026.0 are the same value and both
@@ -47,7 +68,7 @@ export function matchesParameterType(value: unknown, type: ParameterType): boole
     case 'string':
       return typeof value === 'string' && value !== '';
     case 'date':
-      return typeof value === 'string' && ISO_DATE.test(value);
+      return typeof value === 'string' && isCalendarDate(value);
     case 'boolean':
       return typeof value === 'boolean';
     case 'object':

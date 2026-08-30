@@ -81,7 +81,9 @@ function richExport(): Record<string, unknown> {
   // A reversal, so `reverses` on one entry and `reversedBy` on the other both carry a value.
   ops.execute('reverse', { entryId: entry.id as string, entryDate: '2026-03-02' });
 
-  return ops.project('journalExport', {}) as Record<string, unknown>;
+  // `fiscalYear` is a declared REQUIRED parameter and enforced since IMPL-058; this call used to
+  // omit it and get the whole ledger, which was the same silent default the enforcement removed.
+  return ops.project('journalExport', { fiscalYear: 2026 }) as Record<string, unknown>;
 }
 
 function keysIn(rows: Rows): string[] {

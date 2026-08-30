@@ -69,11 +69,25 @@ final readonly class VatReturnProjection
             );
         }
 
-        if ($month !== 0 && ($month < 1 || $month > 12)) {
+        // Range-checked on PRESENCE, not on the resolved value (IMPL-059). `0` is the sentinel for
+        // "no month given", so an explicit `month: 0` used to mean the whole year — a caller asking
+        // for a period that does not exist got an authoritative-looking return for a different one.
+        // And `quarter` had no range check at all beside this one, so `quarter: 9` matched no entry
+        // and came back as a filing with 0.00 in every box: the plausible zero this contract exists
+        // to stop.
+        if (self::present($params['month'] ?? null) && ($month < 1 || $month > 12)) {
             throw new DomainError(
                 'E_INPUT_INVALID',
                 'vatReturn: "month" must be between 1 and 12',
                 ['month' => DomainError::rejectedValue($params['month'] ?? null)],
+            );
+        }
+
+        if (self::present($params['quarter'] ?? null) && ($quarter < 1 || $quarter > 4)) {
+            throw new DomainError(
+                'E_INPUT_INVALID',
+                'vatReturn: "quarter" must be between 1 and 4',
+                ['quarter' => DomainError::rejectedValue($params['quarter'] ?? null)],
             );
         }
         $asOf = is_string($params['asOf'] ?? null) ? CalendarDate::of($params['asOf']) : null;
@@ -547,6 +561,12 @@ final readonly class VatReturnProjection
         }
 
         return $quarter === 0 || intdiv($date->month() - 1, 3) + 1 === $quarter;
+    }
+
+    /** Was the parameter given at all? `0` is a sentinel here, so absence and zero must not collapse. */
+    private static function present(mixed $value): bool
+    {
+        return $value !== null;
     }
 
 }

@@ -1,4 +1,5 @@
 import { DomainError } from '../domain-error.js';
+import { CurrencyMismatch, InvalidValue } from '../substrate/errors.js';
 import { Money } from '../substrate/money.js';
 import { AssetRegisterProjection } from '../policies/projection/asset-register.js';
 import { AssetScheduleProjection } from '../policies/projection/asset-schedule.js';
@@ -54,6 +55,14 @@ export class TenantOperations {
     // An operation below therefore reads inputs that are either absent or of the declared type.
     validateOperationInput(op, input);
 
+    try {
+      return this.dispatchOperation(op, input);
+    } catch (error) {
+      throw asInputError(error, op);
+    }
+  }
+
+  private dispatchOperation(op: string, input: Record<string, unknown>): Record<string, unknown> {
     const ledger = this.tenant.ledger;
 
     switch (op) {
@@ -186,12 +195,20 @@ export class TenantOperations {
   }
 
   project(name: string, params: Record<string, unknown>): Record<string, unknown> {
-    const tenant = this.tenant;
-
     // The parameter contract is checked here, before routing: one place instead of one check
     // per projection, and the same place in both languages. Projections below therefore read
     // parameters that are either absent or of the declared type.
     validateProjectionParams(name, params);
+
+    try {
+      return this.computeProjection(name, params);
+    } catch (error) {
+      throw asInputError(error, name);
+    }
+  }
+
+  private computeProjection(name: string, params: Record<string, unknown>): Record<string, unknown> {
+    const tenant = this.tenant;
 
     switch (name) {
       case 'trialBalance':
@@ -367,4 +384,31 @@ export class TenantOperations {
         throw new DomainError('E_NOT_IMPLEMENTED', `Projection "${name}" is not defined`);
     }
   }
+}
+
+/**
+ * A value object refusing a value is a caller error, and it leaves as one (IMPL-058).
+ *
+ * `InvalidValue` and `CurrencyMismatch` are what the substrate throws when something it is handed
+ * cannot be the thing it is meant to be: `2026-02-30` is not a date, a 65-character string is not
+ * an account number, a settlement in USD is not an allocation against a EUR item. Every one of
+ * those is the caller's mistake — and every one of them used to leave the dispatcher as a **raw
+ * exception**, past the error catalogue, past the exit-code mapping, and out of the CLI as
+ * `E_UNEXPECTED` with a class name in it. `E_UNEXPECTED` means *summae failed to classify this*;
+ * it is a bug report, and a mistyped date is not one.
+ *
+ * Wrapped at the dispatcher rather than at each of the eighty handlers, for the same reason the
+ * parameter contract is validated here: one place, and the same place in both languages. The
+ * message is passed through untouched, because the value objects' messages are already mirrored
+ * word for word — that is what makes the two engines answer identically rather than merely both
+ * refusing.
+ *
+ * A `DomainError` passes through unchanged: it has already classified itself.
+ */
+function asInputError(error: unknown, operation: string): unknown {
+  if (error instanceof InvalidValue || error instanceof CurrencyMismatch) {
+    return new DomainError('E_INPUT_INVALID', error.message, { operation });
+  }
+
+  return error;
 }

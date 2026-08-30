@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Summae\Core\Partner;
 
 use Summae\Core\Substrate\CanonicalJson;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Uuid;
 
 /**
@@ -101,13 +102,14 @@ final class Partner implements \JsonSerializable
         // is-int check meant an agreed payment term could be set and never taken back: neither null
         // nor an absent field removed it, and the two fields behaved differently with nothing
         // saying so.
-        if (
-            array_key_exists('paymentTermsDays', $input)
-            && (is_int($input['paymentTermsDays']) || $input['paymentTermsDays'] === null)
-            && $input['paymentTermsDays'] !== $this->paymentTermsDays
-        ) {
-            $changes['paymentTermsDays'] = ['from' => $this->paymentTermsDays, 'to' => $input['paymentTermsDays']];
-            $this->paymentTermsDays = $input['paymentTermsDays'];
+        if (array_key_exists('paymentTermsDays', $input)) {
+            $raw = $input['paymentTermsDays'];
+            $days = $raw === null ? null : JsonNumber::asInteger($raw);
+
+            if (($days !== null || $raw === null) && $days !== $this->paymentTermsDays) {
+                $changes['paymentTermsDays'] = ['from' => $this->paymentTermsDays, 'to' => $days];
+                $this->paymentTermsDays = $days;
+            }
         }
 
         // Create-only until now, which made a wrong account link permanent: the partner had to be

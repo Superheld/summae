@@ -23,6 +23,7 @@ use Summae\Core\Substrate\CalendarDate;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Exception\InvalidValue;
 use Summae\Core\Substrate\IdGenerator;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\PeriodRef;
 use Summae\Core\Substrate\Side;
@@ -89,8 +90,8 @@ final class InventoryService
      */
     public function valuate(array $input): array
     {
-        $fiscalYear = is_int($input['fiscalYear'] ?? null) ? $input['fiscalYear'] : null;
-        $period = is_int($input['period'] ?? null) ? $input['period'] : null;
+        $fiscalYear = JsonNumber::asInteger($input['fiscalYear'] ?? null);
+        $period = JsonNumber::asInteger($input['period'] ?? null);
 
         if ($fiscalYear === null || $period === null) {
             throw new DomainError(
@@ -188,8 +189,8 @@ final class InventoryService
      */
     public function valuationReport(array $params): array
     {
-        $fiscalYear = is_int($params['fiscalYear'] ?? null) ? $params['fiscalYear'] : null;
-        $period = is_int($params['period'] ?? null) ? $params['period'] : null;
+        $fiscalYear = JsonNumber::asInteger($params['fiscalYear'] ?? null);
+        $period = JsonNumber::asInteger($params['period'] ?? null);
 
         $rows = [];
         foreach ($this->valuations->all() as $valuation) {
@@ -288,6 +289,12 @@ final class InventoryService
 
         [$unitCost, $source] = $this->unitCost($raw, $index, $run, $producedQuantity);
         $marketValue = $this->optionalDecimal($raw['marketValue'] ?? null, sprintf('categories[%d].marketValue', $index));
+        if ($marketValue !== null && $marketValue->isNegative()) {
+            throw new DomainError('E_INPUT_INVALID', sprintf(
+                'valuateInventory: categories[%d] has a negative marketValue',
+                $index,
+            ), ['field' => 'categories', 'account' => $number]);
+        }
 
         $writtenDown = $marketValue !== null && $marketValue->isLessThan($unitCost);
         $unitValue = $writtenDown ? $marketValue : $unitCost;
@@ -324,6 +331,19 @@ final class InventoryService
     {
         $explicit = $this->optionalDecimal($raw['unitCost'] ?? null, sprintf('categories[%d].unitCost', $index));
         if ($explicit !== null) {
+            // Sign-checked like the quantity beside it, and for the same reason rather than a legal
+            // one: a value per unit is a magnitude, so a negative one is not a cheap stock, it is
+            // an arithmetic mistake. It used to be waved through (IMPL-056) and the product landed
+            // on the balance sheet as a negative asset with a matching entry on the change account
+            // — a loss the books had not incurred. The quantity was guarded from the day it was
+            // written; the two halves of the same multiplication simply never got the same reading.
+            if ($explicit->isNegative()) {
+                throw new DomainError('E_INPUT_INVALID', sprintf(
+                    'valuateInventory: categories[%d] has a negative unitCost',
+                    $index,
+                ), ['field' => 'categories']);
+            }
+
             return [$explicit, 'input'];
         }
 

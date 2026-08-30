@@ -17,6 +17,7 @@ use Summae\Core\Substrate\CalendarDate;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Exception\InvalidValue;
 use Summae\Core\Substrate\IdGenerator;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\Uuid;
 
@@ -94,7 +95,7 @@ final class DeferralService
             throw new DomainError('E_INPUT_INVALID', 'recognizeDeferral: amount must be positive', ['field' => 'amount']);
         }
 
-        $periods = is_int($input['periods'] ?? null) ? $input['periods'] : 0;
+        $periods = JsonNumber::integerOr($input['periods'] ?? null, 0);
         if ($periods < 1) {
             throw new DomainError(
                 'E_INPUT_INVALID',
@@ -104,8 +105,8 @@ final class DeferralService
             );
         }
 
-        $firstYear = is_int($input['firstFiscalYear'] ?? null) ? $input['firstFiscalYear'] : 0;
-        $firstPeriod = is_int($input['firstPeriod'] ?? null) ? $input['firstPeriod'] : 0;
+        $firstYear = JsonNumber::integerOr($input['firstFiscalYear'] ?? null, 0);
+        $firstPeriod = JsonNumber::integerOr($input['firstPeriod'] ?? null, 0);
         if ($firstYear < 1 || $firstPeriod < 1) {
             throw new DomainError(
                 'E_INPUT_INVALID',
@@ -179,8 +180,8 @@ final class DeferralService
      */
     public function runRelease(array $input): array
     {
-        $fiscalYear = is_int($input['fiscalYear'] ?? null) ? $input['fiscalYear'] : 0;
-        $period = is_int($input['period'] ?? null) ? $input['period'] : 0;
+        $fiscalYear = JsonNumber::integerOr($input['fiscalYear'] ?? null, 0);
+        $period = JsonNumber::integerOr($input['period'] ?? null, 0);
 
         if ($fiscalYear < 1 || $period < 1) {
             throw new DomainError(
