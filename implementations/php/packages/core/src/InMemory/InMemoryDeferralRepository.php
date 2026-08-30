@@ -23,6 +23,9 @@ final class InMemoryDeferralRepository implements DeferralRepository
 
     public function all(): array
     {
-        return $this->deferrals;
+        $deferrals = $this->deferrals;
+        usort($deferrals, static fn (Deferral $a, Deferral $b): int => $a->id->compareTo($b->id));
+
+        return $deferrals;
     }
 }

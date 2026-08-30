@@ -30,11 +30,11 @@ final class AuditSqlTest extends TestCase
 
     public function testPostgresReadsTheJsonPayloadWithTheArrowOperator(): void
     {
-        self::assertSame("payload->>'objectType' = ?", AuditSql::equals(true, 'objectType'));
-        self::assertSame("payload->>'action' = ?", AuditSql::equals(true, 'action'));
-        self::assertSame("payload->>'actor' = ?", AuditSql::equals(true, 'actor'));
-        self::assertSame("payload->>'objectId' = ?", AuditSql::equals(true, 'objectId'));
-        self::assertSame("substr(payload->>'at', 1, 10) >= ?", AuditSql::dateAtLeast(true));
-        self::assertSame("substr(payload->>'at', 1, 10) <= ?", AuditSql::dateAtMost(true));
+        self::assertSame("payload::json->>'objectType' = ?", AuditSql::equals(true, 'objectType'));
+        self::assertSame("payload::json->>'action' = ?", AuditSql::equals(true, 'action'));
+        self::assertSame("payload::json->>'actor' = ?", AuditSql::equals(true, 'actor'));
+        self::assertSame("payload::json->>'objectId' = ?", AuditSql::equals(true, 'objectId'));
+        self::assertSame("substr(payload::json->>'at', 1, 10) >= ?", AuditSql::dateAtLeast(true));
+        self::assertSame("substr(payload::json->>'at', 1, 10) <= ?", AuditSql::dateAtMost(true));
     }
 }

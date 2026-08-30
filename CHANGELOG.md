@@ -12,6 +12,57 @@ versioning per SemVer (0.x: minor may break).
 
 ## Unreleased
 
+### The order of a repository read is a contract now, not a property of SQLite (IMPL-048)
+
+Two adapters agreed on the order of every list they return, and nothing said they had to. Node
+ordered nine reads by `ORDER BY rowid` — a column that exists in no other engine, so those queries
+would not merely sort differently off SQLite, they would fail. PHP ordered three of the same reads
+by nothing at all and got scan order, which SQL guarantees nothing about. Most of it was absorbed
+downstream by re-sorting in application code, but `open_items.all()` and `assets.all()` were sorted
+in **neither** language's — they agreed because UUIDv7 is time-ordered, so id order happened to
+equal insertion order. `journalExport` emits its `vouchers` and `partners` streams in repository
+order and sorts nothing itself, so byte identity of the normative export rested on that coincidence.
+
+**The rule:** every read that answers with more than one record answers in a total order over
+domain values, established by the adapter **in its own code after hydration**, never by `ORDER BY`
+— a query without one promises nothing, and one over a text column sorts by the connection's
+collation. It sits on the ports in both languages, method by method, and three doc comments had to
+say what they meant: "in creation order", "in acquisition order" and "in the order they were
+recognised" are all **by ID**, because a store has no column for when an object was made. One
+deliberate exception, `AuditTrail.find`, which pages in the store and orders over the integer `seq`.
+
+**The guard makes the store adversarial**, because a test that merely checks the order would pass on
+SQLite regardless: `RepositoryOrderContractTest` / `repository-order-contract.test.ts` empty every
+`summae_*` table and re-insert the rows **backwards**, then demand thirteen reads come back
+unchanged — and read the audit trail back as a *chain* rather than a sorted list, since every record
+names its predecessor's hash.
+
+**The document columns are pinned to `text`.** `t.json()` / `$table->json()` is textual on SQLite
+and Postgres but binary on MySQL, where it reorders object keys and strips whitespace — and the
+cross-test has compared stored documents byte for byte since format 0.10. SQLite cannot be asked
+whether this holds (both spellings map to the same column there), so the guard records the schema
+**builder** itself and refuses a `json` call.
+
+**Pinning the type found a live Postgres defect:** nine fixtures crashed the moment
+`audit_log.payload` stopped being a `json` column, because `AuditSql`'s Postgres branch reads into
+the payload with `->>`, which needs a json value. That filter is SPEC-018 — the criteria travelling
+to the store so a screen's cost does not scale with the age of the books — so it stays, with a cast
+per row in the predicate where it is visible.
+
+**Also corrected, because a claim nothing checks goes stale:** the Node knex package advertised
+"better-sqlite3 / pg" in its description and in `implementations/node/CLAUDE.md`. There is no `pg`
+dependency, `sync-db.ts` hard-codes the `better-sqlite3` client, and the audit filter carries only
+the SQLite branch. The reason is structural — the core ports are synchronous and `pg` is async-only
+— and is now stated where the claim was.
+
+**One finding opened on the way (IMPL-053):** PHP compares strings with `strcmp` (UTF-8 byte =
+code-point order), Node with `<` (UTF-16 code-unit order). They agree across the whole BMP and
+disagree above it, so an astral character in an account number or a partner name would order
+`accounts.all()` and `partners.all()` differently in the two engines — on two streams whose bytes
+are hashed into the export manifest. The project solved exactly this once, deliberately, in
+`CanonicalJson`'s private `utf16SortKey`, and nowhere else.
+
+
 ### The app inbox, worked through — five defects fixed, three questions written down instead
 
 `docs/FINDINGS-APP.md` arrived on 2026-08-30: an embedding application's register of what it needed

@@ -211,8 +211,14 @@ the spike in §7 is how to find out what the other paradigm costs.
 ## 9. Found on the way — independent of this decision
 
 Three items surfaced while reading the adapters. They stand on their own and should not wait on §8;
-they are recorded as **IMPL-048** (items 1 and 2 — one cause) and **IMPL-049** (item 3) in
-[`../FINDINGS-OPEN.md`](../FINDINGS-OPEN.md).
+they were recorded as **IMPL-048** (items 1 and 2 — one cause) and **IMPL-049** (item 3).
+
+> **Items 1 and 2 were built on 2026-08-30** — the order rule below is now the contract on the ports
+> in both languages, guarded by a test that re-inserts every row backwards, and the document columns
+> are pinned to `text`. Full account in [`../FINDINGS-CLOSED.md`](../FINDINGS-CLOSED.md); it found
+> one thing this memo did not predict, namely that the audit filter's Postgres branch reads into the
+> payload with `->>` and therefore needed a cast the moment the column stopped being `json`. Item 3
+> is still open in [`../FINDINGS-OPEN.md`](../FINDINGS-OPEN.md).
 
 1. **Row order is portable only by coincidence.** Node's repositories use `ORDER BY rowid` in nine
    places — a column that does not exist outside SQLite. PHP does something different at the same

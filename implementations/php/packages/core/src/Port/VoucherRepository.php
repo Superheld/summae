@@ -13,6 +13,6 @@ interface VoucherRepository
 
     public function byId(Uuid $id): ?Voucher;
 
-    /** @return list<Voucher> sortiert nach ID */
+    /** @return list<Voucher> sorted by ID */
     public function all(): array;
 }

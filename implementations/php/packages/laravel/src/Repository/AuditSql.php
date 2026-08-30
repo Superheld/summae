@@ -22,6 +22,14 @@ namespace Summae\Laravel\Repository;
  * Why not columns: adding one is easy, filling it for rows that already exist is a data migration,
  * and neither language has a migration runner. An unfilled column would make the filter miss exactly
  * the history an audit is about, which is worse than no filter.
+ *
+ * **The Postgres strings cast (`payload::json`), and that cast is the format decision showing up in
+ * a query (IMPL-048).** `payload` is a `text` column on every engine, because the trail's bytes are
+ * compared between the two engines and MySQL's native `JSON` would rewrite them. Postgres's `->>`
+ * needs a json value rather than text, so the cast happens per row, in the predicate — one place,
+ * where it is visible, instead of a column type that silently changes what is stored. SQLite needs
+ * no cast: `json_extract` reads text and always did, which is why this was invisible until the
+ * column type was pinned.
  */
 final class AuditSql
 {
@@ -34,10 +42,10 @@ final class AuditSql
     {
         return $postgres
             ? match ($field) {
-                'objectType' => "payload->>'objectType' = ?",
-                'action' => "payload->>'action' = ?",
-                'actor' => "payload->>'actor' = ?",
-                default => "payload->>'objectId' = ?",
+                'objectType' => "payload::json->>'objectType' = ?",
+                'action' => "payload::json->>'action' = ?",
+                'actor' => "payload::json->>'actor' = ?",
+                default => "payload::json->>'objectId' = ?",
             }
             : match ($field) {
                 'objectType' => "json_extract(payload, '$.objectType') = ?",
@@ -56,7 +64,7 @@ final class AuditSql
     public static function dateAtLeast(bool $postgres): string
     {
         return $postgres
-            ? "substr(payload->>'at', 1, 10) >= ?"
+            ? "substr(payload::json->>'at', 1, 10) >= ?"
             : "substr(json_extract(payload, '$.at'), 1, 10) >= ?";
     }
 
@@ -64,7 +72,7 @@ final class AuditSql
     public static function dateAtMost(bool $postgres): string
     {
         return $postgres
-            ? "substr(payload->>'at', 1, 10) <= ?"
+            ? "substr(payload::json->>'at', 1, 10) <= ?"
             : "substr(json_extract(payload, '$.at'), 1, 10) <= ?";
     }
 }

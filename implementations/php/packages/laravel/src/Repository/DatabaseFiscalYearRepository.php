@@ -70,9 +70,11 @@ final readonly class DatabaseFiscalYearRepository implements FiscalYearRepositor
     {
         $years = [];
 
-        foreach ($this->table()->where('tenant_id', $this->tenantId->value)->orderBy('year')->get() as $row) {
+        foreach ($this->table()->where('tenant_id', $this->tenantId->value)->get() as $row) {
             $years[] = $this->hydrate($row);
         }
+
+        usort($years, static fn (FiscalYear $a, FiscalYear $b): int => $a->year <=> $b->year);
 
         return $years;
     }

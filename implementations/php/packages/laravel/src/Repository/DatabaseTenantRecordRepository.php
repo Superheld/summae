@@ -85,10 +85,7 @@ final readonly class DatabaseTenantRecordRepository implements TenantRecordRepos
      */
     public static function listTenants(ConnectionInterface $connection): array
     {
-        $rows = $connection->table(SchemaInstaller::PREFIX . 'tenants')
-            ->orderBy('name')
-            ->orderBy('id')
-            ->get();
+        $rows = $connection->table(SchemaInstaller::PREFIX . 'tenants')->get();
 
         $out = [];
         foreach ($rows as $row) {
@@ -99,6 +96,13 @@ final readonly class DatabaseTenantRecordRepository implements TenantRecordRepos
                 'baseCurrency' => is_string($row['base_currency'] ?? null) ? $row['base_currency'] : '',
             ];
         }
+
+        // Sorted here rather than in the query, like every repository read: `name` is a text column,
+        // so an `ORDER BY` over it would be the connection's collation talking (see the order
+        // contract on `AccountRepository`).
+        usort($out, static fn (array $a, array $b): int => $a['name'] !== $b['name']
+            ? strcmp($a['name'], $b['name'])
+            : strcmp($a['id'], $b['id']));
 
         return $out;
     }

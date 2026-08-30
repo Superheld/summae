@@ -198,6 +198,56 @@ describe('schema installer', () => {
     expect(db.hasColumn(table, 'valid_to')).toBe(true);
   });
 
+  /**
+   * IMPL-048: every document column is `text`, never a native JSON type.
+   *
+   * Asked of the installer rather than of the created SQLite tables, because SQLite cannot answer
+   * it: knex and Laravel both map `json` to a textual column there, so the two spellings are
+   * indistinguishable in the store the tests run against and differ only on MySQL — where the
+   * native type is binary and rewrites the document. So the builder itself is recorded: the fake
+   * below reports every table method the installer calls, and `json` may not be among them.
+   *
+   * PHP twin: `HydratorAndSchemaTest::testTheSchemaDeclaresNoNativeJsonColumn`.
+   */
+  it('declares no native JSON column', () => {
+    const calls: Array<{ table: string; method: string }> = [];
+    let current = '';
+
+    const chain: unknown = new Proxy({}, { get: () => () => chain });
+    const tableBuilder = new Proxy(
+      {},
+      {
+        get: (_target, property) => (): unknown => {
+          calls.push({ table: current, method: String(property) });
+          return chain;
+        },
+      },
+    );
+    const schemaBuilder = {
+      createTable(name: string, define: (t: unknown) => void): unknown {
+        current = name;
+        define(tableBuilder);
+        return schemaBuilder;
+      },
+      alterTable(name: string, define: (t: unknown) => void): unknown {
+        current = name;
+        define(tableBuilder);
+        return schemaBuilder;
+      },
+    };
+    const recorder = {
+      hasTable: (): boolean => false,
+      hasColumn: (): boolean => false,
+      schema: (build: (s: unknown) => unknown): void => void build(schemaBuilder),
+    };
+
+    installSchema(recorder as unknown as SyncDb);
+
+    expect(calls.filter((call) => /json/i.test(call.method))).toEqual([]);
+    // Proof the recorder actually saw the schema: the thirteen document columns are all `text`.
+    expect(calls.filter((call) => call.method === 'text').length).toBeGreaterThanOrEqual(13);
+  });
+
   it('makes the account number unique per tenant and not globally', () => {
     // The unique index is (tenant_id, number): two tenants must both be able to run a "1200",
     // and one tenant must not be able to run it twice.

@@ -65,9 +65,11 @@ final readonly class DatabaseAssetRepository implements AssetRepository
     {
         $assets = [];
 
-        foreach ($this->table()->where('tenant_id', $this->tenantId->value)->orderBy('id')->get() as $row) {
+        foreach ($this->table()->where('tenant_id', $this->tenantId->value)->get() as $row) {
             $assets[] = $this->hydrate($row);
         }
+
+        usort($assets, static fn (Asset $a, Asset $b): int => $a->id->compareTo($b->id));
 
         return $assets;
     }

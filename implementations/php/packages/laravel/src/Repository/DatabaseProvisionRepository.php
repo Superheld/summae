@@ -62,9 +62,11 @@ final readonly class DatabaseProvisionRepository implements ProvisionRepository
     {
         $provisions = [];
 
-        foreach ($this->table()->where('tenant_id', $this->tenantId->value)->orderBy('id')->get() as $row) {
+        foreach ($this->table()->where('tenant_id', $this->tenantId->value)->get() as $row) {
             $provisions[] = $this->hydrate($row);
         }
+
+        usort($provisions, static fn (Provision $a, Provision $b): int => $a->id->compareTo($b->id));
 
         return $provisions;
     }

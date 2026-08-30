@@ -156,11 +156,17 @@ export class InMemoryOpenItemRepository implements OpenItemRepository {
   }
 
   byOriginEntry(entryId: Uuid): OpenItem[] {
-    return this.items.filter((item) => item.originEntryId.equals(entryId));
+    return this.items
+      .filter((item) => item.originEntryId.equals(entryId))
+      .sort((a, b) =>
+        a.originLineIndex !== b.originLineIndex
+          ? a.originLineIndex - b.originLineIndex
+          : a.id.compareTo(b.id),
+      );
   }
 
   all(): OpenItem[] {
-    return [...this.items];
+    return [...this.items].sort((a, b) => a.id.compareTo(b.id));
   }
 }
 
@@ -293,7 +299,7 @@ export class InMemoryDeferralRepository implements DeferralRepository {
   save(_deferral: Deferral): void {}
 
   all(): Deferral[] {
-    return this.items;
+    return [...this.items].sort((a, b) => a.id.compareTo(b.id));
   }
 }
 
@@ -313,7 +319,7 @@ export class InMemoryProvisionRepository implements ProvisionRepository {
   }
 
   all(): Provision[] {
-    return this.items;
+    return [...this.items].sort((a, b) => a.id.compareTo(b.id));
   }
 }
 
@@ -333,6 +339,6 @@ export class InMemoryAssetRepository implements AssetRepository {
   }
 
   all(): Asset[] {
-    return [...this.items];
+    return [...this.items].sort((a, b) => a.id.compareTo(b.id));
   }
 }

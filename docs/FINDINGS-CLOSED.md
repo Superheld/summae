@@ -133,10 +133,11 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-045 the personal-data inventory stops at the exchange format | ✅ **RESOLVED 2026-08-29** — three fields on stored aggregates (`asset.name`, `provision.reason`, `deferral.reason`) were in neither §1 of the GDPR census nor `personalDataDescription`, because both lists had silently inherited the boundary of the *exchange* format. Added to both, once IMPL-046 made them declarable; the fixture that pinned the complete list is superseded by `personal-data-description-claims` on the same reading as `system-description-claims`, and the two lists now hold **each other** — the GDPR doc test compares the document's inventory with what the projection publishes, in both languages. Two neighbours stay open on purpose: whether an account name belongs in the inventory (§7 row 7) and the two columnar stores (IMPL-047) |
 | IMPL-046 five persisted record kinds are a shared format no oracle covers | ✅ **RESOLVED 2026-08-29, format 0.10** — six `$defs` (`asset`, `assetState`, `costingRun`, `provision`, `deferral`, `inventoryValuation`), a `## v0.10` section, and two new guards: the cross-test now compares **the stored documents themselves** between the two engines and validates each against the schema (358 documents), and `PersistedDocumentContractTest`/`persisted-document-contract.test.ts` hold every table the adapter creates against a declared document type. **The first run found a real defect** — PHP encoded an empty map as `[]`, Node as `{}`, so two engines on one database wrote two different documents; same idiom as `auditRecord.changes`, same fix. Two columnar tables stay declared-by-exception (IMPL-047) |
 | IMPL-047 two persisted stores are columnar and undeclared | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
-| IMPL-048 the adapters agree on row order and stored bytes by coincidence | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
+| IMPL-048 the adapters agree on row order and stored bytes by coincidence | ✅ **RESOLVED 2026-08-30** — the order of a repository read is a contract now, stated on the ports in both languages and established in application code after hydration, never by `ORDER BY`. Nine Node reads ordered by `rowid`; three PHP reads ordered by nothing; `open_items.all()` and `assets.all()` were sorted in **neither** language's application code and agreed only because UUIDv7 is time-ordered. `RepositoryOrderContractTest` / `repository-order-contract.test.ts` make the store adversarial — every `summae_*` table emptied and re-inserted backwards, so SQLite's scan order is the exact opposite of the documented one — and thirteen reads plus the audit chain have to come back unchanged. The document columns are pinned to `text` (MySQL's native `JSON` is binary and reorders keys), guarded by recording the schema builder itself, since SQLite maps both spellings to the same column and cannot answer the question. **Pinning the type found a live Postgres defect the memo had not predicted:** the audit filter reads into the payload with `->>`, which needs a json value, so nine fixtures crashed on Postgres the moment the column stopped being one — `AuditSql` casts per row now, in the predicate, where it is visible |
 | IMPL-049 a posting is several statements and no transaction | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
 | IMPL-050 the account subtype repertoire and the format disagreed | ✅ **RESOLVED 2026-08-30** — `AccountSubtype` carries a long note on why a closed list beats a free string, and `ACCOUNT_SUBTYPES` a docblock saying it is published because *"a claim nothing checks goes stale"*. Nothing checked either. Format 0.10 added `inventory` and `provision` to both engines and to both shipped packs, the CHANGELOG announced the growth *"from eleven to thirteen"*, and `format.schema.json` went on declaring **eleven** for two weeks with every gate green — 29 accounts in `de` and `us` carried a subtype the format did not know. Invisible because `$defs/module.data` is deliberately open (so pack modules are never held against `$defs/account`) and because the cross-test compares stored accounts between engines without validating them. Schema corrected and `AccountRepertoireTest`/`account-repertoire.test.ts` now hold both repertoires — **and their order**, which is reported to embeddings that build a select — against it in both languages. Found while working the app inbox's F-35, which asked for the smaller thing: `ACCOUNT_TYPES` is now exported beside `ACCOUNT_SUBTYPES` (PHP never had the gap — a native enum enumerates itself, which is why it went unnoticed on the side that erases) |
 | IMPL-051 no pack fixture has ever run against a database | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
+| IMPL-053 the two languages sort strings differently above the BMP | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
 | IMPL-052 PHP escaped the forward slash and Node did not | ✅ **RESOLVED 2026-08-30** — `JSON_UNESCAPED_SLASHES` was set in **two** of the ten PHP encode sites. The eight without it included the persistence hydrator, so on a shared database a stored string containing `/` came out as different bytes from the two engines, and every CLI output path, which is the documented surface. Exactly IMPL-046's shape (`[]` vs `{}`) and invisible for exactly its reason: no fixture had ever put a slash inside a stored string, so nothing compared the one byte that differed. The fixture that finally did was written for an *unrelated* app finding, and the cross-test caught it on its first run — 368 green, 1 red, on the string "Versicherungsprämie 2026/2027". RFC 8785 does not escape the solidus, so Node was right. Both flags now everywhere, and `JsonEncodingParityTest` greps the four source trees so the next `json_encode` cannot be added without them; its one exception (an encode/decode round trip whose bytes never leave the process) fails if it stops being one |
 
 SPEC-004, IMPL-008, the IMPL-005 remainder, IMPL-015 and IMPL-018 were all closed on 2026-08-16, and IMPL-019 +
@@ -2576,6 +2577,69 @@ from *outside*: another runtime, a restore, a hand edit. The tests therefore wri
 straight into the column and read it back through a second tenant instance, which is what the
 adapter suites are for. `fehlerkatalog.md` and `abdeckung.md` now say that instead of listing it as
 the last real gap.
+
+
+## IMPL-048 — the adapters agreed on row order and stored bytes by coincidence — ✅ RESOLVED 2026-08-30
+
+**Found 2026-08-30** while working out what it would take to run on a SQL database other than SQLite
+(`docs/proposals/language-neutral-core.md` §9), and closed the same day. Two halves, one cause:
+nothing declared what the storage layer had to guarantee, so both engines satisfied the determinism
+invariants through details of SQLite that no document named.
+
+**What was actually there.** Node ordered nine reads by `ORDER BY rowid` — a column that exists in
+no other engine, so those queries would not merely sort differently off SQLite, they would *fail*.
+PHP did something different at the same places: `accounts`, `partners` and `vouchers` carried no
+`ORDER BY` at all and got scan order, which SQL guarantees nothing about. Most of the divergence was
+absorbed downstream, because the projections and several repositories re-sort in application code —
+`accounts`, `vouchers` and `partners` all had their `usort`/`.sort` on both sides — but
+`open_items.all()` and `assets.all()` were sorted in **neither** language's application code. They
+agreed because UUIDv7 is time-ordered, so id order equalled insertion order equalled rowid. That is
+a property of a generator, not of a port, and `journalExport` emits its `vouchers` and `partners`
+streams in repository order without sorting them itself.
+
+**The rule that closed it.** Every read answering with more than one record answers in a total order
+over domain values, established by the adapter in its own code after hydration. The orders sit on
+the ports — `packages/core/src/port.ts` and `Port/AccountRepository.php` carry the same block, and
+each interface names its own order. Three doc comments had to change to say what they meant: "in
+creation order", "in acquisition order" and "in the order they were recognised" are all **by ID**,
+because a store has no column for when an object was made. The in-memory adapters were sorted to
+match, which is the part that makes the two adapter sets comparable at all.
+
+**The guard is the interesting half.** A test that writes books and checks the order proves nothing
+here: SQLite would have returned them in the right order anyway. So the store is made adversarial —
+every `summae_*` table is emptied and re-inserted **backwards**, so scan order is the exact opposite
+of the documented one, and then thirteen reads have to come back byte-identical to what they were
+before. The audit trail is checked as a *chain* rather than as a sorted list, because every record
+names its predecessor's hash: a trail read out of order does not look wrong, it stops verifying.
+Reverting a single `usort` fails it, which was checked rather than assumed.
+
+The setup sharpens it by accident and it is worth naming: the adapter suite builds tenants on a
+`FixedClock`, so every UUIDv7 in those books shares a timestamp and differs only in its random tail.
+Insertion order and id order genuinely diverge there — the one place in either suite where they do.
+
+**The second half: `text`, not `json`.** `t.json()` / `$table->json()` maps to Postgres `json`
+(textual, safe) but to MySQL's native `JSON`, which is binary: it reorders object keys and strips
+whitespace. Since format 0.10 the cross-test compares the stored documents byte for byte, so on
+MySQL it would have been comparing the database's rewrite. All thirteen document columns are `text`
+now. SQLite cannot be asked whether this holds — knex and Laravel both map `json` to a textual
+column there — so the guard records the **schema builder itself**: a fake table builder reports
+every method the installer calls, and `json` may not be among them.
+
+**Pinning the type found a defect the memo had only predicted in the abstract.** Nine fixtures
+crashed on Postgres the moment `audit_log.payload` stopped being a `json` column: `AuditSql`'s
+Postgres branch reads into the payload with `->>`, which needs a json value rather than text
+(SQLite's `json_extract` never cared, which is why nothing showed). The filter is not decoration —
+it is SPEC-018, the criteria travelling to the store so a screen's cost does not scale with the age
+of the books. `AuditSql` casts per row now (`payload::json->>'…'`), in the predicate, where the cost
+and the reason are both visible, rather than by giving the column a type that silently rewrites what
+is stored.
+
+**What this did not fix, and was not the place to.** The Node adapter has no Postgres support at all
+— `sync-db.ts` hard-codes the `better-sqlite3` client, there is no `pg` dependency, and the audit
+filter carries only the SQLite branch. The reason is real and already written down (the synchronous
+ports; `language-neutral-core.md` §10), but the package description and `implementations/node/CLAUDE.md`
+both advertised "better-sqlite3 / pg". Those two claims are corrected here, because a claim nothing
+checks goes stale — the same sentence IMPL-050 was about.
 
 
 ## IMPL-044 — the language-neutral API spec was held against nothing — ✅ RESOLVED 2026-08-29

@@ -68,9 +68,13 @@ final readonly class DatabaseOpenItemRepository implements OpenItemRepository
 
         foreach ($this->table()
             ->where('tenant_id', $this->tenantId->value)
-            ->where('origin_entry_id', $entryId->value)->orderBy('origin_line_index')->get() as $row) {
+            ->where('origin_entry_id', $entryId->value)->get() as $row) {
             $items[] = $this->hydrate($row);
         }
+
+        usort($items, static fn (OpenItem $a, OpenItem $b): int => $a->originLineIndex !== $b->originLineIndex
+            ? $a->originLineIndex <=> $b->originLineIndex
+            : $a->id->compareTo($b->id));
 
         return $items;
     }
@@ -79,9 +83,11 @@ final readonly class DatabaseOpenItemRepository implements OpenItemRepository
     {
         $items = [];
 
-        foreach ($this->table()->where('tenant_id', $this->tenantId->value)->orderBy('opened_at')->orderBy('id')->get() as $row) {
+        foreach ($this->table()->where('tenant_id', $this->tenantId->value)->get() as $row) {
             $items[] = $this->hydrate($row);
         }
+
+        usort($items, static fn (OpenItem $a, OpenItem $b): int => $a->id->compareTo($b->id));
 
         return $items;
     }

@@ -33,14 +33,22 @@ final class InMemoryOpenItemRepository implements OpenItemRepository
 
     public function byOriginEntry(Uuid $entryId): array
     {
-        return array_values(array_filter(
+        $items = array_values(array_filter(
             $this->items,
             static fn (OpenItem $item): bool => $item->originEntryId->equals($entryId),
         ));
+        usort($items, static fn (OpenItem $a, OpenItem $b): int => $a->originLineIndex !== $b->originLineIndex
+            ? $a->originLineIndex <=> $b->originLineIndex
+            : $a->id->compareTo($b->id));
+
+        return $items;
     }
 
     public function all(): array
     {
-        return $this->items;
+        $items = $this->items;
+        usort($items, static fn (OpenItem $a, OpenItem $b): int => $a->id->compareTo($b->id));
+
+        return $items;
     }
 }
