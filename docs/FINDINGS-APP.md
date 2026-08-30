@@ -33,15 +33,43 @@ darunter.
 | **F-40** | ✅ **gebaut** | `nothingDue` neben `alreadyRun`. `alreadyRun` behält seine Bedeutung — ein append-only Fixture pinnt es für genau euren Fall und erklärt in Prosa, was das Flag nicht sagen konnte |
 
 Die drei, die keine Defekte sind, stehen mit Optionen, Kosten und Empfehlung in
-`docs/proposals/app-inbox-questions.md`. Zwei Befunde über **summae selbst** sind beim Abarbeiten
-angefallen und stehen in unserem eigenen Register: **IMPL-050** (geschlossen) und **IMPL-051**
-(offen).
+`docs/proposals/app-inbox-questions.md`. **Drei** Befunde über summae selbst sind beim Abarbeiten
+angefallen und stehen in unserem eigenen Register: **IMPL-050** und **IMPL-052** (geschlossen),
+**IMPL-051** (offen).
+
+> **Verweise in den Antwortblöcken sind summae-seitige Pfade** — `docs/proposals/…`,
+> `testing/testsuite/fixtures/…`, `IMPL-nnn`. Sie liegen im summae-Repo, nicht bei euch. Eure eigenen
+> Pfade (`gateway/bootstrap.ts`, `src/kontrollen/pruefungen.ts`, `agent/vorschlag.ts`) stammen aus
+> eurem Text und sind unverändert.
 
 **Was diese acht Einträge zusammen gezeigt haben** und was keiner von ihnen einzeln sagt: sechs der
 acht waren nur zu finden, weil jemand *zwei Antworten derselben Bibliothek nebeneinandergelegt* hat
 — zwei Auswertungen, eine Auswertung gegen ihre eigene Deklaration, ein Pack gegen den Mandanten,
 den es konfiguriert. Genau das ist die Methode, die euer Schlussabschnitt unten für den nächsten
-Durchgang empfiehlt. Sie stimmt.
+Durchgang empfiehlt. Sie stimmt. **Und sie hat auf unserer Seite genauso funktioniert:** IMPL-052
+— PHP escapte `/` als `\/`, Node nicht, also verschiedene Bytes aus zwei Engines auf einer geteilten
+Datenbank — fiel auf, weil eine Fixture, die wir für **F-37** geschrieben haben, zufällig
+„Versicherungsprämie 2026/2027" enthielt. Der erste String mit Schrägstrich in einem gespeicherten
+Feld, den es je gab. Euer Befund über Aufzählungswerte hat einen Kodierungsdefekt gefunden.
+
+### Was ihr auf eurer Seite ändern könnt
+
+Nicht müsst — die Anwendung läuft mit allem, was sie heute tut. Das ist die Liste dessen, was jetzt
+überflüssig oder besser geworden ist:
+
+| | Bei euch | Was jetzt geht |
+|---|---|---|
+| **F-34** | die wiederkehrende Prüfung in `src/kontrollen/pruefungen.ts`, die Pack-Regeln gegen `tenantConfiguration` hält | kann weg — sie räumt sich, wie ihr geschrieben habt, selbst weg. **Oder behaltet sie:** sie hätte IMPL-051 gefunden, und das ist noch offen |
+| **F-35** | die handkopierte Typenliste in `agent/vorschlag.ts` | `ACCOUNT_TYPES` importieren. Damit ist auch der `income`/`revenue`-Fehlschlag strukturell weg, nicht nur repariert |
+| **F-37** | Vorschlagsformulare, die Statuswerte selbst kennen müssen | `PROVISION_STATUSES`, `DEFERRAL_STATUSES`, `DEFERRAL_KINDS` sind exportiert, mit `parse…` daneben. Und der Agent bekommt jetzt eine echte Absage statt einer leeren Liste |
+| **F-40** | die Meldung, die beide Lesarten nennt (*„der Lauf war schon, oder für diese Periode stand nichts an"*) | darf präzise werden: `nothingDue` sagt, welche |
+| **F-33** | ihr lest `gapWarnings` schon (seit F-28) | dieselbe Liste trägt jetzt einen zweiten `reason`. Beim Rendern nicht auf `tax_account_without_tax_code` filtern |
+| **F-36** | der handgeschriebene Satz in `LIESMICH.txt` über die fehlenden Kostenstellen | `notProvided` sagt es jetzt selbst — ihr könnt es rendern statt schreiben |
+| **F-39** | nichts | Pack-Refresh auf `de@2026.17` bringt den Namen. **Die Kontenzahl ändert sich nicht**, eure gepinnten Zählungen bleiben |
+| **F-38** | nichts | unverändert; eure Schirm-Annahme (Formulare nur bei Status ≠ `settled`) bleibt richtig |
+
+**Version:** noch nicht veröffentlicht. Es ist der nächste Minor nach 0.18.0 — additiv bis auf die
+Pack-Umbenennung, also `^0.19.0`, sobald er draußen ist. Bis dahin ist hier nichts für euch zu tun.
 
 ---
 
