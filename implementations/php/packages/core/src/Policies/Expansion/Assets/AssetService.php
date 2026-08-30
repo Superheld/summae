@@ -875,6 +875,7 @@ final class AssetService
         $period = is_int($input['period'] ?? null) ? $input['period'] : null;
 
         $entriesCreated = 0;
+        $anythingWasDue = false;
         $total = Money::zero($this->baseCurrency);
 
         foreach ($this->assets->all() as $asset) {
@@ -896,13 +897,19 @@ final class AssetService
             // yearly amount and runs the book value below zero. Once, and only once, per asset.
             $this->rebaseAfterSpecialWindow($asset, $fiscalYear);
 
-            [$months, $amount] = $period === null
+            [$months, $amount, $alreadyBooked] = $period === null
                 ? $this->yearTarget($asset, $fiscalYear)
                 : $this->monthTarget($asset, $fiscalYear, $period);
+
+            if ($alreadyBooked) {
+                $anythingWasDue = true;
+            }
 
             if ($months === [] || $amount->isZero()) {
                 continue;
             }
+
+            $anythingWasDue = true;
 
             $bookingDate = $this->bookingDate($asset, $fiscalYear, $period, $months);
 
@@ -941,8 +948,19 @@ final class AssetService
             ]);
         }
 
+        // Two states used to come back under one name (app finding F-40): "the period is done" and
+        // "there was never anything here". An operator told the first hooks the period off; if in
+        // truth no asset was ever capitalised, or the plan starts in a different period, that is
+        // precisely the moment to look. The caller cannot tell them apart on its own — "was there
+        // anything?" is the question this run just answered.
+        //
+        // `alreadyRun` KEEPS its meaning ("this run created nothing"), because that is what every
+        // existing fixture pins — pool-reduced-on-disposal pins it for a period in which the asset
+        // was gone and explains in prose what the flag could not say. Widening the answer is
+        // additive; redefining the flag would rewrite a contract, which is not what a finding gets
+        // to do.
         if ($entriesCreated === 0) {
-            return ['alreadyRun' => true, 'entriesCreated' => 0];
+            return ['alreadyRun' => true, 'nothingDue' => !$anythingWasDue, 'entriesCreated' => 0];
         }
 
         return [
@@ -975,7 +993,11 @@ final class AssetService
      * Year target: all open plan months of the calendar year; amount =
      * yearly allocation (month weights per year) minus what is already booked.
      *
-     * @return array{0: list<int>, 1: Money}
+     * The third element says WHY nothing is open when nothing is: true = every month of this
+     * year is already booked, false = this asset has no month here at all. Two different answers
+     * that `runDepreciation` used to report under one word (app finding F-40).
+     *
+     * @return array{0: list<int>, 1: Money, 2: bool}
      */
     private function yearTarget(Asset $asset, int $fiscalYear): array
     {
@@ -987,7 +1009,7 @@ final class AssetService
         }
 
         if (!isset($monthsByYear[$fiscalYear])) {
-            return [[], Money::zero($this->baseCurrency)];
+            return [[], Money::zero($this->baseCurrency), false];
         }
 
         if ($asset->scheduleIsAuthoritative()) {
@@ -1005,7 +1027,7 @@ final class AssetService
             $yearAmounts = $asset->acquisitionCost->allocate(...$weights);
             $yearIndex = array_search($fiscalYear, $years, true);
             if ($yearIndex === false) {
-                return [[], Money::zero($this->baseCurrency)];
+                return [[], Money::zero($this->baseCurrency), false];
             }
             $yearAmount = $yearAmounts[$yearIndex];
         }
@@ -1024,18 +1046,24 @@ final class AssetService
 
         $amount = $yearAmount->subtract($bookedAmount);
 
-        if ($openMonths === [] || !$amount->isPositive()) {
-            return [[], Money::zero($this->baseCurrency)];
+        if ($openMonths === []) {
+            return [[], Money::zero($this->baseCurrency), true];
         }
 
-        return [$openMonths, $amount];
+        if (!$amount->isPositive()) {
+            return [[], Money::zero($this->baseCurrency), false];
+        }
+
+        return [$openMonths, $amount, false];
     }
 
     /**
      * Month target: the plan month that falls in (fiscalYear, period) —
      * amount from the flat monthly schedule (determinismus.md §2).
      *
-     * @return array{0: list<int>, 1: Money}
+     * Third element as in `yearTarget`: already booked, or never due here.
+     *
+     * @return array{0: list<int>, 1: Money, 2: bool}
      */
     private function monthTarget(Asset $asset, int $fiscalYear, int $period): array
     {
@@ -1055,13 +1083,13 @@ final class AssetService
             }
 
             if ($asset->isMonthBooked($planMonth)) {
-                return [[], Money::zero($this->baseCurrency)];
+                return [[], Money::zero($this->baseCurrency), true];
             }
 
-            return [[$planMonth], $asset->monthlySchedule[$planMonth - 1]];
+            return [[$planMonth], $asset->monthlySchedule[$planMonth - 1], false];
         }
 
-        return [[], Money::zero($this->baseCurrency)];
+        return [[], Money::zero($this->baseCurrency), false];
     }
 
     /**

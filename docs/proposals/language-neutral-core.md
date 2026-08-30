@@ -212,7 +212,7 @@ the spike in §7 is how to find out what the other paradigm costs.
 
 Three items surfaced while reading the adapters. They stand on their own and should not wait on §8;
 they are recorded as **IMPL-048** (items 1 and 2 — one cause) and **IMPL-049** (item 3) in
-[`../../FINDINGS-OPEN.md`](../../FINDINGS-OPEN.md).
+[`../FINDINGS-OPEN.md`](../FINDINGS-OPEN.md).
 
 1. **Row order is portable only by coincidence.** Node's repositories use `ORDER BY rowid` in nine
    places — a column that does not exist outside SQLite. PHP does something different at the same

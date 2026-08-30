@@ -116,6 +116,13 @@ final readonly class GdpduExportProjection
                     . ' back as content for the embedding to write.',
                 'Document images. The carrier holds the bookkeeping data and the voucher REFERENCE; the voucher'
                     . " files themselves are the archive's, as everywhere else in summae.",
+                'Dimensions on the posting line (cost centres and the like). journalExport carries them and'
+                    . ' journal.csv does not. Whether a dimension belongs on this carrier at all is an open'
+                    . ' question rather than an oversight — it is argued in docs/proposals/app-inbox-questions.md,'
+                    . ' because the answer is about what a jurisdiction asks of a data carrier and does not belong'
+                    . ' in this file. What is not defensible either way is silence: the field exists in the source,'
+                    . ' disappears in this mapping, and a reader comparing the two is entitled to be told which.'
+                    . ' If they are asked for, journalExport has them.',
             ],
         ];
     }

@@ -20,6 +20,22 @@ export const DEFERRED_INCOME = 'deferredIncome';
 /** The closed vocabulary — a third kind would be a third direction of posting. */
 export const DEFERRAL_KINDS: readonly string[] = [PREPAID_EXPENSE, DEFERRED_INCOME];
 
+export function parseDeferralKind(value: unknown): string | null {
+  return typeof value === 'string' && DEFERRAL_KINDS.includes(value) ? value : null;
+}
+
+/**
+ * Whether the item still has something to release. Two values, derived rather than stored —
+ * `isSettled()` is the whole definition — and published for the reason `parseDeferralKind` is:
+ * `deferralRegister` filters on this word, and an unfiltered word must not read as an empty
+ * register (app finding F-37).
+ */
+export const DEFERRAL_STATUSES: readonly string[] = ['open', 'settled'];
+
+export function parseDeferralStatus(value: unknown): string | null {
+  return typeof value === 'string' && DEFERRAL_STATUSES.includes(value) ? value : null;
+}
+
 function key(fiscalYear: number, period: number): string {
   return `${String(fiscalYear).padStart(4, '0')}-${String(period).padStart(2, '0')}`;
 }

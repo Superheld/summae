@@ -160,7 +160,7 @@ copy collapsed into one). Alongside them live the machine-readable spec parts th
 change is a *new* fixture, never a quiet edit to an existing one — an edited fixture rewrites
 what the contract always said, and every implementation that agreed with the old expectation
 silently becomes "wrong" retroactively. Contradiction between spec/fixture/model → **do not
-guess, do not bend the fixture**, but document it in the repo-root `FINDINGS-OPEN.md` and
+guess, do not bend the fixture**, but document it in `docs/FINDINGS-OPEN.md` and
 continue building with the next most plausible behavior. **One register for both implementations,
 split by state:** `FINDINGS-OPEN.md` holds what is *open* and is kept short enough to read whole;
 `FINDINGS-CLOSED.md` holds what is decided, in full, plus the status table. Closing a finding
@@ -201,7 +201,7 @@ defect nobody could repair without leaving the repository first.
   (`30-anforderungen/funktional.md`, areas CORE/TAX/AST/KLR/IO/**PACK**/**RP**) · **`NF-n[.n]`**
   non-functional requirement (`30-anforderungen/nicht-funktional.md`) · **`SF-nn`** standard case
   (`30-anforderungen/lieferumfang.md`) · **`SPEC-nnn` / `SPEC-Cnn` / `IMPL-nnn`** findings
-  (repo-root `FINDINGS-OPEN.md` open / `FINDINGS-CLOSED.md` decided). Until 2026-08-23 the findings
+  (`docs/FINDINGS-OPEN.md` open / `docs/FINDINGS-CLOSED.md` decided). Until 2026-08-23 the findings
   ran as `F-0xx`/`NF-0xx`, which a reader — and a grep — could tell from the requirements only by a
   leading zero or a missing area word; the mapping is at the top of `FINDINGS-OPEN.md`. A new series
   gets its own word, not a number range.

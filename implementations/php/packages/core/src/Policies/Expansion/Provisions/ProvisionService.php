@@ -315,7 +315,23 @@ final class ProvisionService
      */
     public function register(array $params): array
     {
-        $status = is_string($params['status'] ?? null) ? $params['status'] : null;
+        // A word this engine does not know used to filter everything away and return an EMPTY
+        // register — the same shape `openItems` was fixed for, one level worse: an empty list of
+        // receivables looks like a filter, an empty provision register reads as "this business has
+        // none". `asOf` was already type-checked and the parameter NAMES were already closed; only
+        // the vocabulary of this one value was not (app finding F-37).
+        $status = null;
+        if (($params['status'] ?? null) !== null) {
+            $raw = $params['status'];
+            $status = is_string($raw) && in_array($raw, Provision::statuses(), true) ? $raw : null;
+            if ($status === null) {
+                throw new DomainError(
+                    'E_INPUT_INVALID',
+                    'provisionRegister: "status" must be "open" or "settled"',
+                    ['status' => DomainError::rejectedValue($raw)],
+                );
+            }
+        }
         $asOf = $this->optionalDate($params['asOf'] ?? null, 'asOf');
 
         $rows = [];

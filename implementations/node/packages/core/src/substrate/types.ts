@@ -18,14 +18,25 @@ export function isBalanceCarrying(type: AccountType): boolean {
   return BALANCE_CARRYING.has(type);
 }
 
+/**
+ * The five types, in declaration order. Published for the same reason `ACCOUNT_SUBTYPES` is, and
+ * reported from an embedding that had to learn the difference the hard way (app finding F-35):
+ * `AccountSubtype` got a runtime list, `AccountType` did not, so a caller building a select had a
+ * checkable repertoire for the narrower field and had to hand-copy the wider one. The copy said
+ * `income`; this engine says `revenue`. The account it refused was the one value that could work,
+ * and the value it let through failed later at `createAccount`. PHP never had the gap — a native
+ * enum enumerates itself — which is exactly why it went unnoticed on the side that erases.
+ */
+export const ACCOUNT_TYPES: readonly AccountType[] = [
+  'asset',
+  'liability',
+  'equity',
+  'expense',
+  'revenue',
+];
+
 export function isAccountType(value: unknown): value is AccountType {
-  return (
-    value === 'asset' ||
-    value === 'liability' ||
-    value === 'equity' ||
-    value === 'expense' ||
-    value === 'revenue'
-  );
+  return typeof value === 'string' && (ACCOUNT_TYPES as readonly string[]).includes(value);
 }
 
 export type AccountStatus = 'active' | 'locked';

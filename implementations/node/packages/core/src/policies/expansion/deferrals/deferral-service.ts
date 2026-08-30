@@ -1,4 +1,4 @@
-import { DomainError } from '../../../domain-error.js';
+import { DomainError, rejectedValue } from '../../../domain-error.js';
 import type { AuditWriter } from '../../../ledger/audit-writer.js';
 import type { Ledger } from '../../../ledger/ledger.js';
 import type {
@@ -15,7 +15,14 @@ import { InvalidValue } from '../../../substrate/errors.js';
 import type { IdGenerator } from '../../../substrate/id-generator.js';
 import { Money } from '../../../substrate/money.js';
 import { Uuid } from '../../../substrate/uuid.js';
-import { Deferral, DEFERRAL_KINDS, PREPAID_EXPENSE, type DeferralInstalment } from './deferral.js';
+import {
+  Deferral,
+  DEFERRAL_KINDS,
+  parseDeferralKind,
+  parseDeferralStatus,
+  PREPAID_EXPENSE,
+  type DeferralInstalment,
+} from './deferral.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -179,13 +186,20 @@ export class DeferralService {
 
     const date = this.periodEnd(fiscalYear, period);
     let entriesCreated = 0;
+    let anythingWasDue = false;
     let total = Money.zero(this.baseCurrency);
 
     for (const deferral of this.deferrals.all()) {
-      if (deferral.isReleased(fiscalYear, period)) continue;
+      // Released already: this period WAS due for this item, and it is done. That is a different
+      // answer from an item whose plan simply has no instalment here (app finding F-40).
+      if (deferral.isReleased(fiscalYear, period)) {
+        anythingWasDue = true;
+        continue;
+      }
 
       const instalment = deferral.instalmentFor(fiscalYear, period);
       if (instalment === null || instalment.isZero()) continue;
+      anythingWasDue = true;
 
       const lines =
         deferral.kind === PREPAID_EXPENSE
@@ -222,15 +236,45 @@ export class DeferralService {
       });
     }
 
-    if (entriesCreated === 0) return { alreadyRun: true, entriesCreated: 0 };
+    // Same widening as the depreciation run, and inherited from it: `alreadyRun: true` on fresh
+    // books with no deferred item at all said "the run was already done", which is the answer that
+    // makes an operator tick the period off (app finding F-40). `alreadyRun` keeps its meaning —
+    // "this run created nothing" — and `nothingDue` says which of the two reasons it was.
+    if (entriesCreated === 0) {
+      return { alreadyRun: true, nothingDue: !anythingWasDue, entriesCreated: 0 };
+    }
 
     return { entriesCreated, totalReleased: total.toJSON() };
   }
 
   /** What is deferred, over what, and how far it has run (`deferralRegister`). */
   register(params: Record<string, unknown>): Record<string, unknown> {
-    const kind = typeof params.kind === 'string' ? params.kind : null;
-    const status = typeof params.status === 'string' ? params.status : null;
+    // Both words are closed, and neither was checked: `recognizeDeferral` already refuses an
+    // unknown `kind` while READING one filtered the register empty (app finding F-37). The write
+    // side being stricter than the read side is the wrong way round — a rejected write is visible
+    // immediately, an empty register is a sentence about the business.
+    let kind = null;
+    if (params.kind !== undefined && params.kind !== null) {
+      kind = parseDeferralKind(params.kind);
+      if (kind === null) {
+        throw new DomainError(
+          'E_INPUT_INVALID',
+          'deferralRegister: "kind" must be "prepaidExpense" or "deferredIncome"',
+          { kind: rejectedValue(params.kind) },
+        );
+      }
+    }
+    let status = null;
+    if (params.status !== undefined && params.status !== null) {
+      status = parseDeferralStatus(params.status);
+      if (status === null) {
+        throw new DomainError(
+          'E_INPUT_INVALID',
+          'deferralRegister: "status" must be "open" or "settled"',
+          { status: rejectedValue(params.status) },
+        );
+      }
+    }
 
     const rows: Array<Record<string, unknown>> = [];
     let outstanding = Money.zero(this.baseCurrency);

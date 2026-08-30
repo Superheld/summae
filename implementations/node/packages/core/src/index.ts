@@ -32,6 +32,7 @@ export {
   type OpenItemStatus,
   type SettlementCause,
   type SettlementDifferenceKind,
+  ACCOUNT_TYPES,
   ACCOUNT_SUBTYPES,
   isAccountType,
   isAccountSubtype,
@@ -66,6 +67,10 @@ export {
   type DimensionValueData,
   type DimensionRuleData,
 } from './policies/constraint/dimension-registry.js';
+// The constraint socket's other two predicates. Unexported until 2026-08-30, which is half of why
+// the knex adapter never passed them: an adapter cannot wire a type it cannot name (app finding
+// F-34). Its sibling above was exported from the day it existed, because the adapter needed it.
+export { AccountCombinationRegistry } from './policies/constraint/account-combination-registry.js';
 export { Ledger } from './ledger/ledger.js';
 
 // Ports & Adapter
@@ -108,11 +113,19 @@ export {
   type InventoryCategoryRow,
 } from './policies/expansion/inventory/inventory-valuation.js';
 export { InventoryService } from './policies/expansion/inventory/inventory-service.js';
-export { Provision, type ProvisionMovement } from './policies/expansion/provisions/provision.js';
+export {
+  parseProvisionStatus,
+  Provision,
+  type ProvisionMovement,
+  PROVISION_STATUSES,
+} from './policies/expansion/provisions/provision.js';
 export { ProvisionService } from './policies/expansion/provisions/provision-service.js';
 export {
   Deferral,
   DEFERRAL_KINDS,
+  DEFERRAL_STATUSES,
+  parseDeferralKind,
+  parseDeferralStatus,
   type DeferralInstalment,
   type DeferralRelease,
 } from './policies/expansion/deferrals/deferral.js';

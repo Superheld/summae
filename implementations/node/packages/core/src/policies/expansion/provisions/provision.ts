@@ -13,6 +13,24 @@ export interface ProvisionMovement {
 }
 
 /**
+ * What `status()` can say. Two values, derived rather than stored, and published for the same
+ * reason the subtype repertoire is: `provisionRegister` filters on this word, and until an
+ * embedding asked for `status: 'offen'` nothing said that a word this engine does not know comes
+ * back as an EMPTY register rather than as a refusal (app finding F-37). An empty provision
+ * register reads as "this business has no provisions", which is the one sentence a filter typo
+ * must never be able to write.
+ *
+ * Note for anyone counting: there are TWO, not three. The three words that look like statuses —
+ * `used`, `released`, `remeasured` — are MOVEMENT kinds, and a provision that has been used is
+ * still `open` if anything remains.
+ */
+export const PROVISION_STATUSES: readonly string[] = ['open', 'settled'];
+
+export function parseProvisionStatus(value: unknown): string | null {
+  return typeof value === 'string' && PROVISION_STATUSES.includes(value) ? value : null;
+}
+
+/**
  * A provision, with its history (F-CORE-051).
  *
  * **Why this is an aggregate and not just a balance.** The balance of a provision account answers

@@ -1,0 +1,103 @@
+{
+  "fixture": "register-filter-vocabulary",
+  "description": "Die beiden Register weisen einen Filterwert ab, den sie nicht kennen, statt leer zu antworten. Gemeldet aus einer einbettenden Anwendung (App-Befund F-37): drei von sechs Eingaben wurden geprüft — der Parametername, der Typ von asOf, und der Aufzählungswert von openItems — und die drei neuen Register prüften ihren gar nicht. Der Schaden ist nicht kosmetisch, sondern eine Aussage: eine leere Liste ist im Forderungsbestand ein Filter, im Rückstellungsregister aber der Satz „dieser Betrieb hat keine Rückstellungen\". Wer status: 'offen' schreibt statt 'open', oder kind: 'active' statt 'prepaidExpense', bekommt genau diesen Satz. Dieselbe Fehlerform, für die openItems.kind schon einmal geschlossen wurde — dort weitete ein Tippfehler das Ergebnis, hier leert er es. Absent heißt weiterhin „kein Filter\"; ein falscher Wert darf es nie heißen.",
+  "covers": ["F-CORE-051", "F-CORE-053"],
+  "setup": {
+    "tenant": { "name": "Fixture GmbH", "baseCurrency": "EUR" },
+    "accounts": [
+      { "number": "1200", "name": "Bank", "type": "asset", "subtype": "bank" },
+      { "number": "2900", "name": "Aktive Rechnungsabgrenzung", "type": "asset" },
+      { "number": "3600", "name": "Sonstige Rückstellungen", "type": "liability", "subtype": "provision" },
+      { "number": "4900", "name": "Sonstige betriebliche Erträge", "type": "revenue" },
+      { "number": "6300", "name": "Versicherungen", "type": "expense" },
+      { "number": "6800", "name": "Zuführung sonstige Rückstellungen", "type": "expense" }
+    ],
+    "fiscalYears": [
+      { "year": 2026, "start": "2026-01-01", "end": "2026-12-31" },
+      { "year": 2027, "start": "2027-01-01", "end": "2027-12-31" }
+    ],
+    "ruleModule": {
+      "provisions": {
+        "accounts": [
+          { "account": "3600", "expenseAccount": "6800", "releaseAccount": "4900" }
+        ],
+        "discounting": { "fromMonths": 12, "basis": "§ 253 Abs. 2 HGB" }
+      },
+      "deferrals": {
+        "kinds": [
+          { "kind": "prepaidExpense", "account": "2900", "label": "Aktive Rechnungsabgrenzung" }
+        ]
+      }
+    }
+  },
+  "steps": [
+    {
+      "op": "recognizeProvision",
+      "input": {
+        "account": "3600",
+        "reason": "Prozessrisiko",
+        "amount": { "amount": "5000.00", "currency": "EUR" },
+        "recognizedOn": "2026-06-30"
+      },
+      "expect": {
+        "comment": "Es muss etwas im Register stehen, sonst wäre die leere Antwort unten nicht von der richtigen zu unterscheiden — genau die Verwechslung, gegen die diese Fixture gebaut ist"
+      }
+    },
+    {
+      "op": "recognizeDeferral",
+      "input": {
+        "kind": "prepaidExpense",
+        "counterAccount": "6300",
+        "reason": "Versicherungsprämie 2026/2027",
+        "amount": { "amount": "1200.00", "currency": "EUR" },
+        "recognizedOn": "2026-07-01",
+        "firstFiscalYear": 2026,
+        "firstPeriod": 7,
+        "periods": 12
+      },
+      "expect": { "comment": "dasselbe für die andere Seite" }
+    }
+  ],
+  "projections": [
+    {
+      "name": "provisionRegister",
+      "params": { "status": "open" },
+      "expect": {
+        "comment": "Der bekannte Wert filtert weiterhin und die Rückstellung steht drin — die Absage unten ist eine Absage an das Vokabular, keine an den Filter",
+        "total": "5000.00"
+      }
+    },
+    {
+      "name": "provisionRegister",
+      "params": { "status": "offen" },
+      "expect": {
+        "comment": "Deutsch statt Englisch. Vorher: leeres Register und Gesamtbetrag 0.00 — also die Aussage, der Betrieb habe keine Rückstellungen",
+        "error": "E_INPUT_INVALID"
+      }
+    },
+    {
+      "name": "deferralRegister",
+      "params": { "status": "settled" },
+      "expect": {
+        "comment": "Bekannter Wert, und hier ist die leere Antwort die richtige: der Posten läuft noch",
+        "outstandingTotal": "0.00"
+      }
+    },
+    {
+      "name": "deferralRegister",
+      "params": { "status": "aktiv" },
+      "expect": {
+        "comment": "Von der Zeile darüber war das vorher nicht zu unterscheiden — beide antworteten leer, eine zu Recht und eine nicht",
+        "error": "E_INPUT_INVALID"
+      }
+    },
+    {
+      "name": "deferralRegister",
+      "params": { "kind": "active" },
+      "expect": {
+        "comment": "recognizeDeferral wies denselben Wert schon ab; die Leseseite tat es nicht. Strenger zu schreiben als zu lesen ist die falsche Richtung — eine abgewiesene Buchung sieht man sofort, ein leeres Register ist eine Aussage über den Betrieb",
+        "error": "E_INPUT_INVALID"
+      }
+    }
+  ]
+}

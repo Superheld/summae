@@ -19,7 +19,7 @@ data.default: {
   acquisitionCounterAccount:  "1200",   // Gegenkonto Anschaffung (Bank)
   depreciationExpenseAccount: "6500",   // Abschreibungen auf Anlagen
   gwgExpenseAccount:          "6510",   // GWG-Sofortabschreibung
-  disposalProceedsAccount:    "4900",   // Erträge aus Anlagenabgang
+  disposalProceedsAccount:    "4900",   // Sonstige betriebliche Erträge
   disposalLossAccount:        "6900"    // Verluste aus Anlagenabgang
 }
 ```

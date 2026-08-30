@@ -160,6 +160,54 @@ a Node user has nothing. Closing it means a concept at the port layer, in both l
 belongs with the bulk-load shape sketched in `docs/proposals/language-neutral-core.md` §10 — the
 reads are already bulk, and an explicit commit is what a write buffer would give for free.
 
+## IMPL-051 — no pack fixture has ever run against a database
+
+**Found 2026-08-30** while fixing the app inbox's F-34, which asked for exactly this cross-check
+and was right to.
+
+F-34 was that a knex or Laravel tenant could not have the pack's `constraint` rules at all: the
+adapters built their tenant without the `AccountCombinationRegistry`, so the three rules `de@2026.16`
+ships — § 17 UStG, § 19, and no private withdrawal on a capital company's `2400` — were in force in
+memory and inert behind a database. That is fixed, in both adapters, with a guard per language
+(`ConstraintRulesPersistedTest` / `constraint-rules-persisted.test.ts`).
+
+**The finding is why the conformance suite could not see it, and that is bigger than the bug.**
+`xx-10-constraint-rules-readable` and `de-entgeltminderung-erzwungen-current` both pin exactly this
+behaviour and both were green throughout — because the `--subject=database` run never reaches them.
+Two independent routes, in the PHP runner and the same shape in Node:
+
+1. **Pack fixtures ignore the subject entirely.** `CoreSubject::createTenant` takes the `pack` branch
+   and hard-codes `new TenantFactory(...)`, which builds `Tenant::inMemory`. The injected
+   `tenantBuilder` — the whole mechanism by which `--subject=database` swaps the port set — is not
+   consulted on that path. Every pack fixture therefore runs in memory in *both* subjects.
+2. **The other path could not carry the rules anyway.** The `setup`-based path does honour the
+   builder, but calls it with eight arguments, and the combination registry is not among them. Nothing
+   in either runner ever constructs an `AccountCombinationRegistry`.
+
+So the entire pack layer — the resolver, the modules, all three policy kinds — is unverified against
+real persistence, and has been since packs existed. The `--subject=database` run covers the substrate
+and nothing above it.
+
+**This is the third time the same shape has cost something**, and the first two are already written
+down inside the PHP factory as comments: the optional `AuditWriter` that three services took and the
+factory left off (fixed 0.12.0), and `taxRoundingGranularity`, which "was not even accepted" — a pack
+asking for per-line rounding got per-voucher rounding as soon as it ran against a database, so the
+two setups computed different tax from the same input. Every one of them was invisible to a green
+gate for the same reason: the tests that would have caught it run against fakes.
+
+**Chosen behaviour for now:** the two adapters are fixed and guarded per language, so the reported
+defect cannot recur unnoticed. The runner is untouched.
+
+**What would close it.** `TenantFactory` hard-wires one adapter set, which is the thing a
+composition root is supposed not to do — a core class that can only build in-memory tenants is a
+hexagonal architecture with one port set nailed shut. Closing this means making the pack path
+build through the same injected builder as the setup path, in both languages, and widening that
+builder to carry the constraint registry. It is a change to the core's composition layer driven by
+a test concern, so it wants deciding rather than doing: the alternative reading is that
+`TenantFactory` is *deliberately* the in-memory convenience and the pack path needs a second,
+adapter-aware factory. Either way the acceptance criterion is the same and it is cheap to state:
+`de-entgeltminderung-erzwungen-current` must be able to fail under `--subject=database`.
+
 ## What is closed, and the pattern in it
 
 Everything else that stood here is in [`FINDINGS-CLOSED.md`](FINDINGS-CLOSED.md) with what was

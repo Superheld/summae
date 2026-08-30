@@ -150,8 +150,22 @@ final class Hydrator
         return json_decode($json, true, 512, JSON_THROW_ON_ERROR);
     }
 
+    /**
+     * The stored document's bytes. Both flags are parity flags, not preferences — a second engine
+     * reads these columns, and `JSON.stringify` escapes neither non-ASCII nor forward slashes.
+     *
+     * **`JSON_UNESCAPED_SLASHES` was missing until 2026-08-30 and it was a live divergence**
+     * (IMPL-052). PHP escapes `/` as `\/` by default, so on a shared database a stored `reason` of
+     * "Versicherungsprämie 2026/2027" came out as different bytes from the two engines — the same
+     * shape as the empty map that PHP wrote as `[]` and Node as `{}` (IMPL-046), and invisible for
+     * the same reason: no fixture had ever put a slash inside a stored string. The one that finally
+     * did was written for an app finding about something else entirely, and the cross-test caught it
+     * on the first run. RFC 8785 does not escape the solidus, so Node was right and this was wrong.
+     *
+     * Adding a flag here means adding it to every other `json_encode` that has to agree with Node.
+     */
     public static function encode(mixed $data): string
     {
-        return json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        return json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 }
