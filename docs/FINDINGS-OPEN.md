@@ -99,42 +99,6 @@ the inventory row that follows from it.
 and add whatever survives to `docs/gdpr-conformance.md` §1. **Built in the meantime: nothing** — the
 exceptions are named, guarded and pointed here.
 
-## IMPL-048 — the adapters agree on row order and stored bytes by coincidence, not by contract
-
-**Found 2026-08-30** while working out what it would take to run on a SQL database other than SQLite
-(`docs/proposals/language-neutral-core.md` §9).
-
-Two halves, one cause: **nothing declares what the storage layer has to guarantee**, so both engines
-satisfy the determinism invariants through details of SQLite that no document names.
-
-**Row order.** The Node repositories order by `ORDER BY rowid` in nine places — a column that exists
-in no other engine. PHP does something *different* at the same places: `accounts`, `partners` and
-`vouchers` carry **no `ORDER BY` at all** (SQL guarantees nothing about it; SQLite happens to return
-scan order), while `open_items` orders by `opened_at, id` and `assets` by `id`. Most of the
-divergence is absorbed downstream, because the projections and several repositories re-sort in
-application code — but `open_items.all()` and `assets.all()` are sorted in **neither** language's
-application code. They agree today only because UUIDv7 is time-ordered, so id order equals insertion
-order equals rowid.
-
-That matters because `journalExport` emits its `vouchers` and `partners` streams in repository order
-without sorting them itself (`journal-export.ts:65/72`, PHP identical) — byte identity of the
-normative export rests on two repository implementations having independently chosen the same sort.
-
-**Stored bytes.** `t.json()` / `$table->json()` maps to Postgres `json` (textual, safe) but to
-MySQL's native `JSON`, which is binary: it **reorders object keys and strips whitespace**. Since
-format 0.10 the cross-test compares the stored documents byte-exact, so on MySQL it would compare
-something the database rewrote. The audit hash chain is unaffected — `AuditRecord::hash` hashes the
-re-canonicalised parsed record, not the stored bytes — but the comparison is not.
-
-**What is already true, so the gap is bounded:** on SQLite both engines are correct and the
-cross-test proves it on 358 documents. Nothing is wrong in what ships. What is missing is the
-*contract* that makes it stay true off SQLite.
-
-**What would close it.** State the order rule — every `all()` returns a documented total order,
-established in application code, identical in both languages — and give it a contract test in both,
-the way `ExitCodesTest` guards the error catalogue. Pin the JSON columns to `text`. Both are small
-and neither waits on the engine question in the memo.
-
 ## IMPL-049 — a posting is several statements and no transaction
 
 **Found 2026-08-30**, same reading as IMPL-048.
@@ -207,6 +171,43 @@ a test concern, so it wants deciding rather than doing: the alternative reading 
 `TenantFactory` is *deliberately* the in-memory convenience and the pack path needs a second,
 adapter-aware factory. Either way the acceptance criterion is the same and it is cheap to state:
 `de-entgeltminderung-erzwungen-current` must be able to fail under `--subject=database`.
+
+## IMPL-053 — the two languages sort strings differently, and exactly one place knows it
+
+**Found 2026-08-30** while closing IMPL-048, by reading the comparators the new order contract rests
+on.
+
+PHP compares strings with `strcmp`, which is UTF-8 **byte** order and therefore Unicode **code
+point** order. Node compares with `<`, which is JS's UTF-16 **code unit** order. The two agree
+across the whole BMP and disagree above it: `U+1F600` (a surrogate pair, `D83D DE00`) sorts *before*
+`U+FF01` in Node and *after* it in PHP. Both docblocks are honest about being code-unit or
+code-point comparisons; neither notices that the other one is the other.
+
+**The interesting part is that the project already solved this once, deliberately.** Canonical JSON
+must sort keys by UTF-16 code unit (RFC 8785 §3.2.3), so `CanonicalJson.php` carries a
+`utf16SortKey` helper that re-encodes a UTF-8 string into UTF-16 order before comparing — twenty
+lines written precisely because `strcmp` would answer differently from Node. That helper is private
+and used in one method. Everywhere else — `AccountNumber::compareTo`, `Uuid::compareTo`, the partner
+name sort in both in-memory and both database adapters — the plain comparison stands.
+
+**What is actually exposed:** account numbers accept any character that is not whitespace or a
+control character, so an emoji or a rare CJK extension character in an account number, and any such
+character in a **partner name**, makes `accounts.all()` and `partners.all()` come back in a
+different order from the two engines. Those two feed `journalExport`'s `accounts` and `partners`
+streams, whose bytes are hashed into the manifest — so the divergence would surface as a
+cross-language mismatch on the normative export, which is the one place it cannot be tolerated.
+`Uuid::compareTo` is safe by content (hex and dashes), not by construction.
+
+**Why it has not bitten:** no fixture, no pack and no scenario contains a character above the BMP.
+The suite is a shared oracle over the data it has.
+
+**What would close it.** One comparison rule, named once and used everywhere a domain string is
+ordered — most plausibly `utf16SortKey` made public and called from `AccountNumber::compareTo` and
+the partner sort, because RFC 8785 already forces UTF-16 order on the format and two rules would be
+worse than either. Then a fixture with an astral character in an account number and a partner name,
+which is what would have caught it. **Built in the meantime: nothing** — it is a substrate
+comparator in both languages and a fixture that pins new behaviour, which is a change to make
+deliberately rather than as a side effect of IMPL-048.
 
 ## What is closed, and the pattern in it
 

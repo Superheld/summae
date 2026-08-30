@@ -33,6 +33,9 @@ final class InMemoryAssetRepository implements AssetRepository
 
     public function all(): array
     {
-        return $this->assets;
+        $assets = $this->assets;
+        usort($assets, static fn (Asset $a, Asset $b): int => $a->id->compareTo($b->id));
+
+        return $assets;
     }
 }

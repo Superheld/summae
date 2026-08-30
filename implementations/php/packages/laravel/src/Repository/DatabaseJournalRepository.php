@@ -90,13 +90,13 @@ final readonly class DatabaseJournalRepository implements JournalRepository
     {
         $entries = [];
 
-        foreach ($this->table()
-            ->where('tenant_id', $this->tenantId->value)
-            ->orderBy('fiscal_year')
-            ->orderBy('sequence_number')
-            ->get() as $row) {
+        foreach ($this->table()->where('tenant_id', $this->tenantId->value)->get() as $row) {
             $entries[] = $this->hydrate($row);
         }
+
+        usort($entries, static fn (JournalEntry $a, JournalEntry $b): int => $a->periodRef->fiscalYear !== $b->periodRef->fiscalYear
+            ? $a->periodRef->fiscalYear <=> $b->periodRef->fiscalYear
+            : $a->sequenceNumber <=> $b->sequenceNumber);
 
         return $entries;
     }
@@ -108,10 +108,11 @@ final readonly class DatabaseJournalRepository implements JournalRepository
         foreach ($this->table()
             ->where('tenant_id', $this->tenantId->value)
             ->where('fiscal_year', $fiscalYear)
-            ->orderBy('sequence_number')
             ->get() as $row) {
             $entries[] = $this->hydrate($row);
         }
+
+        usort($entries, static fn (JournalEntry $a, JournalEntry $b): int => $a->sequenceNumber <=> $b->sequenceNumber);
 
         return $entries;
     }

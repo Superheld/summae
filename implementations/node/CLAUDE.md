@@ -4,7 +4,7 @@ Language-specific rules and commands for `implementations/node/`. Project-wide r
 (iron invariants, quality policy, `testing/testsuite/` read-only, Git) are in the
 root `CLAUDE.md`.
 
-Packages: `core` (domain) · `knex` (persistence, better-sqlite3 + pg) · `cli` · `runner`
+Packages: `core` (domain) · `knex` (persistence, better-sqlite3 — **SQLite only**, see below) · `cli` · `runner`
 (conformance). Fixture counts are not repeated here — they drift; `pnpm fixtures` knows.
 
 ## Commands
@@ -55,9 +55,16 @@ npx tsx runner/bin/run-fixtures.ts --filter=<name>
   hydrator and the schema installer turned out to have none here while having seven over there, and
   how `dropSchema` turned out not to exist at all.
 - **Persistence (M4):** via **Knex** as schema/query builder (direct counterpart to
-  the PHP side's `illuminate/database`) with **better-sqlite3** as the sqlite driver, **pg**
-  for Postgres. The goal is a bit-exact match of the PHP side's `summae_*` schema
-  (shared DB, see quality policy in the root `CLAUDE.md`).
+  the PHP side's `illuminate/database`) with **better-sqlite3** as the driver. The goal is a
+  bit-exact match of the PHP side's `summae_*` schema (shared DB, see quality policy in the
+  root `CLAUDE.md`).
+  **This side is SQLite-only, and the line above used to say "+ pg" (corrected 2026-08-30, IMPL-048).**
+  There is no `pg` dependency, `sync-db.ts` hard-codes the `better-sqlite3` client, and the audit
+  filter carries only the SQLite JSON branch where PHP carries two. The reason is structural rather
+  than an omission: the core ports are **synchronous**, `better-sqlite3` is effectively the only
+  common synchronous Node driver, and `pg`/`mysql2` are async-only — which is what `sync-db.ts`
+  exists to work around (`docs/proposals/language-neutral-core.md` §10). PHP runs the conformance
+  suite against Postgres; this side cannot, and saying so is better than a claim nothing checks.
 - Tests with **vitest**; determinism as required project-wide (injectable
   Clock/IdGenerator, runner uses `FixedClock` + `DeterministicIdGenerator`).
 - Mark deliberately unused bindings with a `_` prefix.

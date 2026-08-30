@@ -15,9 +15,9 @@ interface OpenItemRepository
 
     public function byId(Uuid $id): ?OpenItem;
 
-    /** @return list<OpenItem> items that arose from this posting */
+    /** @return list<OpenItem> items that arose from this posting, sorted by (origin line index, ID) */
     public function byOriginEntry(Uuid $entryId): array;
 
-    /** @return list<OpenItem> in creation order */
+    /** @return list<OpenItem> sorted by ID */
     public function all(): array;
 }

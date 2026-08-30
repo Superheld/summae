@@ -57,9 +57,11 @@ final readonly class DatabaseDeferralRepository implements DeferralRepository
     {
         $deferrals = [];
 
-        foreach ($this->table()->where('tenant_id', $this->tenantId->value)->orderBy('id')->get() as $row) {
+        foreach ($this->table()->where('tenant_id', $this->tenantId->value)->get() as $row) {
             $deferrals[] = $this->hydrate($row);
         }
+
+        usort($deferrals, static fn (Deferral $a, Deferral $b): int => $a->id->compareTo($b->id));
 
         return $deferrals;
     }

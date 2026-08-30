@@ -16,7 +16,7 @@ interface AuditTrail
 {
     public function append(AuditRecord $record): void;
 
-    /** @return list<AuditRecord> in capture order */
+    /** @return list<AuditRecord> in capture order — `seq` ascending, the trail's own total order */
     public function all(): array;
 
     /**

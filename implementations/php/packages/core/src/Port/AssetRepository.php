@@ -15,6 +15,6 @@ interface AssetRepository
 
     public function byId(Uuid $id): ?Asset;
 
-    /** @return list<Asset> in Zugangsreihenfolge */
+    /** @return list<Asset> sorted by ID */
     public function all(): array;
 }

@@ -23,6 +23,6 @@ interface ProvisionRepository
 
     public function byId(Uuid $id): ?Provision;
 
-    /** @return list<Provision> in the order they were recognised */
+    /** @return list<Provision> sorted by ID */
     public function all(): array;
 }

@@ -33,6 +33,9 @@ final class InMemoryProvisionRepository implements ProvisionRepository
 
     public function all(): array
     {
-        return $this->provisions;
+        $provisions = $this->provisions;
+        usort($provisions, static fn (Provision $a, Provision $b): int => $a->id->compareTo($b->id));
+
+        return $provisions;
     }
 }
