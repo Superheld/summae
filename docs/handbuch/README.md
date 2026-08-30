@@ -1704,7 +1704,14 @@ booked. summae defers what is there; it does not invent the transaction.
 #### runDeferralRelease
 
 Release what a period owes, for every deferral. `fiscalYear` (yes), `period` (yes), `actor` (no).
-Output: `{ entriesCreated, totalReleased }`, or `{ alreadyRun: true, entriesCreated: 0 }`.
+Output: `{ entriesCreated, totalReleased }`, or `{ alreadyRun: true, nothingDue, entriesCreated: 0 }`.
+
+**`nothingDue` is the one to read.** `alreadyRun` means "this run created nothing", which covers two
+situations that mean opposite things: *the period is done* and *there was never anything here*. An
+operator told the first ticks the period off; if in truth no item exists — because the plan starts
+in a different period, because nothing was ever recognised — that is exactly the moment to look.
+`nothingDue: true` says it was the second. You cannot work this out from outside: "was there
+anything?" is the question the run just answered.
 
 **Deliberately the depreciation run's shape**, down to the answer: one period at a time, idempotent,
 `alreadyRun` where there was nothing left to do. Somebody who has closed a period with
@@ -1845,7 +1852,11 @@ without it a yearly run. Disposed assets are skipped — **except** pooled ones
 whose pack does not reduce the pool on disposal: those keep depreciating until
 the term ends, no matter what happened to the individual items. Distribution via largest-remainder (Σ = acquisition
 cost exactly). Output: `{ "entriesCreated", "totalDepreciation" }`, resp. on a
-no-op `{ "alreadyRun": true, "entriesCreated": 0 }`. Error: `E_PERIOD_UNKNOWN`.
+no-op `{ "alreadyRun": true, "nothingDue": …, "entriesCreated": 0 }`. Error: `E_PERIOD_UNKNOWN`.
+
+`nothingDue` separates the two cases `alreadyRun` alone runs together: `false` means the period was
+due and is done, `true` means nothing was ever due — no capitalised asset, or none with a plan month
+here. See `runDeferralRelease` for why the distinction is the caller's to have.
 
 ```json
 { "fiscalYear": 2026 }   // → entriesCreated 1, totalDepreciation 500.00 (6/36 of 3000)
@@ -2594,7 +2605,14 @@ row of zeros a reader has to discount.
 
 ### deferralRegister — what is deferred, over what, and how far it has run
 
-`kind` (no), `status` (no — `open` or `settled`). Output: `deferrals[]` and `outstandingTotal`.
+`kind` (no — `prepaidExpense` or `deferredIncome`), `status` (no — `open` or `settled`). Output:
+`deferrals[]` and `outstandingTotal`.
+
+**Both filters refuse a word they do not know** (`E_INPUT_INVALID`) rather than filtering everything
+away. An empty register is a sentence about the business — *this one defers nothing* — and a typo
+must not be able to write it. Absent still means "no filter". The repertoires are exported
+(`DEFERRAL_KINDS`, `DEFERRAL_STATUSES`, with `parseDeferralKind`/`parseDeferralStatus`) so a caller
+building a select need not copy them.
 
 Each row: `deferralId`, `kind`, `reason`, `account`, `counterAccount`, `recognizedOn`, `amount`,
 `released`, `outstanding`, `status`, and `plan[]` — each instalment
@@ -2608,6 +2626,11 @@ lined up is how a hand-kept schedule went wrong in the first place. One list, on
 
 `status` (no — `open` or `settled`), `asOf` (no). Output: `provisions[]` and `total` (the sum of
 the carrying amounts reported).
+
+**`status` refuses a word it does not know** (`E_INPUT_INVALID`) — see `deferralRegister` for why.
+There are **two** statuses, not three: `used`, `released` and `remeasured` are *movement* kinds, and
+a provision that has been used is still `open` while anything remains. `PROVISION_STATUSES` and
+`parseProvisionStatus` are exported.
 
 Each row: `provisionId`, `reason`, `account`, `recognizedOn`, `dueDate`, `settlementAmount` (the
 undiscounted estimate), `carryingAmount`, `discountRate`, `status`, and `movements[]` — each
@@ -2719,6 +2742,21 @@ account, and refusing it would stop the repair along with the mistake. An empty
 list is the statement "nothing in this period bypassed the tax codes". Which
 accounts count comes from the chart, so a jurisdiction without input-tax
 deduction has no `tax_in` account and never sees the warning.
+
+**A second reason lives in the same list: `reporting_key_sign_mismatch`**, with
+`reportingKey`, `base` and `tax`. It fires where a key's base and tax point in
+opposite directions — a negative tax on a positive base, or the reverse — which
+is a value a real filing cannot carry. The case it was built for is an *output*
+tax code handed `direction: "input"`: everything below accepts it, the entry
+balances, the accounts and the trial balance read correctly, and the payload
+comes out to the same figure the right code would have produced. Only the
+composition is nonsense, and the key where the input tax belongs stays empty.
+The predicate needs no pack data — a base and the tax on it move together, a
+credit note takes both negative — so it holds in every jurisdiction. It is a
+warning rather than a refusal on purpose: three of the ten German codes
+(`RC13b`, `IGE19`, `IGE7`) legitimately put an output tax account on an input
+entry, because reverse charge is exactly the case where the recipient owes the
+tax.
 
 ```json
 // params { "year": 2026, "quarter": 2, "asOf": "2026-07-01" }

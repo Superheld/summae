@@ -37,7 +37,7 @@ final class ErrorOutput
                 'error' => $error->errorCode,
                 'message' => $error->getMessage(),
                 'details' => $error->details === [] ? new \stdClass() : $error->details,
-            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
             return ExitCodes::for($error->errorCode);
         }
@@ -46,7 +46,7 @@ final class ErrorOutput
             'error' => 'E_UNEXPECTED',
             'message' => $error->getMessage(),
             'details' => new \stdClass(),
-        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
         return 1;
     }

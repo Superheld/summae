@@ -14,6 +14,7 @@ use Summae\Core\Policies\Expansion\Inventory\InventoryService;
 use Summae\Core\Policies\Expansion\Deferrals\DeferralService;
 use Summae\Core\Policies\Expansion\Tax\InputTaxAdjustmentService;
 use Summae\Core\Policies\Expansion\Provisions\ProvisionService;
+use Summae\Core\Policies\Constraint\AccountCombinationRegistry;
 use Summae\Core\Policies\Constraint\DimensionRegistry;
 use Summae\Core\Ledger\AuditWriter;
 use Summae\Core\Ledger\Ledger;
@@ -85,6 +86,25 @@ final readonly class DatabaseTenantFactory
         ?array $packIdentity = null,
         /** The embedding's declaration about `actor` (SPEC-020) — passed on every open, never stored. */
         ?array $actorAuthentication = null,
+        /**
+         * The constraint socket's second and third predicates — which accounts must or must not
+         * meet in one entry, and which this tenant may not post at all (F-CORE-042/047). Pack data
+         * like $taxCodes: supplied on every open, never stored.
+         *
+         * **It was missing here for three minor versions, and the shape of that is the point.** The
+         * socket was built in 0.16.0, the German pack shipped three rules for it in 0.18.0, and
+         * this factory did not accept them — so every rule the pack declared was in force on an
+         * in-memory tenant and inert wherever a database was involved, while tenantConfiguration
+         * reported two empty lists to an embedding that could see the rules resolve. Reported from
+         * an application that compared the two (app finding F-34).
+         *
+         * Third time in this one file, and the two notes above say the other two out loud: the
+         * OPTIONAL AuditWriter that three services took and this factory left off, and
+         * $taxRoundingGranularity, which "was not even accepted". Same mechanism every time — an
+         * optional trailing parameter makes "not wired" and "deliberately empty" the same
+         * expression, and nothing fails to compile.
+         */
+        ?AccountCombinationRegistry $combinations = null,
     ): Tenant {
         $clock ??= new SystemClock();
         $ids ??= new UuidV7IdGenerator($clock);
@@ -92,6 +112,7 @@ final readonly class DatabaseTenantFactory
         $taxCodes ??= TaxCodeRegistry::empty();
         $taxProfile ??= TaxProfile::default();
         $mappings ??= MappingRegistry::empty();
+        $combinations ??= AccountCombinationRegistry::empty();
 
         $tenantId ??= $ids->next();
 
@@ -151,6 +172,13 @@ final readonly class DatabaseTenantFactory
         $assets = new DatabaseAssetRepository($this->connection, $tenantId, $baseCurrency);
         $audit = new DatabaseAuditTrail($this->connection, $tenantId);
 
+        // Built here rather than further down, where it used to be, because the Ledger needs it:
+        // an accountCombinationRule may be conditioned on the tenant's legal form (`appliesWhen`,
+        // F-CORE-047), and a condition whose fact is missing makes the rule permanently DORMANT —
+        // the same silent failure as not passing the rules at all.
+        $legalForms = new LegalFormRegistry();
+        $legalForms->restore($config['entityProfile']);
+
         $ledger = new Ledger(
             $baseCurrency,
             $accounts,
@@ -165,6 +193,9 @@ final readonly class DatabaseTenantFactory
             $taxCodes,
             $tenantId,
             $configStore,
+            $combinations,
+            $legalForms,
+            $taxProfile,
         );
 
         // The same writer the ledger uses. Three services take it as an OPTIONAL argument, and this
@@ -255,8 +286,6 @@ final readonly class DatabaseTenantFactory
         // Same idea, and lenient on purpose (F-CORE-039): the catalogue itself arrives with the pack
         // on every open, so what the record holds is only WHICH form was declared. A pack that has
         // since dropped that form makes the rule stop applying, never the tenant stop opening.
-        $legalForms = new LegalFormRegistry();
-        $legalForms->restore($config['entityProfile']);
         $entityProfile = new EntityProfileService($legalForms, $auditWriter, $tenantId, $configStore);
 
         return new Tenant(

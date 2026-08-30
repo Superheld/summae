@@ -1,0 +1,89 @@
+{
+  "fixture": "reporting-key-sign-mismatch",
+  "description": "Ein Ausgangs-Steuerschlüssel auf einer Eingangsbuchung wird angenommen, und die Voranmeldung sagt es jetzt. Gemeldet aus einer einbettenden Anwendung (App-Befund F-33): zwei Buchungen, identisch bis auf den Steuerschlüssel, beide direction 'input' — ein Tankbeleg über 68,00 netto. Mit VSt19 landet die Vorsteuer in Kennziffer 66, mit USt19 landet sie in Kennziffer 81 als NEGATIVE Steuer auf POSITIVER Bemessungsgrundlage, und die Zahllast ist in beiden Fällen dieselbe. Genau das ist die gefährliche Form: die Zahl, auf die jemand schaut, stimmt, und alles, woraus sie besteht, ist falsch. Kennziffer 66, wo die Vorsteuer hingehört, bleibt leer. Das Prädikat ist rechtsordnungsfrei und braucht keine Packdaten: eine Bemessungsgrundlage und die Steuer darauf bewegen sich zusammen. Eine Gutschrift nimmt beide ins Minus, eine Korrektur bewegt beide — entgegengesetzte Vorzeichen sind kein Fall, sondern ein Artefakt. BEWUSST eine Warnung und keine Abweisung: eine Abweisung müsste wissen, welche Schlüssel Eingangsschlüssel sind, und die naheliegende Ableitung ist falsch — RC13b, IGE19 und IGE7 buchen alle auf ein tax_out-Konto und gehören alle auf eine EINGANGSbuchung, weil Reverse Charge genau der Fall ist, in dem der Empfänger die Steuer schuldet.",
+  "covers": ["F-TAX-013"],
+  "setup": {
+    "tenant": { "name": "Fixture GmbH", "baseCurrency": "EUR" },
+    "accounts": [
+      { "number": "1200", "name": "Bank", "type": "asset", "subtype": "bank" },
+      { "number": "1576", "name": "Vorsteuer 19%", "type": "asset", "subtype": "tax_in" },
+      { "number": "1776", "name": "USt 19%", "type": "liability", "subtype": "tax_out" },
+      { "number": "4530", "name": "Laufende Kfz-Betriebskosten", "type": "expense" }
+    ],
+    "fiscalYears": [
+      { "year": 2026, "start": "2026-01-01", "end": "2026-12-31" }
+    ],
+    "vouchers": [],
+    "taxCodes": [
+      {
+        "code": "USt19",
+        "versions": [
+          { "validFrom": "2024-01-01", "validTo": null, "rate": "19.00", "taxAccount": "1776", "reportingKey": "81" }
+        ]
+      },
+      {
+        "code": "VSt19",
+        "versions": [
+          { "validFrom": "2024-01-01", "validTo": null, "rate": "19.00", "taxAccount": "1576", "reportingKey": "66" }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "comment": "Der Tankbeleg, wie er gehört: Vorsteuerschlüssel auf einer Eingangsbuchung",
+      "op": "postVoucher",
+      "input": {
+        "voucher": { "voucherNumber": "ER-TANK-1", "voucherDate": "2026-03-04", "kind": "invoice_in" },
+        "entryDate": "2026-03-04",
+        "text": "Tankbeleg richtig",
+        "taxCode": "VSt19",
+        "direction": "input",
+        "netLines": [ { "account": "4530", "money": { "amount": "68.00", "currency": "EUR" } } ],
+        "counterAccount": "1200"
+      },
+      "expect": { "result": { "grossTotal": { "amount": "80.92", "currency": "EUR" } } }
+    },
+    {
+      "comment": "Und derselbe Beleg mit dem Ausgangsschlüssel. Er geht durch — das ist nicht der Befund, sondern seine Voraussetzung",
+      "op": "postVoucher",
+      "input": {
+        "voucher": { "voucherNumber": "ER-TANK-2", "voucherDate": "2026-06-04", "kind": "invoice_in" },
+        "entryDate": "2026-06-04",
+        "text": "Tankbeleg mit Ausgangsschlüssel",
+        "taxCode": "USt19",
+        "direction": "input",
+        "netLines": [ { "account": "4530", "money": { "amount": "68.00", "currency": "EUR" } } ],
+        "counterAccount": "1200"
+      },
+      "expect": { "result": { "grossTotal": { "amount": "80.92", "currency": "EUR" } } }
+    }
+  ],
+  "projections": [
+    {
+      "name": "vatReturn",
+      "params": { "year": 2026, "month": 3 },
+      "expect": {
+        "comment": "Die richtige Buchung: Vorsteuer in 66, keine Warnung",
+        "keys": { "66": { "base": "68.00", "tax": "12.92" } },
+        "gapWarnings": []
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": { "year": 2026, "month": 6 },
+      "expect": {
+        "comment": "Der Kern: dieselbe Zahllast wie oben, und eine Zusammensetzung, die eine echte Voranmeldung nicht tragen kann — 68,00 Bemessungsgrundlage mit −12,92 Steuer in der Kennziffer für steuerpflichtige Umsätze. Vorher stand hier eine leere Warnliste",
+        "keys": { "81": { "base": "68.00", "tax": "-12.92" } },
+        "gapWarnings": [
+          {
+            "reason": "reporting_key_sign_mismatch",
+            "reportingKey": "81",
+            "base": { "amount": "68.00", "currency": "EUR" },
+            "tax": { "amount": "-12.92", "currency": "EUR" }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -780,6 +780,7 @@ export class AssetService {
     const period = typeof input.period === 'number' ? input.period : null;
 
     let entriesCreated = 0;
+    let anythingWasDue = false;
     let total = Money.zero(this.baseCurrency);
 
     for (const asset of this.assets.all()) {
@@ -796,9 +797,11 @@ export class AssetService {
       // and runs the book value below zero. Once, and only once, per asset.
       this.rebaseAfterSpecialWindow(asset, fiscalYear);
 
-      const [months, amount] =
+      const [months, amount, alreadyBooked] =
         period === null ? this.yearTarget(asset, fiscalYear) : this.monthTarget(asset, fiscalYear, period);
+      if (alreadyBooked) anythingWasDue = true;
       if (months.length === 0 || amount.isZero()) continue;
+      anythingWasDue = true;
 
       const bookingDate = this.bookingDate(asset, fiscalYear, period, months);
       const periodLabel = period === null ? '' : `/${String(period).padStart(2, '0')}`;
@@ -833,7 +836,19 @@ export class AssetService {
       });
     }
 
-    if (entriesCreated === 0) return { alreadyRun: true, entriesCreated: 0 };
+    // Two states used to come back under one name (app finding F-40): "the period is done" and
+    // "there was never anything here". An operator told the first hooks the period off; if in
+    // truth no asset was ever capitalised, or the plan starts in a different period, that is
+    // precisely the moment to look. The caller cannot tell them apart on its own — "was there
+    // anything?" is the question this run just answered.
+    //
+    // `alreadyRun` KEEPS its meaning ("this run created nothing"), because that is what every
+    // existing fixture pins — `pool-reduced-on-disposal` pins it for a period in which the asset
+    // was gone and explains in prose what the flag could not say. Widening the answer is additive;
+    // redefining the flag would rewrite a contract, which is not what a finding gets to do.
+    if (entriesCreated === 0) {
+      return { alreadyRun: true, nothingDue: !anythingWasDue, entriesCreated: 0 };
+    }
     return { entriesCreated, totalDepreciation: total.toJSON() };
   }
 
@@ -854,7 +869,7 @@ export class AssetService {
 
   // ---- internal --------------------------------------------------------
 
-  private yearTarget(asset: Asset, fiscalYear: number): [number[], Money] {
+  private yearTarget(asset: Asset, fiscalYear: number): [number[], Money, boolean] {
     const zero = Money.zero(this.baseCurrency);
     const monthsByYear = new Map<number, number[]>();
     const life = asset.monthlySchedule.length;
@@ -865,7 +880,7 @@ export class AssetService {
       monthsByYear.set(year, list);
     }
     const months = monthsByYear.get(fiscalYear);
-    if (months === undefined) return [[], zero];
+    if (months === undefined) return [[], zero, false];
 
     let yearAmount: Money;
     if (asset.scheduleIsAuthoritative()) {
@@ -882,7 +897,7 @@ export class AssetService {
       const weights = years.map((year) => monthsByYear.get(year)!.length);
       const yearAmounts = asset.acquisitionCost.allocate(...weights);
       const yearIndex = years.indexOf(fiscalYear);
-      if (yearIndex === -1) return [[], zero];
+      if (yearIndex === -1) return [[], zero, false];
       yearAmount = yearAmounts[yearIndex]!;
     }
 
@@ -897,11 +912,14 @@ export class AssetService {
     }
 
     const amount = yearAmount.subtract(bookedAmount);
-    if (openMonths.length === 0 || !amount.isPositive()) return [[], zero];
-    return [openMonths, amount];
+    // Nothing open because every month of this year is already booked is a DIFFERENT answer from
+    // nothing open because this asset has no month here — see `runDepreciation` (app finding F-40).
+    if (openMonths.length === 0) return [[], zero, true];
+    if (!amount.isPositive()) return [[], zero, false];
+    return [openMonths, amount, false];
   }
 
-  private monthTarget(asset: Asset, fiscalYear: number, period: number): [number[], Money] {
+  private monthTarget(asset: Asset, fiscalYear: number, period: number): [number[], Money, boolean] {
     const zero = Money.zero(this.baseCurrency);
     const year = this.fiscalYears.byYear(fiscalYear);
     if (year === null) {
@@ -912,10 +930,10 @@ export class AssetService {
     for (let planMonth = 1; planMonth <= life; planMonth++) {
       const date = asset.planMonthDate(planMonth);
       if (!periodEntity.contains(date)) continue;
-      if (asset.isMonthBooked(planMonth)) return [[], zero];
-      return [[planMonth], asset.monthlySchedule[planMonth - 1]!];
+      if (asset.isMonthBooked(planMonth)) return [[], zero, true];
+      return [[planMonth], asset.monthlySchedule[planMonth - 1]!, false];
     }
-    return [[], zero];
+    return [[], zero, false];
   }
 
   private monthAmounts(asset: Asset, months: number[], total: Money): Money[] {

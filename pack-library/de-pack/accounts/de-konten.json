@@ -2,7 +2,7 @@
   "formatVersion": "0.6",
   "id": "de-konten",
   "kind": "accounts",
-  "version": "2026.8",
+  "version": "2026.9",
   "name": "Deutschland — Kontenrahmen (eigener Entwurf, keine SKR-Übernahme)",
   "contributes": [
     "accounts"
@@ -232,7 +232,7 @@
       },
       {
         "number": "4900",
-        "name": "Erträge aus Anlagenabgang",
+        "name": "Sonstige betriebliche Erträge",
         "type": "revenue"
       },
       {

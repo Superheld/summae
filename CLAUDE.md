@@ -160,7 +160,7 @@ copy collapsed into one). Alongside them live the machine-readable spec parts th
 change is a *new* fixture, never a quiet edit to an existing one — an edited fixture rewrites
 what the contract always said, and every implementation that agreed with the old expectation
 silently becomes "wrong" retroactively. Contradiction between spec/fixture/model → **do not
-guess, do not bend the fixture**, but document it in the repo-root `FINDINGS-OPEN.md` and
+guess, do not bend the fixture**, but document it in `docs/FINDINGS-OPEN.md` and
 continue building with the next most plausible behavior. **One register for both implementations,
 split by state:** `FINDINGS-OPEN.md` holds what is *open* and is kept short enough to read whole;
 `FINDINGS-CLOSED.md` holds what is decided, in full, plus the status table. Closing a finding
@@ -201,10 +201,13 @@ defect nobody could repair without leaving the repository first.
   (`30-anforderungen/funktional.md`, areas CORE/TAX/AST/KLR/IO/**PACK**/**RP**) · **`NF-n[.n]`**
   non-functional requirement (`30-anforderungen/nicht-funktional.md`) · **`SF-nn`** standard case
   (`30-anforderungen/lieferumfang.md`) · **`SPEC-nnn` / `SPEC-Cnn` / `IMPL-nnn`** findings
-  (repo-root `FINDINGS-OPEN.md` open / `FINDINGS-CLOSED.md` decided). Until 2026-08-23 the findings
+  (`docs/FINDINGS-OPEN.md` open / `docs/FINDINGS-CLOSED.md` decided). Until 2026-08-23 the findings
   ran as `F-0xx`/`NF-0xx`, which a reader — and a grep — could tell from the requirements only by a
   leading zero or a missing area word; the mapping is at the top of `FINDINGS-OPEN.md`. A new series
   gets its own word, not a number range.
+  **A fifth family arrives from outside and is deliberately not ours:** `docs/FINDINGS-APP.md` is the
+  embedding application's inbound register, numbered `F-nn` in *its* namespace. Never renumber it —
+  it is their document, commented and handed back. Cite one as "app finding F-34".
 - **`covers` names requirements — and this line used to claim more than was true.** Until
   2026-08-28 it read "fixtures name only requirements in `covers`" while 21 fixtures cited a
   `F-PACK-*`/`F-RP-*` family that **no requirements file declared**, and the Gate-1 resolver drafts
@@ -270,6 +273,8 @@ unnoticed (a misspelled field, an undeclared key, a routing gap). Five obligatio
    `deferral`, `inventoryValuation`) — is validated against
    `testing/testsuite/schema/format.schema.json` in both languages. A field the engine reads but the schema
    does not declare is a finding (e.g. IMPL-002/SPEC-008 `includeNonCash`), not a convenience.
+   **Edit it surgically, like `api-parameters.json`** — and note its strings are *mixed*: umlauts are
+   `\uXXXX`-escaped, em-dashes are raw. Match on the literal bytes or the replace silently finds nothing.
    **The stored half was undeclared for two years and it cost a real defect** (IMPL-046): PHP wrote an
    empty map as `[]` where Node wrote `{}`, on a shared database, unnoticed because the cross-test
    compared only `journalExport`. It now compares the stored documents themselves and validates both

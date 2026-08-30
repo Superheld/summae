@@ -2,12 +2,12 @@
   "formatVersion": "0.6",
   "id": "de",
   "name": "Deutschland — vollständiges Pack (neutraler Rahmen + DE-Zusatzkonten + USt + Mappings + AfA)",
-  "version": "2026.16",
+  "version": "2026.17",
   "modules": [
     {
       "kind": "accounts",
       "id": "de-konten",
-      "version": "2026.8"
+      "version": "2026.9"
     },
     {
       "kind": "tax",

@@ -49,6 +49,9 @@ docker compose --profile db run --rm -e SUMMAE_DB_DRIVER=pgsql -e SUMMAE_DB_HOST
   justifying comment).
 - PHP namespace `Summae\…` (e.g. `Summae\Core\Ledger`), independent of the
   Composer vendor `superheld/`.
+- **Every `json_encode` whose bytes leave the process needs `JSON_UNESCAPED_UNICODE |
+  JSON_UNESCAPED_SLASHES`** — `JSON.stringify` escapes neither, so both are parity flags, not taste
+  (IMPL-052). `JsonEncodingParityTest` greps for it; an exception needs its reason.
 - **Pack composition:** resolver `packages/core/src/Composition/PackResolver.php`; loader (reads the
   shipped `pack-library/`) `runner/src/PackLibrary.php`. **Reference** modules/manifests,
   do not duplicate them inline.

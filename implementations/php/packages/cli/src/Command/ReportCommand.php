@@ -55,7 +55,7 @@ final class ReportCommand extends Command
             return ErrorOutput::report($output, $e);
         }
 
-        $output->writeln(json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        $output->writeln(json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
         return Command::SUCCESS;
     }

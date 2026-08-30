@@ -200,8 +200,62 @@ final readonly class VatReturnProjection
         return [
             'keys' => $result,
             'payload' => $payload->jsonSerialize(),
-            'gapWarnings' => $this->gapWarnings($year, $quarter, $month, $asOf),
+            'gapWarnings' => [
+                ...$this->gapWarnings($year, $quarter, $month, $asOf),
+                ...$this->signMismatchWarnings($keys),
+            ],
         ];
+    }
+
+    /**
+     * A reporting key whose base and tax point in opposite directions (F-TAX-013, second predicate).
+     *
+     * **What it catches, and why nothing else could.** An output tax code handed an input direction
+     * is accepted by every layer below: it balances, it has a voucher, the account and the trial
+     * balance read correctly, and the payload comes out to the same figure as the right code would
+     * have produced. Only the COMPOSITION is nonsense — the tax lands in the key for taxable
+     * turnover as a NEGATIVE amount on a POSITIVE base, which is a value a real filing cannot
+     * carry, and the key where the input tax belongs stays empty. Reported from an application
+     * whose language model proposed USt19 for a fuel receipt and whose books took it (app finding
+     * F-33).
+     *
+     * **Why a warning rather than a refusal.** A refusal would have to know which codes are input
+     * codes, and the obvious derivation is wrong: RC13b, IGE19 and IGE7 all book to a `tax_out`
+     * account and all belong on an INPUT entry, because reverse charge is exactly the case where
+     * the recipient owes the tax. So "output account implies output direction" would refuse the
+     * three codes that make the rule interesting, and a refusal that is wrong about legitimate
+     * bookkeeping is worse than the silence it replaces. The decision is recorded in
+     * docs/proposals/open-decisions.md rather than guessed at here.
+     *
+     * The predicate itself is jurisdiction-free and needs no pack data: a base and the tax on it
+     * move together. A credit note takes both negative, a correction moves both — opposite signs
+     * are not a case, they are an artefact.
+     *
+     * @param array<string, array{base: Money, tax: Money}> $keys already ksorted
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function signMismatchWarnings(array $keys): array
+    {
+        $warnings = [];
+
+        foreach ($keys as $key => $amounts) {
+            $opposed = ($amounts['base']->isPositive() && $amounts['tax']->isNegative())
+                || ($amounts['base']->isNegative() && $amounts['tax']->isPositive());
+
+            if (!$opposed) {
+                continue;
+            }
+
+            $warnings[] = [
+                'reason' => 'reporting_key_sign_mismatch',
+                'reportingKey' => (string) $key,
+                'base' => $amounts['base']->jsonSerialize(),
+                'tax' => $amounts['tax']->jsonSerialize(),
+            ];
+        }
+
+        return $warnings;
     }
 
     /**

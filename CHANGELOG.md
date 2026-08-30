@@ -8,7 +8,110 @@ versioning per SemVer (0.x: minor may break).
 > `F-0xx` → `SPEC-0xx`, `F-CROSS-001` → `SPEC-C01`, `NF-0xx` → `IMPL-0xx`; the numbers are
 > unchanged. These notes keep the IDs they were published with, because a released note
 > should describe what was released. The mapping lives at the top of
-> [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md).
+> [`docs/FINDINGS-OPEN.md`](docs/FINDINGS-OPEN.md).
+
+## Unreleased
+
+### The app inbox, worked through — five defects fixed, three questions written down instead
+
+`docs/FINDINGS-APP.md` arrived on 2026-08-30: an embedding application's register of what it needed
+from summae and did not get, forty entries, eight of them open. It is the return value of
+dogfooding, and it earned its keep twice over — not only through the eight, but through what looking
+for them turned up.
+
+**Five were defects and are fixed in both languages, each with a fixture or a per-language guard
+that fails without it** (checked, not assumed):
+
+- **A knex or Laravel tenant could not have the pack's constraint rules at all** (app F-34). The
+  socket was built in 0.16.0 and `de@2026.16` ships three rules for it — § 17 UStG, § 19, no private
+  withdrawal on a capital company's `2400`. `Tenant.fromPorts` grew a thirteenth parameter for the
+  registry and the knex factory called twelve; the Laravel factory did not accept one at all and
+  built its `Ledger` without `legalForms` and `taxProfile` besides, so the `appliesWhen` conditions
+  would have been permanently dormant too. Everything was in force in memory and inert behind a
+  database, and `tenantConfiguration` reported two empty lists to an embedding that could watch the
+  rules resolve. `AccountCombinationRegistry` was also never exported from the core, so the adapter
+  could not have named the type it was missing. Guarded now by
+  `ConstraintRulesPersistedTest` / `constraint-rules-persisted.test.ts`.
+- **`provisionRegister` and `deferralRegister` answered an unknown filter word with an empty list**
+  (app F-37). Three of six inputs were checked and three were not, and the damage is not cosmetic:
+  an empty list of receivables looks like a filter, an empty provision register reads as *this
+  business has no provisions*. `status: 'offen'` wrote that sentence. Both now refuse with
+  `E_INPUT_INVALID`, in `openItems`' pattern, and the repertoires are exported so nobody has to copy
+  them.
+- **`alreadyRun: true` also meant "there was never anything here"** (app F-40). Both periodic runs
+  now return `nothingDue` beside it. `alreadyRun` deliberately keeps its meaning: `pool-reduced-on-disposal`
+  pins it for a period in which the asset was already gone — a nothing-due case — and explains in
+  prose what the flag could not. That fixture is the best evidence for the finding and the reason the
+  answer is widened rather than redefined.
+- **An output tax code on an input entry produced an impossible reporting key** (app F-33).
+  `vatReturn.gapWarnings` gains `reporting_key_sign_mismatch`: a key whose base and tax point in
+  opposite directions. The application proposed a refusal at `postVoucher` as "the stronger answer";
+  checking it against the shipped pack shows it is much the larger one, and that is written up rather
+  than skipped — see below.
+- **`de`'s account 4900 was called "Erträge aus Anlagenabgang"** while `de-guv` maps 4900–4999 to
+  *Sonstige betriebliche Erträge* and three different transactions now book there (app F-39).
+  Renamed; `de-konten@2026.9`, `de@2026.17`. No mapping and no posting changes — only the account
+  sheet stops saying a provision release came from selling a machine.
+
+**Three were not defects**, and building the first plausible answer to any of them would have been
+worse than leaving them open. They are in `docs/proposals/app-inbox-questions.md` with options, costs
+and a recommendation: whether `remeasureProvision` may reopen a settled provision, whether dimensions
+belong on a Z3 carrier (`notProvided` admits the gap in the meantime), and whether an output tax code
+on an input entry should be refused rather than warned about.
+
+**That last one carries a finding the application could not have had.** A refusal has to know which
+codes are input codes, and the obvious derivation — the tax account's subtype — is wrong for three of
+the ten German codes: `RC13b`, `IGE19` and `IGE7` all book to a `tax_out` account and all belong on an
+**input** entry, because reverse charge is exactly the case where the recipient owes the tax. A rule
+reading "output account implies output direction" would refuse the three codes that make the rule
+interesting. A refusal that is wrong about legitimate bookkeeping is worse than the silence it
+replaces, so what shipped is the warning — whose predicate needs no pack data at all and catches every
+other route to the same broken composition.
+
+### Three findings of our own, and all three came out of working the inbox rather than from it
+
+- **IMPL-050 — the subtype repertoire and the format disagreed, and both claimed to be checked.**
+  `ACCOUNT_SUBTYPES` carries a docblock saying it is published because *"a claim nothing checks goes
+  stale"*, and nothing checked it. Format 0.10 added `inventory` and `provision`, the 0.18.0 notes
+  above announce the growth "from eleven to thirteen", and `format.schema.json` went on declaring
+  eleven for two weeks with every gate green — while 29 accounts in the two shipped packs used the
+  missing values. Invisible because `$defs/module.data` is deliberately open, so pack modules are
+  never held against `$defs/account`, and because the cross-test compares stored accounts between
+  engines without validating them. Schema corrected; `AccountRepertoireTest` /
+  `account-repertoire.test.ts` hold both repertoires **and their order** against it in both
+  languages. `ACCOUNT_TYPES` is exported alongside (app F-35) — PHP never had that gap, because a
+  native enum enumerates itself, which is precisely why it went unnoticed on the side that erases.
+- **IMPL-052 — PHP escaped the forward slash and Node did not.** `JSON_UNESCAPED_SLASHES` was set in
+  two of ten encode sites. One of the eight without it was the persistence hydrator, so on a shared
+  database a stored string containing `/` came out as different bytes from the two engines; the
+  others were every CLI output path. Same shape as IMPL-046's `[]` versus `{}` and invisible for the
+  same reason — no fixture had ever put a slash inside a stored string. The one that finally did was
+  written for an app finding about something else entirely, and the cross-test caught it on the first
+  run: 368 green, 1 red, on "Versicherungsprämie 2026/2027". RFC 8785 does not escape the solidus, so
+  Node was right. `JsonEncodingParityTest` now greps all four source trees.
+- **IMPL-051 — no pack fixture has ever run against a database**, and this one stays **open**. It is
+  the answer to the cross-check app F-34 asked for, and it is worse than that finding assumed:
+  `xx-10-constraint-rules-readable` and `de-entgeltminderung-erzwungen-current` pin exactly the
+  behaviour that was broken and were green throughout, because `CoreSubject::createTenant` hard-codes
+  `TenantFactory` on the pack branch and `TenantFactory` hard-codes `Tenant::inMemory`. The injected
+  builder — the whole mechanism by which `--subject=database` swaps the port set — is not consulted
+  there, and the path that does consult it cannot carry the registry anyway. So the entire pack layer
+  is unverified against real persistence and has been since packs existed. Left open on purpose: the
+  fix is a change to the core's composition layer driven by a test concern, and it wants deciding
+  rather than doing. Acceptance criterion is cheap to state — `de-entgeltminderung-erzwungen-current`
+  must be able to fail under `--subject=database`.
+
+**The pattern across all three is one sentence, and it is the inbox's own:** every one of them was
+found by putting two answers of the same system side by side — a repertoire against the format that
+declares it, one engine's bytes against the other's, a pack's rules against the tenant it configured.
+None of them was found by reading code.
+
+### Moved
+
+`FINDINGS-OPEN.md` and `FINDINGS-CLOSED.md` now live in `docs/`, beside the three censuses and the
+new `FINDINGS-APP.md`. Nothing mechanical referenced the old paths; the prose that did — root
+`CLAUDE.md`, `testing/README.md`, two relative links that had silently started pointing one level too
+high — was corrected rather than left to rot.
 
 ## 0.18.0 — 2026-08-29
 

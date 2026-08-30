@@ -28,11 +28,16 @@ npx vitest run <path> --coverage.enabled=false   # without the flag the coverage
 npx tsx runner/bin/run-fixtures.ts --filter=<name>
 ```
 
+`<path>` is relative to `implementations/node`, not to the package —
+`pnpm --filter <pkg> exec vitest run test/x.test.ts` looks right and finds nothing.
+
 ## Conventions
 
 - Node ≥ 22, ESM (`"type": "module"`), pnpm workspace.
 - TypeScript `strict` incl. `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`,
   `verbatimModuleSyntax` (`tsconfig.base.json`) — **do not soften.**
+  `exactOptionalPropertyTypes` in practice: `{ combinations }` where the value may be `undefined`
+  does **not** typecheck against `combinations?: T` — spread it conditionally instead.
 - **Money never as `number`** → `big.js` (Money), same half-up rule as PHP
   (away from zero, *no* banker's rounding).
 - **Core framework-free:** no web/DB frameworks and no
