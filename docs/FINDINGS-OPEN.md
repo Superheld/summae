@@ -38,6 +38,16 @@ They are open in the strongest sense — shipped code runs on an unconfirmed rea
 they are questions for a human with the statute, not defects, and copying them here is exactly the
 duplication this register was split to avoid.
 
+**As of 2026-08-31 all three open findings are waiting on a decision, not on work**, and that is
+worth saying out loud because it changes what "pick one up" means here. IMPL-043 asks what a
+requirement promises; IMPL-047 asks what a stored configuration may keep, which is a privacy
+question before it is a format one; IMPL-049 asks for a unit of work at the port layer, and the
+shape it would take belongs with the bulk-load sketch in
+[`proposals/language-neutral-core.md`](proposals/language-neutral-core.md) §10. None of them is
+blocked on someone finding the time; each is blocked on someone answering. Decisions that wait on a
+person rather than on work are collected in
+[`proposals/open-decisions.md`](proposals/open-decisions.md).
+
 ## IMPL-043 — F-KLR-005 is covered by three fixtures about the one case it excludes
 
 **Found 2026-08-28** while deciding IMPL-041.

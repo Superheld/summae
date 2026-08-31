@@ -1,6 +1,9 @@
-# The four questions the HGB work left open — three decided, one not
+# Questions that wait on a person
 
-**State: three decided 2026-08-29, one awaiting a product answer.**
+Four came out of the HGB work — three decided, one not — and three more are open findings whose
+next step is an answer rather than a task (§5).
+
+**State of the HGB four: three decided 2026-08-29, one awaiting a product answer.**
 
 Ten of the twelve rows of [`../hgb-conformance.md`](../hgb-conformance.md) §7 were built on
 2026-08-29. What remains is not work that was skipped: it is four questions where *building* would
@@ -144,8 +147,27 @@ question* unblocks it.
 
 ---
 
+## 5. The three open findings, which are all decisions now (2026-08-31)
+
+Not repeated here — the argument for each is in
+[`../FINDINGS-OPEN.md`](../FINDINGS-OPEN.md), which is short enough to read whole. Listed because
+this file is where someone looks for "what is waiting on me", and after IMPL-051 and IMPL-053 closed
+the register holds nothing that is merely unbuilt:
+
+- **IMPL-043** — what `F-KLR-005` promises. Either it loses its three `covers` citations and joins
+  `F-KLR-002` as an explicitly unbuilt requirement, or its "never in the Fibu journal" half is
+  restated as what it can actually guard (`runCosting` writes no journal entry) and a fixture proves
+  that. The evidence leans to the first; the second keeps a checkable requirement.
+- **IMPL-047** — what a stored `allocationScheme` may keep. It currently carries the `actor` who set
+  it, an operator's name in a configuration field no inventory lists and no schema describes, so
+  this is a privacy question before it is a format one. Declaring today's shape would freeze the
+  accident.
+- **IMPL-049** — a unit of work at the port layer. There is no transaction anywhere in the stack and
+  no seam for an embedder to add one; the shape it would take belongs with the bulk-load sketch in
+  [`language-neutral-core.md`](language-neutral-core.md) §10.
+
 ## What this file is not
 
-It is not a backlog. Three of the four are decided and two of those need no further work at all.
-The remaining two are questions for a person, written down so that the next reader inherits the
-argument and not just the gap.
+It is not a backlog. Three of the four HGB questions are decided and two of those need no further
+work at all. What remains — those two and the three findings in §5 — are questions for a person,
+written down so that the next reader inherits the argument and not just the gap.
