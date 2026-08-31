@@ -42,7 +42,7 @@ final readonly class AccountsProjection
     public function compute(array $params): array
     {
         $accounts = $this->accounts->all();
-        usort($accounts, static fn (Account $a, Account $b): int => strcmp($a->number->value, $b->number->value));
+        usort($accounts, static fn (Account $a, Account $b): int => $a->number->compareTo($b->number));
 
         $rows = [];
         foreach ($accounts as $account) {

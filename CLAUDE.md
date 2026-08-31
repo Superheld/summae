@@ -137,10 +137,19 @@ fixture in both languages" + spec retrofit → `implementations/<language>/docs/
 - **Money never as float.** `Money` on a decimal/BigDecimal library (PHP
   `brick/math`, Node `big.js`), commercial half-up (away from zero, *no* banker's
   rounding), `allocate` with largest-remainder.
-- **Determinism.** Same input → byte-identical result (rounding, sorting
-  by Unicode code points, canonical JSON RFC 8785). `Clock`/`IdGenerator` are
+- **Determinism.** Same input → byte-identical result (rounding, string order, canonical JSON
+  RFC 8785). `Clock`/`IdGenerator` are
   injectable — tests **never** against `now()`/randomness; the runner uses `FixedClock` +
   `DeterministicIdGenerator`.
+  **This line said "by Unicode code points" until 2026-08-31, and that phrase was two rules in one
+  word** (IMPL-053): PHP's `strcmp` is UTF-8 bytes = code points, JS `<` is UTF-16 **code units**,
+  and they invert above the BMP because a surrogate pair sits in `D800..DFFF`, ahead of
+  `E000..FFFF`. Every domain string — account number, partner name, cost-centre code, module id —
+  goes through `Substrate\StringOrder` / `substrate/string-order.ts`, and the answer is code
+  **units**, because RFC 8785 already sorts the canonical JSON's keys that way and two conventions
+  would be worse than either. Guarded per language, in both directions (the rule is unviolated *and*
+  reached); Node's twin additionally forbids `localeCompare`, which `assetSchedule` was using and
+  which diverged on plain mixed-case account numbers.
 - **Posting date zoneless** (`CalendarDate`, no time/UTC shift).
 - **A decimal string in is a decimal string out.** `BigDecimal` keeps its input's scale, `big.js`
   normalises (`"12.00"` → `12`), so any non-Money decimal (quantity, rate, percentage) must be

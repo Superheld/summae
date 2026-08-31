@@ -22,6 +22,7 @@ use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\PeriodRef;
 use Summae\Core\Substrate\Rational;
 use Summae\Core\Substrate\Side;
+use Summae\Core\Substrate\StringOrder;
 use Summae\Core\Substrate\Uuid;
 
 /**
@@ -843,7 +844,7 @@ final class CostingService
         }
 
         $codes = array_values(array_unique(array_map(strval(...), $codes)));
-        usort($codes, static fn (string $a, string $b): int => strcmp($a, $b));
+        usort($codes, StringOrder::compare(...));
 
         if ($codes === []) {
             return [];
@@ -919,7 +920,7 @@ final class CostingService
     private function serializeTotals(array $totals): array
     {
         $codes = array_map(strval(...), array_keys($totals));
-        usort($codes, static fn (string $a, string $b): int => strcmp($a, $b));
+        usort($codes, StringOrder::compare(...));
 
         $rows = [];
         foreach ($codes as $code) {

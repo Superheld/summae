@@ -10,6 +10,7 @@ use Summae\Core\Ledger\AuditWriter;
 use Summae\Core\Port\AccountRepository;
 use Summae\Core\Substrate\Account;
 use Summae\Core\Substrate\AccountType;
+use Summae\Core\Substrate\StringOrder;
 use Summae\Core\Substrate\Uuid;
 
 /**
@@ -164,7 +165,9 @@ final readonly class MappingImporter
         }
 
         foreach ($leaf['ranges'] as $range) {
-            if (strcmp($accountNumber, $range['from']) >= 0 && strcmp($accountNumber, $range['to']) <= 0) {
+            if (StringOrder::compare($accountNumber, $range['from']) >= 0
+                && StringOrder::compare($accountNumber, $range['to']) <= 0
+            ) {
                 return true;
             }
         }

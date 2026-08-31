@@ -25,7 +25,7 @@ export class AccountsProjection {
 
   compute(_params: Record<string, unknown>): { accounts: Array<Record<string, unknown>> } {
     const sorted = [...this.accounts.all()].sort((a, b) =>
-      a.number.value < b.number.value ? -1 : a.number.value > b.number.value ? 1 : 0,
+      a.number.compareTo(b.number),
     );
 
     return {

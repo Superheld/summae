@@ -8,10 +8,13 @@ use Summae\Core\Substrate\Exception\InvalidValue;
 
 /**
  * Account number as a string — leading zeros are significant (datenformat.md).
- * Comparison by Unicode code points, no locale collation:
- * "10" < "9" is intended, "0420" < "1200" < "8400" (determinismus.md §3).
+ * Ordered by {@see StringOrder}, never by locale collation: "10" < "9" is
+ * intended, "0420" < "1200" < "8400" (determinismus.md §3).
  *
- * Byte-wise comparison of UTF-8 matches the code point order exactly.
+ * **The rule is UTF-16 code units, not code points**, and the difference is real here: the format
+ * allows any character that is not whitespace or a control character, so an account number may
+ * carry an astral one, and byte-wise UTF-8 would order it after U+FFFF where Node orders it before
+ * (IMPL-053).
  */
 final readonly class AccountNumber implements \JsonSerializable, \Stringable
 {
@@ -36,10 +39,10 @@ final readonly class AccountNumber implements \JsonSerializable, \Stringable
         return new self($value);
     }
 
-    /** Unicode code point order (byte-wise on UTF-8). */
+    /** UTF-16 code-unit order — the one rule, see {@see StringOrder} (IMPL-053). */
     public function compareTo(self $other): int
     {
-        return strcmp($this->value, $other->value) <=> 0;
+        return StringOrder::compare($this->value, $other->value);
     }
 
     public function equals(self $other): bool

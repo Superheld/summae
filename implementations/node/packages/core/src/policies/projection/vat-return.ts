@@ -16,6 +16,7 @@ import type { TaxCodeRegistry } from '../expansion/tax/tax-code-registry.js';
 import type { TaxProfile } from '../expansion/tax/tax-profile.js';
 import { integerOr } from './parameters.js';
 import { DomainError, rejectedValue } from '../../domain-error.js';
+import { compareStrings } from '../../substrate/string-order.js';
 
 /**
  * Does a date fall in the requested filing period?
@@ -155,7 +156,7 @@ export class VatReturnProjection {
       }
     }
 
-    const sortedKeys = [...keys.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const sortedKeys = [...keys.keys()].sort(compareStrings);
     const result: Record<string, { base: string; tax: string }> = {};
     let payload = zero;
 
@@ -241,7 +242,7 @@ export class VatReturnProjection {
       if (bySeq !== 0) return bySeq;
       const left = String(a.account ?? '');
       const right = String(b.account ?? '');
-      return left < right ? -1 : left > right ? 1 : 0;
+      return compareStrings(left, right);
     });
     return warnings;
   }

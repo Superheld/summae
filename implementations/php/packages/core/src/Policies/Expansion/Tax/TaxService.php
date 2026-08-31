@@ -13,6 +13,7 @@ use Summae\Core\Substrate\CalendarDate;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Exception\InvalidValue;
 use Summae\Core\Substrate\Money;
+use Summae\Core\Substrate\StringOrder;
 use Summae\Core\Substrate\Uuid;
 
 /**
@@ -230,7 +231,7 @@ final readonly class TaxService
         // Sort groups deterministically by tax account (codepoints).
         $codes = array_map(strval(...), array_keys($bases));
         usort($codes, static fn (string $a, string $b): int =>
-            strcmp($versions[$a]->taxAccount, $versions[$b]->taxAccount));
+            StringOrder::compare($versions[$a]->taxAccount, $versions[$b]->taxAccount));
 
         $taxLines = [];
         $grossTotal = $netTotal;

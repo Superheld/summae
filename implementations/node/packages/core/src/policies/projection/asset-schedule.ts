@@ -4,6 +4,7 @@ import { CalendarDate } from '../../substrate/calendar-date.js';
 import type { Currency } from '../../substrate/currency.js';
 import { Money } from '../../substrate/money.js';
 import { integerOr } from './parameters.js';
+import { compareStrings } from '../../substrate/string-order.js';
 
 const FIGURES = [
   'openingCost',
@@ -61,7 +62,7 @@ export class AssetScheduleProjection {
     const yearEnd = CalendarDate.of(`${String(fiscalYear).padStart(4, '0')}-12-31`);
 
     const assets = [...this.assets.all()].sort((a, b) => {
-      const byAccount = a.assetAccount.value.localeCompare(b.assetAccount.value);
+      const byAccount = a.assetAccount.compareTo(b.assetAccount);
       if (byAccount !== 0) return byAccount;
       const byDate = a.acquiredOn.compareTo(b.acquiredOn);
       return byDate !== 0 ? byDate : a.id.compareTo(b.id);
@@ -92,7 +93,7 @@ export class AssetScheduleProjection {
     }
 
     const totals = this.zeroFigures();
-    const groups = [...byAccount.keys()].sort().map((account) => {
+    const groups = [...byAccount.keys()].sort(compareStrings).map((account) => {
       const group = byAccount.get(account) as Record<Figure, Money>;
       for (const key of FIGURES) totals[key] = totals[key].add(group[key]);
       return {

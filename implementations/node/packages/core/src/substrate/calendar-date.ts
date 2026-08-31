@@ -1,4 +1,5 @@
 import { InvalidValue } from './errors.js';
+import { compareStrings } from './string-order.js';
 
 /**
  * Zoneless calendar date (determinismus.md §4): voucher and posting date
@@ -75,7 +76,7 @@ export class CalendarDate {
   }
 
   compareTo(other: CalendarDate): number {
-    return this.iso < other.iso ? -1 : this.iso > other.iso ? 1 : 0;
+    return compareStrings(this.iso, other.iso);
   }
 
   equals(other: CalendarDate): boolean {

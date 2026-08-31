@@ -7,6 +7,7 @@ namespace Summae\Laravel\Repository;
 use Illuminate\Database\ConnectionInterface;
 use Summae\Core\Composition\TenantRecord;
 use Summae\Core\Port\TenantRecordRepository;
+use Summae\Core\Substrate\StringOrder;
 use Summae\Core\Substrate\Uuid;
 use Summae\Laravel\Schema\SchemaInstaller;
 
@@ -101,8 +102,8 @@ final readonly class DatabaseTenantRecordRepository implements TenantRecordRepos
         // so an `ORDER BY` over it would be the connection's collation talking (see the order
         // contract on `AccountRepository`).
         usort($out, static fn (array $a, array $b): int => $a['name'] !== $b['name']
-            ? strcmp($a['name'], $b['name'])
-            : strcmp($a['id'], $b['id']));
+            ? StringOrder::compare($a['name'], $b['name'])
+            : StringOrder::compare($a['id'], $b['id']));
 
         return $out;
     }

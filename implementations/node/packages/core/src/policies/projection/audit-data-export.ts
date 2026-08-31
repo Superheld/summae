@@ -5,6 +5,7 @@ import type { JournalEntry } from '../../substrate/journal-entry.js';
 import { isBalanceCarrying } from '../../substrate/types.js';
 import { Money } from '../../substrate/money.js';
 import { integerOrNull } from './parameters.js';
+import { compareStrings } from '../../substrate/string-order.js';
 
 function asString(value: unknown): string | null {
   return typeof value === 'string' ? value : null;
@@ -89,7 +90,7 @@ export class AuditDataExportProjection {
       this.accounts.all().map((account) => [account.number.value, isBalanceCarrying(account.type)]),
     );
 
-    const numbers = [...ending.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const numbers = [...ending.keys()].sort(compareStrings);
     const zero = Money.zero(this.baseCurrency);
     return numbers.map((number) => {
       const isCarrying = carrying.get(number) ?? true;
@@ -119,7 +120,7 @@ export class AuditDataExportProjection {
     return this.accounts
       .all()
       .slice()
-      .sort((a, b) => (a.number.value < b.number.value ? -1 : a.number.value > b.number.value ? 1 : 0))
+      .sort((a, b) => a.number.compareTo(b.number))
       .map((account) => ({
         glAccountNumber: account.number.value,
         glAccountName: account.name,

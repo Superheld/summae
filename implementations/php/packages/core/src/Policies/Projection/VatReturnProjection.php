@@ -22,6 +22,7 @@ use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\SettlementCause;
 use Summae\Core\Policies\Expansion\Tax\TaxCodeRegistry;
 use Summae\Core\Policies\Expansion\Tax\TaxProfile;
+use Summae\Core\Substrate\StringOrder;
 
 /**
  * VAT return reporting keys via taxTags (SF-09).
@@ -186,7 +187,7 @@ final readonly class VatReturnProjection
             }
         }
 
-        ksort($keys, SORT_STRING);
+        uksort($keys, static fn (int|string $a, int|string $b): int => StringOrder::compare((string) $a, (string) $b));
 
         $result = [];
         $payload = $zero;
@@ -336,7 +337,7 @@ final readonly class VatReturnProjection
         usort($warnings, static function (array $a, array $b): int {
             $bySeq = $a['sequenceNumber'] <=> $b['sequenceNumber'];
 
-            return $bySeq !== 0 ? $bySeq : strcmp((string) $a['account'], (string) $b['account']);
+            return $bySeq !== 0 ? $bySeq : StringOrder::compare((string) $a['account'], (string) $b['account']);
         });
 
         return $warnings;

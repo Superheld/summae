@@ -1,0 +1,88 @@
+{
+  "fixture": "string-order-above-bmp",
+  "description": "IMPL-053: the ordering rule for domain strings is UTF-16 code units, and it is pinned above the BMP because that is the only place two plausible readings disagree. PHP compared with strcmp (UTF-8 bytes = Unicode CODE POINTS), Node with `<` (UTF-16 CODE UNITS). The two agree across the whole BMP, so no fixture had ever separated them; above it they invert, because UTF-16 spells an astral character as a surrogate pair in D800..DFFF and therefore ahead of E000..FFFF, while UTF-8 keeps it after U+FFFF. U+1F600 vs U+FF01 is the smallest case: code units say 1F600 first, code points say FF01 first. The format already decided this question — RFC 8785 sorts canonical-JSON keys by UTF-16 code unit — so the values inside that JSON must use the same rule or summae orders its books by one convention and writes them by another. Account numbers accept every character that is not whitespace or a control character and partner names accept anything at all; both feed journalExport streams whose bytes are hashed into the manifest, which is where a divergence would have surfaced as a cross-language mismatch on the normative export.",
+  "covers": ["NF-2", "NF-1"],
+  "setup": {
+    "tenant": { "name": "Codepoint GmbH", "baseCurrency": "EUR" },
+    "accounts": [
+      { "number": "1200", "name": "Bank", "type": "asset", "subtype": "bank" },
+      { "number": "！100", "name": "Fullwidth exclamation, U+FF01", "type": "expense" },
+      { "number": "😀100", "name": "Astral, U+1F600 as a surrogate pair", "type": "expense" },
+      { "number": "A100", "name": "Upper case", "type": "expense" },
+      { "number": "a050", "name": "Lower case, and numerically smaller", "type": "expense" }
+    ],
+    "fiscalYears": [ { "year": 2026, "start": "2026-01-01", "end": "2026-12-31" } ],
+    "vouchers": [ { "id": "$V1", "voucherNumber": "ER-1", "voucherDate": "2026-01-15" } ]
+  },
+  "steps": [
+    {
+      "op": "createPartner",
+      "input": { "name": "！Meier", "kind": "supplier" },
+      "expect": { "result": { "name": "！Meier" } }
+    },
+    {
+      "op": "createPartner",
+      "input": { "name": "😀Meier", "kind": "supplier" },
+      "expect": { "result": { "name": "😀Meier" } }
+    },
+    {
+      "op": "createPartner",
+      "input": { "name": "Ähnlich", "kind": "supplier" },
+      "expect": { "result": { "name": "Ähnlich" } }
+    },
+    {
+      "op": "createPartner",
+      "input": { "name": "Zeder", "kind": "supplier" },
+      "expect": { "result": { "name": "Zeder" } }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-15", "voucherId": "$V1", "text": "Eine Buchung, damit die Bücher nicht leer sind",
+        "lines": [
+          { "account": "😀100", "side": "debit", "money": { "amount": "10.00", "currency": "EUR" } },
+          { "account": "1200", "side": "credit", "money": { "amount": "10.00", "currency": "EUR" } }
+        ]
+      },
+      "expect": { "result": { "sequenceNumber": 1 } }
+    }
+  ],
+  "projections": [
+    {
+      "name": "accounts",
+      "params": {},
+      "expect": {
+        "comment": "The whole point: 😀100 (U+1F600) BEFORE ！100 (U+FF01) is UTF-16 code-unit order. The reverse is what strcmp answered. 'A100' before 'a050' is the same rule one level down and needs no astral character at all — locale collation would have put the lower-case one first, which is exactly what assetSchedule did in Node.",
+        "accounts": [
+          { "number": "1200" },
+          { "number": "A100" },
+          { "number": "a050" },
+          { "number": "😀100" },
+          { "number": "！100" }
+        ]
+      }
+    },
+    {
+      "name": "journalExport",
+      "params": { "fiscalYear": 2026 },
+      "expect": {
+        "comment": "The two streams the finding actually named. Their bytes are hashed into the export manifest, so this is the place a divergent order stops being a cosmetic difference and becomes a cross-language mismatch on the normative data carrier. Partner order is the same rule over free text: 'Zeder' (U+005A) then 'Ähnlich' (U+00C4) then the surrogate pair (U+D83D) then U+FF01 — not alphabetical, and not meant to be.",
+        "data": {
+          "accounts": [
+            { "number": "1200" },
+            { "number": "A100" },
+            { "number": "a050" },
+            { "number": "😀100" },
+            { "number": "！100" }
+          ],
+          "partners": [
+            { "name": "Zeder" },
+            { "name": "Ähnlich" },
+            { "name": "😀Meier" },
+            { "name": "！Meier" }
+          ]
+        }
+      }
+    }
+  ]
+}

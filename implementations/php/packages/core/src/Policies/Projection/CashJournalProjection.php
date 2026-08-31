@@ -7,6 +7,7 @@ namespace Summae\Core\Policies\Projection;
 use Summae\Core\DomainError;
 use Summae\Core\Port\AccountRepository;
 use Summae\Core\Port\JournalRepository;
+use Summae\Core\Substrate\Account;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
@@ -63,7 +64,7 @@ final readonly class CashJournalProjection
             $this->accounts->all(),
             static fn ($account): bool => $account->subtype === 'cash',
         ));
-        usort($cashAccounts, static fn ($a, $b): int => strcmp($a->number->value, $b->number->value));
+        usort($cashAccounts, static fn (Account $a, Account $b): int => $a->number->compareTo($b->number));
 
         $accounts = [];
         $negativeBalances = [];

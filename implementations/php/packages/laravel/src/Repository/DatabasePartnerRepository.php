@@ -8,6 +8,7 @@ use Illuminate\Database\ConnectionInterface;
 use Summae\Core\Partner\Partner;
 use Summae\Core\Port\PartnerRepository;
 use Summae\Core\Substrate\JsonNumber;
+use Summae\Core\Substrate\StringOrder;
 use Summae\Core\Substrate\Uuid;
 use Summae\Laravel\Schema\SchemaInstaller;
 
@@ -63,7 +64,7 @@ final readonly class DatabasePartnerRepository implements PartnerRepository
         }
 
         usort($partners, static function (Partner $a, Partner $b): int {
-            $byName = strcmp($a->name(), $b->name());
+            $byName = StringOrder::compare($a->name(), $b->name());
 
             return $byName !== 0 ? $byName : $a->id->compareTo($b->id);
         });

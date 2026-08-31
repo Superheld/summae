@@ -45,7 +45,7 @@ export class CashJournalProjection {
     const cashAccounts = this.accounts
       .all()
       .filter((account) => account.subtype === 'cash')
-      .sort((a, b) => (a.number.value < b.number.value ? -1 : a.number.value > b.number.value ? 1 : 0));
+      .sort((a, b) => a.number.compareTo(b.number));
 
     const accounts: Array<Record<string, unknown>> = [];
     const negativeBalances: Array<Record<string, unknown>> = [];

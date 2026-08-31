@@ -57,10 +57,14 @@ final readonly class Uuid implements \JsonSerializable, \Stringable
         return $this->value === $other->value;
     }
 
-    /** Byte-wise = chronological order for v7. */
+    /**
+     * Chronological order for v7, because the timestamp leads the string. Through
+     * {@see StringOrder} like every other domain string, though a UUID is hex and dashes and
+     * therefore safe by content — a comparator that is right by accident is one nobody may move.
+     */
     public function compareTo(self $other): int
     {
-        return strcmp($this->value, $other->value) <=> 0;
+        return StringOrder::compare($this->value, $other->value);
     }
 
     public function jsonSerialize(): string

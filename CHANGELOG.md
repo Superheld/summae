@@ -12,6 +12,37 @@ versioning per SemVer (0.x: minor may break).
 
 ## Unreleased
 
+### One ordering rule for domain strings (IMPL-053)
+
+PHP compared strings with `strcmp` — UTF-8 bytes, therefore Unicode **code points** — and Node with
+`<`, which is UTF-16 **code units**. The two agree across the whole BMP and invert above it, because
+UTF-16 spells an astral character as a surrogate pair in `D800..DFFF` and so sorts it ahead of
+`E000..FFFF`. Account numbers accept every character but whitespace and control characters, partner
+names accept anything, and both feed `journalExport` streams whose bytes are hashed into the export
+manifest — so a chart or a customer list with an emoji in it would have produced two different
+normative exports from the same books.
+
+The rule is now UTF-16 code units, named once per language (`Substrate\StringOrder` /
+`substrate/string-order.ts`) and reached from roughly forty comparison sites across the core, both
+persistence adapters and both conformance runners. It was not a free choice: RFC 8785 already sorts
+the canonical JSON's keys that way, and one convention for the keys and another for the values
+inside them is the worse half of both.
+
+**The conversion already existed** — `CanonicalJson` had carried a private `utf16SortKey` for this
+exact reason since the format was written, used in one method while every other comparator kept the
+plain call. A rule with one user is a rule with one exception, so the guards check both directions:
+`StringOrderParityTest` forbids the raw comparisons on the PHP side, `string-order-guard.test.ts`
+forbids locale collation on the Node side, and both assert the rule is actually *reached*.
+
+**The sweep found a second divergence that needed no astral character at all:** `assetSchedule`
+ordered account numbers in Node with `localeCompare`, so any chart mixing upper- and lower-case
+account numbers already produced a different asset schedule from the two engines.
+
+Pinned by `determinism/string-order-above-bmp`, which carries U+1F600 and U+FF01 in account numbers
+and partner names, asserts the order through `accounts` and both `journalExport` streams, and — via
+its `setup.tenant` — runs in the cross-test, so those strings are written by one engine and read
+byte-for-byte by the other.
+
 ### An adversarial-input pass before 0.19.0 — seven findings, and six of them were the same shape
 
 Deliberately wrong input was sent at both engines before tagging. Seven defects came back

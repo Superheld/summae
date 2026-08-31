@@ -31,6 +31,7 @@ import type { FiscalYear } from './substrate/fiscal-year.js';
 import type { JournalEntry } from './substrate/journal-entry.js';
 import type { OpenItem } from './records/open-item.js';
 import type { Voucher } from './records/voucher.js';
+import { compareStrings } from './substrate/string-order.js';
 
 export class InMemoryAccountRepository implements AccountRepository {
   private readonly byNumberMap = new Map<string, Account>();
@@ -135,7 +136,7 @@ export class InMemoryVoucherRepository implements VoucherRepository {
 
   all(): Voucher[] {
     return [...this.byIdMap.values()].sort((a, b) =>
-      a.id.value < b.id.value ? -1 : a.id.value > b.id.value ? 1 : 0,
+      compareStrings(a.id.value, b.id.value),
     );
   }
 }
@@ -222,8 +223,8 @@ export class InMemoryPartnerRepository implements PartnerRepository {
 
   all(): Partner[] {
     return [...this.byIdMap.values()].sort((a, b) => {
-      const byName = a.name() < b.name() ? -1 : a.name() > b.name() ? 1 : 0;
-      return byName !== 0 ? byName : a.id.value < b.id.value ? -1 : a.id.value > b.id.value ? 1 : 0;
+      const byName = compareStrings(a.name(), b.name());
+      return byName !== 0 ? byName : compareStrings(a.id.value, b.id.value);
     });
   }
 }

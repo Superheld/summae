@@ -12,6 +12,7 @@ use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\JournalEntry;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\Side;
+use Summae\Core\Substrate\StringOrder;
 
 /**
  * Documents that look like they were entered twice (F-CORE-044).
@@ -76,7 +77,7 @@ final readonly class DuplicateVouchersProjection
             $groups[$key][] = $voucher;
         }
 
-        ksort($groups, SORT_STRING);
+        uksort($groups, static fn (int|string $a, int|string $b): int => StringOrder::compare((string) $a, (string) $b));
 
         $duplicates = [];
         $voucherCount = 0;
