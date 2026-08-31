@@ -136,7 +136,7 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-048 the adapters agree on row order and stored bytes by coincidence | ✅ **RESOLVED 2026-08-30** — the order of a repository read is a contract now, stated on the ports in both languages and established in application code after hydration, never by `ORDER BY`. Nine Node reads ordered by `rowid`; three PHP reads ordered by nothing; `open_items.all()` and `assets.all()` were sorted in **neither** language's application code and agreed only because UUIDv7 is time-ordered. `RepositoryOrderContractTest` / `repository-order-contract.test.ts` make the store adversarial — every `summae_*` table emptied and re-inserted backwards, so SQLite's scan order is the exact opposite of the documented one — and thirteen reads plus the audit chain have to come back unchanged. The document columns are pinned to `text` (MySQL's native `JSON` is binary and reorders keys), guarded by recording the schema builder itself, since SQLite maps both spellings to the same column and cannot answer the question. **Pinning the type found a live Postgres defect the memo had not predicted:** the audit filter reads into the payload with `->>`, which needs a json value, so nine fixtures crashed on Postgres the moment the column stopped being one — `AuditSql` casts per row now, in the predicate, where it is visible |
 | IMPL-049 a posting is several statements and no transaction | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
 | IMPL-050 the account subtype repertoire and the format disagreed | ✅ **RESOLVED 2026-08-30** — `AccountSubtype` carries a long note on why a closed list beats a free string, and `ACCOUNT_SUBTYPES` a docblock saying it is published because *"a claim nothing checks goes stale"*. Nothing checked either. Format 0.10 added `inventory` and `provision` to both engines and to both shipped packs, the CHANGELOG announced the growth *"from eleven to thirteen"*, and `format.schema.json` went on declaring **eleven** for two weeks with every gate green — 29 accounts in `de` and `us` carried a subtype the format did not know. Invisible because `$defs/module.data` is deliberately open (so pack modules are never held against `$defs/account`) and because the cross-test compares stored accounts between engines without validating them. Schema corrected and `AccountRepertoireTest`/`account-repertoire.test.ts` now hold both repertoires — **and their order**, which is reported to embeddings that build a select — against it in both languages. Found while working the app inbox's F-35, which asked for the smaller thing: `ACCOUNT_TYPES` is now exported beside `ACCOUNT_SUBTYPES` (PHP never had the gap — a native enum enumerates itself, which is why it went unnoticed on the side that erases) |
-| IMPL-051 no pack fixture has ever run against a database | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
+| IMPL-051 no pack fixture has ever run against a database | ✅ **RESOLVED 2026-08-31** — `--subject=database` swaps the port set by handing `CoreSubject` a builder; the `setup` path honoured it and the pack path did not, because it went through `TenantFactory`, which called `Tenant::inMemory` itself. **Every pack fixture therefore ran in memory in both subjects**, and the entire pack layer — resolver, modules, all three policy kinds — had never once been executed against real persistence. `TenantFactory` takes the port set as an injected argument now, defaulted to `Tenant::inMemory` so no existing caller moves, and both runners pass their builder into it; the setup path additionally builds the `AccountCombinationRegistry` it never constructed. `PackPathPortSetTest`/`pack-path-port-set.test.ts` assert the builder is **called, with the pack data in it** — a green suite cannot show that, because a suite that never runs the code is green too. The acceptance criterion the finding named is met: `de-entgeltminderung-erzwungen-current` can now fail under `--subject=database` |
 | IMPL-053 the two languages sort strings differently above the BMP | ✅ **RESOLVED 2026-08-31** — PHP compared domain strings with `strcmp` (UTF-8 bytes = Unicode **code points**), Node with `<` (UTF-16 **code units**). Both docblocks were honest about which one they were; neither noticed the other was the other. They agree across the whole BMP and invert above it, because UTF-16 spells an astral character as a surrogate pair in `D800..DFFF` and therefore ahead of `E000..FFFF`. Account numbers accept every character but whitespace and control characters, partner names accept anything, and both feed `journalExport` streams whose bytes are hashed into the manifest. **The project had already solved this once and forgotten:** `CanonicalJson` carried a private `utf16SortKey`, written precisely because `strcmp` would answer differently from Node, used in one method while every other comparator kept the plain call — a rule with one user is a rule with one exception. One rule now (`Substrate\StringOrder` / `substrate/string-order.ts`), reached from ~40 sites across core, both adapters and both runners, with `StringOrderParityTest` greping the PHP trees (where the wrong comparison is what the language hands you) and a lighter Node twin forbidding `localeCompare` — which `assetSchedule` was using, and *that* one diverged on ordinary mixed-case account numbers with no astral character in sight. Pinned by `determinism/string-order-above-bmp`, which the cross-test runs |
 | IMPL-054 PHP read a whole-valued float as "not an integer" at forty call sites | ✅ **RESOLVED 2026-08-30** — `api-parameters.json` says under `types.integer` that `2026` and `2026.0` are the same value and both are accepted; Node gets that from `Number.isInteger` and PHP does not. `Parameters::asInteger` was built to end the `is_int($x ?? null) ? $x : <default>` idiom and its own docblock said so; the migration reached eighteen call sites and stopped, leaving **forty**. The damage was never uniform: `closePeriod` closed the period in Node and raised `E_PERIOD_UNKNOWN` here, so one engine's books moved and the other's did not; `createVoucher` stored `economicYear` on one side of a shared database and dropped it on the other; `gdpduExport` fell back to *all years* here while Node exported the one asked for — over-disclosure on the data carrier handed to a tax auditor. The rule now has one home (`Substrate\JsonNumber`, importable from every layer) and `WholeNumberParityTest` greps the four source trees for the idiom with a reasoned exception list |
 | IMPL-055 a JSON object whose keys spell a list was booked as one | ✅ **RESOLVED 2026-08-30** — `json_decode($raw, true)` turns `{"0":a,"1":b}` into an array `array_is_list()` calls a list, so a posting whose `lines` arrived as a numeric-keyed object was **written here and refused by Node**: one engine had a journal entry with a sequence number in its `journalExport` manifest, the other had an empty ledger. It was order-dependent on top of that — `{"1":b,"0":a}` was correctly refused — so whether a voucher was booked depended on how the client sorted its JSON keys. Caught at the JSON boundary, where the distinction still exists (`Substrate\JsonInput`), and narrow on purpose: only the exact sequence `0…n-1` is ambiguous. The first version of the check was **inert**, because `get_object_vars` casts a numeric string key to an int and `"0" !== 0`; `JsonInputTest` pins that trap |
@@ -2586,6 +2586,57 @@ straight into the column and read it back through a second tenant instance, whic
 adapter suites are for. `fehlerkatalog.md` and `abdeckung.md` now say that instead of listing it as
 the last real gap.
 
+
+## IMPL-051 — the pack path built its own tenant — ✅ RESOLVED 2026-08-31
+
+**Found 2026-08-30** while fixing the app inbox's F-34, which asked for exactly this cross-check and
+was right to. **Closed 2026-08-31.**
+
+F-34 was that a knex or Laravel tenant could not have the pack's `constraint` rules at all. That was
+fixed in the adapters the same day, with a guard per language. **The finding was the other half: why
+the conformance suite could not see it** — and that half was bigger than the bug.
+`xx-10-constraint-rules-readable` and `de-entgeltminderung-erzwungen-current` both pin exactly the
+broken behaviour and both were green throughout, because the `--subject=database` run never reached
+them.
+
+Two routes, identical in both runners. `CoreSubject::createTenant` took the `pack` branch and
+constructed `new TenantFactory(...)`, and that factory called `Tenant::inMemory` itself — the
+injected `tenantBuilder`, the whole mechanism by which `--subject=database` swaps the port set, was
+not consulted on that path. And the other path, which did honour the builder, called it with eight
+arguments, the combination registry not among them: nothing in either runner ever constructed an
+`AccountCombinationRegistry`.
+
+**What was decided, because the finding left two readings open.** Either `TenantFactory` learns to
+build through an injected port set, or it is *deliberately* the in-memory convenience and the pack
+path needs a second, adapter-aware factory. The first, and not by preference: a composition root
+that can compose exactly one thing is a hexagonal architecture with one port set nailed shut, and
+the seam an embedding needs to build a database-backed tenant *from a pack* is the same seam the
+runner needs. The argument is additive — the parameter defaults to `Tenant::inMemory`, so no
+existing caller moves, and the second-factory reading stays available if it is ever wanted.
+
+**The guard is the interesting part, because a green suite proves nothing here.** After the fix the
+database run is 215/215 green — and it was 215/215 green before the fix too, on a run that executed
+the pack layer in memory. So `PackPathPortSetTest` / `pack-path-port-set.test.ts` assert that the
+builder is **called**, and that it is handed the pack's data (`taxRoundingGranularity`, the pinned
+pack identity, the constraint registry) rather than a name and defaults. Both fail with two of three
+cases red if the argument is removed, which is the check that the criterion the finding named —
+*`de-entgeltminderung-erzwungen-current` must be able to fail under `--subject=database`* — is
+actually met.
+
+**The trailing arguments are not decoration.** `taxRoundingGranularity` had already been the same
+class of defect once (0.12.0): the database factory did not accept it, so a pack asking for per-line
+rounding got per-voucher rounding as soon as it ran against a database, and the two setups computed
+different tax from the same input. That is why they are forwarded explicitly instead of defaulted.
+
+**And the second route was closed too**, though no fixture reaches it: the setup path now builds the
+combination registry from its own rule modules. "Nothing in either runner ever constructs an
+`AccountCombinationRegistry`" was true of both paths, and a fixture that declared the rules inline
+would have had them silently dropped — which is the shape of every finding on this page.
+
+**Raised with it:** the PHP `runner` coverage floor, 82 → 89. The new test drives
+`DatabaseSubjectFactory` and the pack branch from a unit test for the first time — code the
+conformance run had always *executed* while no test asserted anything about it, which is the same
+shape as the finding it closes.
 
 ## IMPL-053 — one ordering rule for domain strings — ✅ RESOLVED 2026-08-31
 

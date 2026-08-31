@@ -76,7 +76,11 @@ export {
 // The constraint socket's other two predicates. Unexported until 2026-08-30, which is half of why
 // the knex adapter never passed them: an adapter cannot wire a type it cannot name (app finding
 // F-34). Its sibling above was exported from the day it existed, because the adapter needed it.
-export { AccountCombinationRegistry } from './policies/constraint/account-combination-registry.js';
+export {
+  AccountCombinationRegistry,
+  type AccountCombinationRuleData,
+  type AccountUsageRuleData,
+} from './policies/constraint/account-combination-registry.js';
 export { Ledger } from './ledger/ledger.js';
 
 // Ports & Adapter
@@ -194,7 +198,7 @@ export {
 } from './composition/projection-parameters.js';
 export { OPERATION_PARAMETERS, validateOperationInput } from './composition/operation-parameters.js';
 export { PostVoucherService } from './composition/post-voucher-service.js';
-export { TenantFactory } from './composition/tenant-factory.js';
+export { TenantFactory, type TenantPortSet } from './composition/tenant-factory.js';
 export {
   findManifest,
   resolvePack,

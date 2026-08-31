@@ -12,6 +12,26 @@ versioning per SemVer (0.x: minor may break).
 
 ## Unreleased
 
+### The pack layer runs against a database now, for the first time (IMPL-051)
+
+`--subject=database` swaps the conformance runner's port set by handing `CoreSubject` a builder. The
+`setup` path honoured it. The **pack** path did not: it went through `TenantFactory`, which called
+`Tenant::inMemory` itself — so **every pack fixture ran in memory in both subjects**, and the whole
+pack layer (resolver, modules, all three policy kinds) had never once been executed against real
+persistence. Two fixtures that pin exactly the behaviour a reported defect broke were green through
+all of it, because the run that would have failed never reached them.
+
+`TenantFactory` takes the port set as an injected argument now, defaulted to `Tenant::inMemory` so
+no existing caller moves — an embedding that wants a database-backed tenant *from a pack* has the
+seam a factory is for. Both runners pass their builder into it, and the setup path additionally
+builds the `AccountCombinationRegistry` that nothing in either runner had ever constructed.
+
+**The guard does not rest on the suite being green**, because the suite was green before the fix
+too, on a run that executed the wrong code. `PackPathPortSetTest` /
+`pack-path-port-set.test.ts` assert that the builder is *called*, with the pack's data in it — the
+tax-rounding granularity, the pinned pack identity and the constraint rules, not a name and
+defaults. The PHP `runner` coverage floor rose 82 → 89 with them.
+
 ### One ordering rule for domain strings (IMPL-053)
 
 PHP compared strings with `strcmp` — UTF-8 bytes, therefore Unicode **code points** — and Node with

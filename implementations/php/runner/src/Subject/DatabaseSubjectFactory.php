@@ -45,9 +45,20 @@ final class DatabaseSubjectFactory implements SubjectFactory
         return new CoreSubject(function (string $name, mixed ...$args): Tenant {
             $connection = $this->freshConnection();
 
-            /** @var \Summae\Core\Substrate\Currency $currency */
-            [$currency, $clock, $ids, $dimensions, $taxCodes, $taxProfile, $mappings] = $args + [
+            /**
+             * The trailing four are pack data and arrive only on the `createTenant` path — which
+             * did not consult this builder at all until IMPL-051. Forwarded rather than defaulted:
+             * a pack asking for per-line tax rounding got per-voucher rounding here once, and the
+             * two setups then computed different tax from the same input.
+             *
+             * `build()`'s ninth parameter is `$tenantId`, which `Tenant::inMemory` does not have —
+             * hence the mapping rather than a spread.
+             *
+             * @var \Summae\Core\Substrate\Currency $currency
+             */
+            [$currency, $clock, $ids, $dimensions, $taxCodes, $taxProfile, $mappings, $granularity, $packIdentity, $actorAuthentication, $combinations] = $args + [
                 1 => null, 2 => null, 3 => null, 4 => null, 5 => null, 6 => null,
+                7 => 'perVoucher', 8 => null, 9 => null, 10 => null,
             ];
 
             /**
@@ -57,6 +68,10 @@ final class DatabaseSubjectFactory implements SubjectFactory
              * @var \Summae\Core\Policies\Expansion\Tax\TaxCodeRegistry|null $taxCodes
              * @var \Summae\Core\Policies\Expansion\Tax\TaxProfile|null $taxProfile
              * @var \Summae\Core\Policies\Projection\Mapping\MappingRegistry|null $mappings
+             * @var string|null $granularity
+             * @var array{id: string, version: string}|null $packIdentity
+             * @var array{declared: bool, method: string|null}|null $actorAuthentication
+             * @var \Summae\Core\Policies\Constraint\AccountCombinationRegistry|null $combinations
              */
             return (new DatabaseTenantFactory($connection))->build(
                 $name,
@@ -67,6 +82,11 @@ final class DatabaseSubjectFactory implements SubjectFactory
                 $taxCodes,
                 $taxProfile,
                 $mappings,
+                null,
+                $granularity ?? 'perVoucher',
+                $packIdentity,
+                $actorAuthentication,
+                $combinations,
             );
         });
     }

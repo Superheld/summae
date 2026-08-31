@@ -29,11 +29,43 @@ function asString(value: unknown): string | null {
  * `createTenant` (SF-01): create a tenant from a profile — immediately postable. Profiles
  * are versioned rule-module data; the tenant pins the version.
  */
+/**
+ * How a tenant is actually constructed. The signature is `Tenant.inMemory`'s, positionally — see
+ * `TenantPortSet` on why this is a parameter at all.
+ */
+export type TenantPortSet = (
+  name: string,
+  baseCurrency: Currency,
+  clock: Clock,
+  ids: IdGenerator,
+  dimensions: DimensionRegistry,
+  taxCodes: TaxCodeRegistry,
+  taxProfile: TaxProfile,
+  mappings: MappingRegistry,
+  taxRoundingGranularity?: string,
+  packIdentity?: { id: string; version: string } | null,
+  actorAuthentication?: { declared: boolean; method: string | null } | null,
+  combinations?: AccountCombinationRegistry,
+) => Tenant;
+
 export class TenantFactory {
+  /**
+   * **The port set is injected (IMPL-051).** This class used to call `Tenant.inMemory` directly,
+   * which made a composition root that could compose exactly one thing — and the cost was not
+   * theoretical: the conformance runner's `--subject=database` swaps the port set through a builder,
+   * that builder was consulted on the `setup` path and *not* here, so **every pack fixture ran in
+   * memory in both subjects**. The entire pack layer — resolver, modules, all three policy kinds —
+   * had never been executed against real persistence, and two fixtures that pin exactly the
+   * behaviour a reported defect broke stayed green throughout.
+   *
+   * Defaulted to `Tenant.inMemory`, so no existing caller moves; an embedding that wants a
+   * database-backed tenant from a pack now has the seam it needs, which is the point of a factory.
+   */
   constructor(
     private readonly ruleModules: Record<string, unknown>,
     private readonly clock: Clock,
     private readonly ids: IdGenerator,
+    private readonly buildTenant: TenantPortSet = Tenant.inMemory.bind(Tenant),
   ) {}
 
   create(input: Record<string, unknown>): { tenant: Tenant; result: Record<string, unknown> } {
@@ -95,7 +127,7 @@ export class TenantFactory {
     const accountUsageRules = (Array.isArray(this.ruleModules.accountUsageRules) ? this.ruleModules.accountUsageRules : [])
       .filter((rule): rule is AccountUsageRuleData => isRecord(rule));
 
-    const tenant = Tenant.inMemory(
+    const tenant = this.buildTenant(
       asString(input.name) ?? 'Tenant',
       Currency.of(asString(input.baseCurrency) ?? 'EUR', currencyScale),
       this.clock,

@@ -11,6 +11,7 @@ use Summae\Core\DomainError;
 use Summae\Core\Substrate\Account;
 use Summae\Core\Substrate\AccountStatus;
 use Summae\Core\Substrate\AccountType;
+use Summae\Core\Policies\Constraint\AccountCombinationRegistry;
 use Summae\Core\Policies\Constraint\DimensionRegistry;
 use Summae\Core\Substrate\FiscalYear;
 use Summae\Core\Records\Voucher;
@@ -153,6 +154,19 @@ final class CoreSubject implements Subject
         /** @var list<array{accountRange: array{from: string, to: string}, requiredDimension: string}> $dimensionRules */
         $dimensionRules = is_array($ruleModules['dimensionRules'] ?? null) ? array_values($ruleModules['dimensionRules']) : [];
 
+        // The constraint socket's other two plugs (IMPL-051, second half). No fixture reaches this
+        // path with them today — they all arrive through a pack — but "nothing in either runner ever
+        // constructs an AccountCombinationRegistry" was true of both paths, and a fixture that
+        // declared the rules inline would have had them silently dropped.
+        /** @var list<array<string, mixed>> $accountCombinationRules */
+        $accountCombinationRules = is_array($ruleModules['accountCombinationRules'] ?? null)
+            ? array_values($ruleModules['accountCombinationRules'])
+            : [];
+        /** @var list<array<string, mixed>> $accountUsageRules */
+        $accountUsageRules = is_array($ruleModules['accountUsageRules'] ?? null)
+            ? array_values($ruleModules['accountUsageRules'])
+            : [];
+
         $builder = $this->tenantBuilder ?? static function (string $n, mixed ...$args): Tenant {
             /** @phpstan-ignore-next-line builder contract: arguments correspond to Tenant::inMemory */
             return Tenant::inMemory($n, ...$args);
@@ -169,6 +183,10 @@ final class CoreSubject implements Subject
             MappingRegistry::fromRuleModules(
                 is_array($ruleModules['mappings'] ?? null) ? array_values($ruleModules['mappings']) : [],
             ),
+            'perVoucher',
+            null,
+            null,
+            AccountCombinationRegistry::fromData($accountCombinationRules, $accountUsageRules),
         );
 
         foreach (is_array($setup['accounts'] ?? null) ? $setup['accounts'] : [] as $accountData) {
@@ -286,10 +304,14 @@ final class CoreSubject implements Subject
         if (is_string($packRef) || is_array($packRef)) {
             $manifest = $this->findManifest(['manifest' => $packRef]);
             $resolved = PackResolver::resolve($manifest, $this->packModules);
+            // The injected port set reaches the pack path too (IMPL-051). Without this argument the
+            // factory built an in-memory tenant no matter what --subject asked for, so the pack
+            // layer was never once executed against persistence.
             $factory = new TenantFactory(
                 PackResolver::ruleModulesFromResolved($resolved),
                 $clock,
                 new DeterministicIdGenerator($clock),
+                $this->tenantBuilder,
             );
             $profile = is_array($resolved['profile'] ?? null) ? $resolved['profile'] : [];
             $profileId = is_string($profile['id'] ?? null) ? $profile['id'] : '';
@@ -306,7 +328,7 @@ final class CoreSubject implements Subject
             return $result;
         }
 
-        $factory = new TenantFactory($this->ruleModules, $clock, new DeterministicIdGenerator($clock));
+        $factory = new TenantFactory($this->ruleModules, $clock, new DeterministicIdGenerator($clock), $this->tenantBuilder);
         $created = $factory->create($input);
 
         $this->tenants[$created['tenant']->id->value] = $created['tenant'];
