@@ -1,4 +1,5 @@
 import { InvalidValue } from './errors.js';
+import { compareStrings } from './string-order.js';
 
 /**
  * Canonical JSON per RFC 8785 (JCS) — basis of all hashes and
@@ -59,8 +60,11 @@ function encodeObject(object: Record<string, unknown>): string {
   if (keys.length === 0) {
     return '{}';
   }
-  // Native sort = UTF-16 code unit order = RFC 8785.
-  keys.sort();
+  // RFC 8785 §3.2.3 sorts by UTF-16 code unit, which is exactly what `compareStrings` is — passed
+  // explicitly rather than left to the default so the serialiser and the values it serialises are
+  // visibly the same rule. PHP has to compute the conversion (`StringOrder::sortKey`), which is
+  // why the rule has a name at all (IMPL-053).
+  keys.sort(compareStrings);
   return `{${keys.map((key) => `${encodeString(key)}:${encodeValue(object[key])}`).join(',')}}`;
 }
 

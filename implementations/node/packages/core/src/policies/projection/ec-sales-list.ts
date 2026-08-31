@@ -4,6 +4,7 @@ import type { Currency } from '../../substrate/currency.js';
 import type { TaxCodeRegistry } from '../expansion/tax/tax-code-registry.js';
 import { mechanismFor } from '../expansion/tax/tax-mechanisms.js';
 import { integerOr } from './parameters.js';
+import { compareStrings } from '../../substrate/string-order.js';
 
 /**
  * EC sales list basis (v0.4, SF-21): intra-community supplies per VAT ID and
@@ -85,7 +86,7 @@ export class EcSalesListProjection {
     // work through. Same rule as vatReturn's warnings.
     gapWarnings.sort((a, b) => Number(a.sequenceNumber) - Number(b.sequenceNumber));
 
-    const vatIds = [...byVatId.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const vatIds = [...byVatId.keys()].sort(compareStrings);
     const rows: Array<Record<string, string>> = [];
     for (const vatId of vatIds) {
       const amount = byVatId.get(vatId)!;

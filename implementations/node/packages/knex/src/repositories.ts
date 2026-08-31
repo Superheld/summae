@@ -12,6 +12,7 @@ import {
   type AuditCriteria,
   type AuditTrail,
   CalendarDate,
+  compareStrings,
   CostingRun,
   type CostingRunRepository,
   InventoryValuation,
@@ -829,8 +830,8 @@ export class DatabasePartnerRepository implements PartnerRepository {
       .all(this.table().where('tenant_id', this.tenantId.value))
       .map((row) => this.hydrate(row))
       .sort((a, b) => {
-        const byName = a.name() < b.name() ? -1 : a.name() > b.name() ? 1 : 0;
-        return byName !== 0 ? byName : a.id.value < b.id.value ? -1 : a.id.value > b.id.value ? 1 : 0;
+        const byName = compareStrings(a.name(), b.name());
+        return byName !== 0 ? byName : compareStrings(a.id.value, b.id.value);
       });
   }
 
@@ -1249,5 +1250,5 @@ export function listTenants(db: SyncDb): Array<{ id: string; name: string; baseC
     }))
     // Sorted here rather than in the query, like every repository read: `name` is a text column, so
     // an `ORDER BY` over it would be the connection's collation talking (see `port.ts`).
-    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    .sort((a, b) => compareStrings(a.name, b.name) || compareStrings(a.id, b.id));
 }

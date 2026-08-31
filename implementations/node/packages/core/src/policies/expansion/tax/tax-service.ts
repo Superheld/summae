@@ -12,6 +12,7 @@ import type { TaxCodeVersion } from './tax-code-version.js';
 import type { TaxProfile } from './tax-profile.js';
 import { splitByBase } from './tax-bases.js';
 import { mechanismFor } from './tax-mechanisms.js';
+import { compareStrings } from '../../../substrate/string-order.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -230,7 +231,7 @@ export class TaxService {
     const codes = [...bases.keys()].sort((a, b) => {
       const aa = versions.get(a)!.taxAccount;
       const bb = versions.get(b)!.taxAccount;
-      return aa < bb ? -1 : aa > bb ? 1 : 0;
+      return compareStrings(aa, bb);
     });
 
     const taxLines: Array<Record<string, unknown>> = [];

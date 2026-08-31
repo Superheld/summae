@@ -6,6 +6,7 @@ namespace Summae\Core\Policies\Constraint;
 
 use Summae\Core\DomainError;
 use Summae\Core\Substrate\AccountNumber;
+use Summae\Core\Substrate\StringOrder;
 
 /**
  * The constraint socket's account-facing predicates (F-CORE-042, F-CORE-047).
@@ -178,7 +179,8 @@ final readonly class AccountCombinationRegistry
      */
     private static function inRange(string $account, array $range): bool
     {
-        return strcmp($account, $range['from']) >= 0 && strcmp($account, $range['to']) <= 0;
+        return StringOrder::compare($account, $range['from']) >= 0
+            && StringOrder::compare($account, $range['to']) <= 0;
     }
 
     /**

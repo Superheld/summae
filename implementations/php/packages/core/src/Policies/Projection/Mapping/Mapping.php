@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Summae\Core\Policies\Projection\Mapping;
 
+use Summae\Core\Substrate\StringOrder;
+
 /**
  * Structure mapping (datenformat.md v0.2): assigns accounts to positions —
  * same structure for balance sheet, income statement, cash-basis lines and VAT-return reporting keys.
- * Selectors: number ranges (codepoint comparison) and individual accounts.
+ * Selectors: number ranges (ordered by `StringOrder`, the one rule both languages share) and
+ * individual accounts.
  */
 final readonly class Mapping
 {
@@ -108,7 +111,9 @@ final readonly class Mapping
             }
 
             foreach ($leaf['ranges'] as $range) {
-                if (strcmp($accountNumber, $range['from']) >= 0 && strcmp($accountNumber, $range['to']) <= 0) {
+                if (StringOrder::compare($accountNumber, $range['from']) >= 0
+                    && StringOrder::compare($accountNumber, $range['to']) <= 0
+                ) {
                     return $leaf;
                 }
             }

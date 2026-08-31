@@ -15,6 +15,7 @@ use Summae\Core\Substrate\Exception\InvalidValue;
 use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\Side;
+use Summae\Core\Substrate\StringOrder;
 
 /**
  * Appropriation of profit as a named operation (F-CORE-024/SF-25, expansion).
@@ -223,7 +224,7 @@ final class ResultAppropriationService
                 // Named rather than validated against a fixed list: which targets exist is the
                 // pack's answer, and a jurisdiction that knows no distribution offers none.
                 $names = array_keys($offered);
-                sort($names);
+                usort($names, StringOrder::compare(...));
                 throw new DomainError(
                     'E_APPROPRIATION_UNSUPPORTED',
                     sprintf('The pack offers no appropriation target "%s"', $target),
@@ -298,7 +299,7 @@ final class ResultAppropriationService
         }
         $targets = is_array($data['targets'] ?? null) ? $data['targets'] : [];
         $names = array_map(static fn ($n): string => (string) $n, array_keys($targets));
-        sort($names);
+        usort($names, StringOrder::compare(...));
 
         return $names;
     }

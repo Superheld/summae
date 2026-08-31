@@ -12,6 +12,7 @@ use Summae\Core\Port\AccountRepository;
 use Summae\Core\Port\JournalRepository;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Money;
+use Summae\Core\Substrate\StringOrder;
 
 /**
  * Income statement as a projection over a mapping (SF-09). Exactly one fiscal year;
@@ -123,7 +124,7 @@ final readonly class IncomeStatementProjection
         // array key into an int, so account "9100" came out of array_keys() as 9100 and the export
         // carried a number where every other implementation carries a string.
         $gaps = array_map(strval(...), array_keys($gapAccounts));
-        sort($gaps, SORT_STRING);
+        usort($gaps, StringOrder::compare(...));
 
         $gapWarnings = [];
         foreach ($gaps as $account) {

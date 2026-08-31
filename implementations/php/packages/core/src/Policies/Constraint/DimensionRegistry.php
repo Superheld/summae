@@ -7,6 +7,7 @@ namespace Summae\Core\Policies\Constraint;
 use Summae\Core\DomainError;
 use Summae\Core\Substrate\AccountNumber;
 use Summae\Core\Substrate\DimensionValue;
+use Summae\Core\Substrate\StringOrder;
 
 /**
  * Dimension validation: mechanism in the core, contents as rule module data
@@ -74,10 +75,10 @@ final class DimensionRegistry
     public function toData(): array
     {
         $types = array_keys($this->types);
-        sort($types, SORT_STRING);
+        usort($types, StringOrder::compare(...));
 
         $values = array_keys($this->values);
-        sort($values, SORT_STRING);
+        usort($values, StringOrder::compare(...));
 
         return [
             'types' => array_map(static fn (string $code): array => ['code' => $code], $types),
@@ -226,8 +227,8 @@ final class DimensionRegistry
         }
 
         foreach ($this->rules as $rule) {
-            $inRange = strcmp($account->value, $rule['from']) >= 0
-                && strcmp($account->value, $rule['to']) <= 0;
+            $inRange = StringOrder::compare($account->value, $rule['from']) >= 0
+                && StringOrder::compare($account->value, $rule['to']) <= 0;
 
             if (!$inRange) {
                 continue;

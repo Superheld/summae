@@ -13,6 +13,7 @@ import { AccountNumber } from '../../../substrate/account-number.js';
 import { Rational } from '../../../substrate/rational.js';
 import { CostingRun } from './costing-run.js';
 import { solveSimultaneously } from './simultaneous-allocation.js';
+import { compareStrings } from '../../../substrate/string-order.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -729,7 +730,7 @@ export class CostingService {
       for (const receiver of step.receivers) seen.add(receiver.code);
     }
 
-    const codes = [...seen].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const codes = [...seen].sort(compareStrings);
     if (codes.length === 0) return new Map();
 
     // Minor units throughout: the solver knows nothing about currencies, and an integer count of
@@ -785,7 +786,7 @@ export class CostingService {
   }
 
   private serializeTotals(totals: Map<string, Money>): Array<{ costCenter: string; total: string }> {
-    const codes = [...totals.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const codes = [...totals.keys()].sort(compareStrings);
     return codes.map((code) => ({ costCenter: code, total: totals.get(code)!.amountAsString() }));
   }
 

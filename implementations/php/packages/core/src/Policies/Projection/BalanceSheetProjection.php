@@ -14,6 +14,7 @@ use Summae\Core\Port\JournalRepository;
 use Summae\Core\Substrate\CalendarDate;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Money;
+use Summae\Core\Substrate\StringOrder;
 
 /**
  * Balance sheet as a projection (SF-10): cumulative as of the reporting date.
@@ -132,7 +133,7 @@ final readonly class BalanceSheetProjection
 
             $unmatched[] = $number;
         }
-        sort($unmatched, SORT_STRING);
+        usort($unmatched, StringOrder::compare(...));
 
         foreach ($mapping->leaves as $leaf) {
             // v0.5/SPEC-007: side comes from `side` at the root node, not from the order.
@@ -227,7 +228,9 @@ final readonly class BalanceSheetProjection
         }
 
         foreach ($leaf['ranges'] as $range) {
-            if (strcmp($accountNumber, $range['from']) >= 0 && strcmp($accountNumber, $range['to']) <= 0) {
+            if (StringOrder::compare($accountNumber, $range['from']) >= 0
+                && StringOrder::compare($accountNumber, $range['to']) <= 0
+            ) {
                 return true;
             }
         }

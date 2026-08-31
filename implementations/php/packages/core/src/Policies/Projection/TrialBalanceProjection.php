@@ -11,6 +11,7 @@ use Summae\Core\Port\AccountRepository;
 use Summae\Core\Port\JournalRepository;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Money;
+use Summae\Core\Substrate\StringOrder;
 
 /**
  * Trial balance (SuSa) — columns binding (api.md v0.4):
@@ -113,7 +114,7 @@ final readonly class TrialBalanceProjection
 
         // PHP turns numeric string keys into ints — account numbers are strings!
         $numbers = array_map(strval(...), array_keys($totals));
-        usort($numbers, static fn (string $a, string $b): int => strcmp($a, $b));
+        usort($numbers, StringOrder::compare(...));
 
         $rows = [];
         foreach ($numbers as $number) {

@@ -1,4 +1,5 @@
 import type { CostingRunRepository } from '../../port.js';
+import { compareStrings } from '../../substrate/string-order.js';
 
 /**
  * Consistency of measurement across periods (F-CORE-049).
@@ -86,8 +87,8 @@ export class MeasurementConsistencyProjection {
       // Sorted by code point, like every other list this library emits: the basis is a SET, and
       // comparing two of them must not depend on the order the components were configured in. Two
       // runs with the same components in a different order are the same measurement.
-      included.sort();
-      elected.sort();
+      included.sort(compareStrings);
+      elected.sort(compareStrings);
 
       rows.push({ ...where, included, elected });
     }

@@ -7,6 +7,7 @@ namespace Summae\Core\Policies\Projection;
 use Summae\Core\DomainError;
 use Summae\Core\Substrate\CalendarDate;
 use Summae\Core\Substrate\JsonNumber;
+use Summae\Core\Substrate\StringOrder;
 
 /**
  * The legal forms a jurisdiction knows, and which one this tenant is (F-CORE-039).
@@ -113,7 +114,7 @@ final class LegalFormRegistry
     public function offered(): array
     {
         $names = array_keys($this->forms);
-        sort($names, SORT_STRING);
+        usort($names, StringOrder::compare(...));
 
         return $names;
     }
@@ -122,7 +123,7 @@ final class LegalFormRegistry
     public function offeredSizeClasses(): array
     {
         $names = $this->sizeClasses;
-        sort($names, SORT_STRING);
+        usort($names, StringOrder::compare(...));
 
         return $names;
     }

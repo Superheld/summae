@@ -96,10 +96,10 @@ final class CanonicalJson
         $values = array_values($pairs);
 
         $order = range(0, count($keys) - 1);
-        usort($order, static fn (int $a, int $b): int => strcmp(
-            self::utf16SortKey($keys[$a]),
-            self::utf16SortKey($keys[$b]),
-        ));
+        // Sorted by a precomputed key rather than pairwise: the conversion is the expensive half,
+        // and StringOrder exposes it for exactly this caller (RFC 8785 §3.2.3, UTF-16 code units).
+        $sortKeys = array_map(StringOrder::sortKey(...), $keys);
+        usort($order, static fn (int $a, int $b): int => strcmp($sortKeys[$a], $sortKeys[$b]));
 
         $members = [];
         foreach ($order as $index) {
@@ -141,55 +141,5 @@ final class CanonicalJson
         }
 
         return $out . '"';
-    }
-
-    /**
-     * UTF-16BE byte sequence of a UTF-8 string: byte-wise comparison on it
-     * matches exactly the sorting required by RFC 8785 by
-     * UTF-16 code units (surrogate pairs sort before U+E000..U+FFFF).
-     */
-    private static function utf16SortKey(string $utf8): string
-    {
-        if (preg_match('//u', $utf8) !== 1) {
-            throw new InvalidValue('Key is not valid UTF-8');
-        }
-
-        $units = '';
-        $length = strlen($utf8);
-        $i = 0;
-
-        while ($i < $length) {
-            $byte = ord($utf8[$i]);
-
-            if ($byte < 0x80) {
-                $codepoint = $byte;
-                $i += 1;
-            } elseif (($byte & 0xE0) === 0xC0) {
-                $codepoint = (($byte & 0x1F) << 6)
-                    | (ord($utf8[$i + 1]) & 0x3F);
-                $i += 2;
-            } elseif (($byte & 0xF0) === 0xE0) {
-                $codepoint = (($byte & 0x0F) << 12)
-                    | ((ord($utf8[$i + 1]) & 0x3F) << 6)
-                    | (ord($utf8[$i + 2]) & 0x3F);
-                $i += 3;
-            } else {
-                $codepoint = (($byte & 0x07) << 18)
-                    | ((ord($utf8[$i + 1]) & 0x3F) << 12)
-                    | ((ord($utf8[$i + 2]) & 0x3F) << 6)
-                    | (ord($utf8[$i + 3]) & 0x3F);
-                $i += 4;
-            }
-
-            if ($codepoint < 0x10000) {
-                $units .= pack('n', $codepoint);
-            } else {
-                $codepoint -= 0x10000;
-                $units .= pack('n', 0xD800 | ($codepoint >> 10));
-                $units .= pack('n', 0xDC00 | ($codepoint & 0x3FF));
-            }
-        }
-
-        return $units;
     }
 }

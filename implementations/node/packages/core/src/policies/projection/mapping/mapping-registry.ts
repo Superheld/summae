@@ -1,4 +1,5 @@
 import { Mapping } from './mapping.js';
+import { compareStrings } from '../../../substrate/string-order.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -45,6 +46,6 @@ export class MappingRegistry {
   summaries(): Array<{ id: string; kind: string; version: string }> {
     return [...this.byIdMap.values()]
       .map((mapping) => ({ id: mapping.id, kind: mapping.kind, version: mapping.version }))
-      .sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
+      .sort((left, right) => compareStrings(left.id, right.id));
   }
 }

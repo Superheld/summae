@@ -4,6 +4,7 @@ import { mechanismFor } from '../policies/expansion/tax/tax-mechanisms.js';
 import { TaxProfile } from '../policies/expansion/tax/tax-profile.js';
 import { canonicalJson } from '../substrate/canonical-json.js';
 import { ACCOUNT_SUBTYPES, isAccountSubtype } from '../substrate/types.js';
+import { compareStrings } from '../substrate/string-order.js';
 
 /**
  * Pack resolver (`resolvePack`) — pure, side-effect-free resolution of a
@@ -97,11 +98,6 @@ function recordList(value: unknown): Record<string, unknown>[] {
 function refKey(kind: string, id: string): string {
   return `${kind}|${id}`;
 }
-/** Stable comparison by Unicode codepoints (determinism sort rule). */
-function byCodepoint(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
 /**
  * Order two published versions, newest last.
  *
@@ -134,7 +130,7 @@ function byVersion(a: string, b: string): number {
       const dr = Number(r);
       return dl < dr ? -1 : dl > dr ? 1 : 0;
     }
-    return byCodepoint(l, r);
+    return compareStrings(l, r);
   }
   return 0;
 }
@@ -570,7 +566,7 @@ function topoSort(modules: PackModule[], present: Set<string>): PackModule[] {
     if (ready.length === 0) {
       throw new DomainError('E_PACK_INCOHERENT', 'Dependency cycle');
     }
-    ready.sort((a, b) => byCodepoint(refKey(a.kind, a.id), refKey(b.kind, b.id)));
+    ready.sort((a, b) => compareStrings(refKey(a.kind, a.id), refKey(b.kind, b.id)));
     const next = ready[0]!;
     out.push(next);
     done.add(refKey(next.kind, next.id));
@@ -598,7 +594,7 @@ function checkMappingSelectors(mapping: Record<string, unknown>, accountNumbers:
         const from = asString(selector.from);
         const to = asString(selector.to);
         if (from !== null && to !== null) {
-          hits = numbers.filter((n) => byCodepoint(n, from) >= 0 && byCodepoint(n, to) <= 0).length;
+          hits = numbers.filter((n) => compareStrings(n, from) >= 0 && compareStrings(n, to) <= 0).length;
         }
       }
       if (hits === 0) {
@@ -633,7 +629,7 @@ function selectedNumbers(selector: Record<string, unknown>, numbers: string[]): 
   const from = asString(selector.from);
   const to = asString(selector.to);
   if (from === null || to === null) return [];
-  return numbers.filter((n) => byCodepoint(n, from) >= 0 && byCodepoint(n, to) <= 0);
+  return numbers.filter((n) => compareStrings(n, from) >= 0 && compareStrings(n, to) <= 0);
 }
 
 /**

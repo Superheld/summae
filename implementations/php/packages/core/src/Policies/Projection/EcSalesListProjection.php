@@ -11,6 +11,7 @@ use Summae\Core\Port\VoucherRepository;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Policies\Expansion\Tax\TaxCodeRegistry;
 use Summae\Core\Policies\Expansion\Tax\TaxMechanisms;
+use Summae\Core\Substrate\StringOrder;
 
 /**
  * EC sales list basis (v0.4, SF-21): intra-community supplies per
@@ -114,7 +115,7 @@ final readonly class EcSalesListProjection
         usort($gapWarnings, static fn (array $a, array $b): int => $a['sequenceNumber'] <=> $b['sequenceNumber']);
 
         $vatIds = array_map(strval(...), array_keys($byVatId));
-        usort($vatIds, static fn (string $a, string $b): int => strcmp($a, $b));
+        usort($vatIds, StringOrder::compare(...));
 
         $rows = [];
         foreach ($vatIds as $vatId) {

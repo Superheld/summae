@@ -16,6 +16,7 @@ import type { Account } from '../../substrate/account.js';
 import type { EntryLine } from '../../substrate/entry-line.js';
 import type { JournalEntry } from '../../substrate/journal-entry.js';
 import { isIntegerParam } from './parameters.js';
+import { compareStrings } from '../../substrate/string-order.js';
 
 const NON_PROFIT_SUBTYPES = new Set(['bank', 'cash', 'transit', 'ar', 'ap']);
 
@@ -129,7 +130,7 @@ export class CashBasisProjection {
     // Sorted by account number (code points) for determinism; only accounts that actually
     // contributed are named, which is what a reader of THIS report needs.
     const gapWarnings = [...gapAccounts.keys()]
-      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+      .sort(compareStrings)
       .map((account) => ({ account, assignedTo: gapAccounts.get(account)! }));
 
     // The result the statement exists to produce (F-IO-003).
@@ -260,7 +261,7 @@ export class CashBasisProjection {
   }
 
   private serializeBucket(bucket: Map<string, Money>): Array<{ category: string; amount: string }> {
-    const labels = [...bucket.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const labels = [...bucket.keys()].sort(compareStrings);
     const rows: Array<{ category: string; amount: string }> = [];
     for (const label of labels) {
       const amount = bucket.get(label)!;

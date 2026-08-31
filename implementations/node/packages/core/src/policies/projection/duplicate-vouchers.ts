@@ -3,6 +3,7 @@ import type { Currency } from '../../substrate/currency.js';
 import type { JournalEntry } from '../../substrate/journal-entry.js';
 import { Money } from '../../substrate/money.js';
 import type { Voucher } from '../../records/voucher.js';
+import { compareStrings } from '../../substrate/string-order.js';
 
 /**
  * Documents that look like they were entered twice (F-CORE-044).
@@ -59,7 +60,7 @@ export class DuplicateVouchersProjection {
       else bucket.push(voucher);
     }
 
-    const keys = [...groups.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const keys = [...groups.keys()].sort(compareStrings);
 
     const duplicates: Array<Record<string, unknown>> = [];
     let voucherCount = 0;
@@ -68,9 +69,9 @@ export class DuplicateVouchersProjection {
       if (members.length < 2) continue;
 
       members.sort((a, b) => {
-        const byDate = a.voucherDate.iso < b.voucherDate.iso ? -1 : a.voucherDate.iso > b.voucherDate.iso ? 1 : 0;
+        const byDate = compareStrings(a.voucherDate.iso, b.voucherDate.iso);
         if (byDate !== 0) return byDate;
-        return a.id.value < b.id.value ? -1 : a.id.value > b.id.value ? 1 : 0;
+        return compareStrings(a.id.value, b.id.value);
       });
 
       const rows: Array<Record<string, unknown>> = [];

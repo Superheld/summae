@@ -2,6 +2,8 @@
 export { Currency } from './substrate/currency.js';
 export { Money } from './substrate/money.js';
 export { canonicalJson } from './substrate/canonical-json.js';
+// Exported because an adapter sorts domain strings too — one rule, not one per package (IMPL-053).
+export { compareStrings } from './substrate/string-order.js';
 export { type Clock, SystemClock, FixedClock } from './substrate/clock.js';
 export { Uuid } from './substrate/uuid.js';
 export { FORMAT_VERSION } from './substrate/format-version.js';

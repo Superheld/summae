@@ -3,6 +3,7 @@ import type { OverheadRate, ProductionCostResult, RateWarning } from './costing-
 import type { Money } from '../../../substrate/money.js';
 import type { PeriodRef } from '../../../substrate/period-ref.js';
 import type { Uuid } from '../../../substrate/uuid.js';
+import { compareStrings } from '../../../substrate/string-order.js';
 
 /**
  * Costing run (costing-modell.md aggregate 1): unique per period + version;
@@ -108,7 +109,7 @@ export class CostingRun {
    */
   private static totalsToJSON(totals: Map<string, Money>): Record<string, unknown> {
     const out: Record<string, unknown> = {};
-    for (const code of [...totals.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
+    for (const code of [...totals.keys()].sort(compareStrings)) {
       out[code] = totals.get(code)!.toJSON();
     }
     return out;

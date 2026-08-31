@@ -172,43 +172,6 @@ a test concern, so it wants deciding rather than doing: the alternative reading 
 adapter-aware factory. Either way the acceptance criterion is the same and it is cheap to state:
 `de-entgeltminderung-erzwungen-current` must be able to fail under `--subject=database`.
 
-## IMPL-053 — the two languages sort strings differently, and exactly one place knows it
-
-**Found 2026-08-30** while closing IMPL-048, by reading the comparators the new order contract rests
-on.
-
-PHP compares strings with `strcmp`, which is UTF-8 **byte** order and therefore Unicode **code
-point** order. Node compares with `<`, which is JS's UTF-16 **code unit** order. The two agree
-across the whole BMP and disagree above it: `U+1F600` (a surrogate pair, `D83D DE00`) sorts *before*
-`U+FF01` in Node and *after* it in PHP. Both docblocks are honest about being code-unit or
-code-point comparisons; neither notices that the other one is the other.
-
-**The interesting part is that the project already solved this once, deliberately.** Canonical JSON
-must sort keys by UTF-16 code unit (RFC 8785 §3.2.3), so `CanonicalJson.php` carries a
-`utf16SortKey` helper that re-encodes a UTF-8 string into UTF-16 order before comparing — twenty
-lines written precisely because `strcmp` would answer differently from Node. That helper is private
-and used in one method. Everywhere else — `AccountNumber::compareTo`, `Uuid::compareTo`, the partner
-name sort in both in-memory and both database adapters — the plain comparison stands.
-
-**What is actually exposed:** account numbers accept any character that is not whitespace or a
-control character, so an emoji or a rare CJK extension character in an account number, and any such
-character in a **partner name**, makes `accounts.all()` and `partners.all()` come back in a
-different order from the two engines. Those two feed `journalExport`'s `accounts` and `partners`
-streams, whose bytes are hashed into the manifest — so the divergence would surface as a
-cross-language mismatch on the normative export, which is the one place it cannot be tolerated.
-`Uuid::compareTo` is safe by content (hex and dashes), not by construction.
-
-**Why it has not bitten:** no fixture, no pack and no scenario contains a character above the BMP.
-The suite is a shared oracle over the data it has.
-
-**What would close it.** One comparison rule, named once and used everywhere a domain string is
-ordered — most plausibly `utf16SortKey` made public and called from `AccountNumber::compareTo` and
-the partner sort, because RFC 8785 already forces UTF-16 order on the format and two rules would be
-worse than either. Then a fixture with an astral character in an account number and a partner name,
-which is what would have caught it. **Built in the meantime: nothing** — it is a substrate
-comparator in both languages and a fixture that pins new behaviour, which is a change to make
-deliberately rather than as a side effect of IMPL-048.
-
 ## What is closed, and the pattern in it
 
 Everything else that stood here is in [`FINDINGS-CLOSED.md`](FINDINGS-CLOSED.md) with what was
@@ -259,5 +222,13 @@ by enumeration (nineteen operations that fit none of its three buckets, because 
 never written). Those three were fixed and guarded the same day (IMPL-044). What could **not** be
 fixed by writing is the pair above: both are about records the format does not declare, and that is
 a decision about the format, not a paragraph.
+
+**IMPL-053 closed on 2026-08-31 and its shape is the one to keep in mind here.** It was found by
+*reading* the comparators a different fix rested on, not by a failing test, and the reason no test
+could fail is that the two engines only disagreed above the BMP, where no fixture, pack or scenario
+had ever put a character. The fix then turned up a second divergence nobody had predicted — an
+`assetSchedule` sorted with `localeCompare` in Node, which diverged on plain mixed-case account
+numbers and had been reachable from ordinary data all along. **A finding is a lead, not a verdict**
+holds in this direction too: picking one up is how you find the one beside it.
 
 The next one goes here.

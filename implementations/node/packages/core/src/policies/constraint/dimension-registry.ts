@@ -1,6 +1,7 @@
 import { DomainError } from '../../domain-error.js';
 import type { AccountNumber } from '../../substrate/account-number.js';
 import type { DimensionValue } from '../../substrate/dimension-value.js';
+import { compareStrings } from '../../substrate/string-order.js';
 
 interface DimensionRule {
   readonly from: string;
@@ -95,11 +96,11 @@ export class DimensionRegistry {
    * answer, not the tenant's, and it comes back from the pack on every open.
    */
   toData(): { types: Array<{ code: string }>; values: Array<{ typeCode: string; code: string }> } {
-    const values = [...this.values].sort().map((entry) => {
+    const values = [...this.values].sort(compareStrings).map((entry) => {
       const separator = entry.indexOf(':');
       return { typeCode: entry.slice(0, separator), code: entry.slice(separator + 1) };
     });
-    return { types: [...this.types].sort().map((code) => ({ code })), values };
+    return { types: [...this.types].sort(compareStrings).map((code) => ({ code })), values };
   }
 
   /**

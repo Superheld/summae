@@ -4,6 +4,7 @@ import type { Currency } from '../../substrate/currency.js';
 import { Money } from '../../substrate/money.js';
 import { isBalanceCarrying } from '../../substrate/types.js';
 import { integerOr } from './parameters.js';
+import { compareStrings } from '../../substrate/string-order.js';
 
 interface Totals {
   opening: Money;
@@ -83,7 +84,7 @@ export class TrialBalanceProjection {
       }
     }
 
-    const numbers = [...totals.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const numbers = [...totals.keys()].sort(compareStrings);
     const rows: Array<Record<string, string>> = [];
     for (const number of numbers) {
       const total = totals.get(number)!;

@@ -3,6 +3,7 @@ import type { CalendarDate } from '../../substrate/calendar-date.js';
 import type { AuditWriter } from '../../ledger/audit-writer.js';
 import type { TenantConfigStore } from '../../composition/tenant-config-store.js';
 import type { Uuid } from '../../substrate/uuid.js';
+import { compareStrings } from '../../substrate/string-order.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -89,11 +90,11 @@ export class LegalFormRegistry {
 
   /** Which forms this tenant may declare, sorted — the pack's answer, and part of every refusal. */
   offered(): string[] {
-    return [...this.forms.keys()].sort();
+    return [...this.forms.keys()].sort(compareStrings);
   }
 
   offeredSizeClasses(): string[] {
-    return [...this.sizeClasses].sort();
+    return [...this.sizeClasses].sort(compareStrings);
   }
 
   /**

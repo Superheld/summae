@@ -137,7 +137,7 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-049 a posting is several statements and no transaction | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
 | IMPL-050 the account subtype repertoire and the format disagreed | ✅ **RESOLVED 2026-08-30** — `AccountSubtype` carries a long note on why a closed list beats a free string, and `ACCOUNT_SUBTYPES` a docblock saying it is published because *"a claim nothing checks goes stale"*. Nothing checked either. Format 0.10 added `inventory` and `provision` to both engines and to both shipped packs, the CHANGELOG announced the growth *"from eleven to thirteen"*, and `format.schema.json` went on declaring **eleven** for two weeks with every gate green — 29 accounts in `de` and `us` carried a subtype the format did not know. Invisible because `$defs/module.data` is deliberately open (so pack modules are never held against `$defs/account`) and because the cross-test compares stored accounts between engines without validating them. Schema corrected and `AccountRepertoireTest`/`account-repertoire.test.ts` now hold both repertoires — **and their order**, which is reported to embeddings that build a select — against it in both languages. Found while working the app inbox's F-35, which asked for the smaller thing: `ACCOUNT_TYPES` is now exported beside `ACCOUNT_SUBTYPES` (PHP never had the gap — a native enum enumerates itself, which is why it went unnoticed on the side that erases) |
 | IMPL-051 no pack fixture has ever run against a database | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
-| IMPL-053 the two languages sort strings differently above the BMP | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
+| IMPL-053 the two languages sort strings differently above the BMP | ✅ **RESOLVED 2026-08-31** — PHP compared domain strings with `strcmp` (UTF-8 bytes = Unicode **code points**), Node with `<` (UTF-16 **code units**). Both docblocks were honest about which one they were; neither noticed the other was the other. They agree across the whole BMP and invert above it, because UTF-16 spells an astral character as a surrogate pair in `D800..DFFF` and therefore ahead of `E000..FFFF`. Account numbers accept every character but whitespace and control characters, partner names accept anything, and both feed `journalExport` streams whose bytes are hashed into the manifest. **The project had already solved this once and forgotten:** `CanonicalJson` carried a private `utf16SortKey`, written precisely because `strcmp` would answer differently from Node, used in one method while every other comparator kept the plain call — a rule with one user is a rule with one exception. One rule now (`Substrate\StringOrder` / `substrate/string-order.ts`), reached from ~40 sites across core, both adapters and both runners, with `StringOrderParityTest` greping the PHP trees (where the wrong comparison is what the language hands you) and a lighter Node twin forbidding `localeCompare` — which `assetSchedule` was using, and *that* one diverged on ordinary mixed-case account numbers with no astral character in sight. Pinned by `determinism/string-order-above-bmp`, which the cross-test runs |
 | IMPL-054 PHP read a whole-valued float as "not an integer" at forty call sites | ✅ **RESOLVED 2026-08-30** — `api-parameters.json` says under `types.integer` that `2026` and `2026.0` are the same value and both are accepted; Node gets that from `Number.isInteger` and PHP does not. `Parameters::asInteger` was built to end the `is_int($x ?? null) ? $x : <default>` idiom and its own docblock said so; the migration reached eighteen call sites and stopped, leaving **forty**. The damage was never uniform: `closePeriod` closed the period in Node and raised `E_PERIOD_UNKNOWN` here, so one engine's books moved and the other's did not; `createVoucher` stored `economicYear` on one side of a shared database and dropped it on the other; `gdpduExport` fell back to *all years* here while Node exported the one asked for — over-disclosure on the data carrier handed to a tax auditor. The rule now has one home (`Substrate\JsonNumber`, importable from every layer) and `WholeNumberParityTest` greps the four source trees for the idiom with a reasoned exception list |
 | IMPL-055 a JSON object whose keys spell a list was booked as one | ✅ **RESOLVED 2026-08-30** — `json_decode($raw, true)` turns `{"0":a,"1":b}` into an array `array_is_list()` calls a list, so a posting whose `lines` arrived as a numeric-keyed object was **written here and refused by Node**: one engine had a journal entry with a sequence number in its `journalExport` manifest, the other had an empty ledger. It was order-dependent on top of that — `{"1":b,"0":a}` was correctly refused — so whether a voucher was booked depended on how the client sorted its JSON keys. Caught at the JSON boundary, where the distinction still exists (`Substrate\JsonInput`), and narrow on purpose: only the exact sequence `0…n-1` is ambiguous. The first version of the check was **inert**, because `get_object_vars` casts a numeric string key to an int and `"0" !== 0`; `JsonInputTest` pins that trap |
 | IMPL-056 the quantity was sign-checked and the unit value was not | ✅ **RESOLVED 2026-08-30** — `unitCost: "-12.50"` posted a stock position of −5,000.00: a negative asset with a matching entry on the change account, a loss the books had not incurred. `marketValue` had the same hole one field over, and it is the one that wins the lower-of-cost-or-market comparison. **Identical in both engines**, which is why nothing could see it — the cross-test and the shared oracle compare the two answers with each other, and both were the same wrong number. Zero stays legal (written-off stock is worth nothing, and nothing is not less than nothing), pinned by `negative-unit-value` |
@@ -2586,6 +2586,62 @@ straight into the column and read it back through a second tenant instance, whic
 adapter suites are for. `fehlerkatalog.md` and `abdeckung.md` now say that instead of listing it as
 the last real gap.
 
+
+## IMPL-053 — one ordering rule for domain strings — ✅ RESOLVED 2026-08-31
+
+**Found 2026-08-30** while closing IMPL-048, by reading the comparators the new order contract rests
+on. **Closed 2026-08-31.**
+
+PHP compared strings with `strcmp`, which is UTF-8 **byte** order and therefore Unicode **code
+point** order. Node compared with `<`, which is JS's UTF-16 **code unit** order. The two agree
+across the whole BMP and disagree above it: `U+1F600` (a surrogate pair, `D83D DE00`) sorts *before*
+`U+FF01` in Node and *after* it in PHP. Both docblocks were honest about being code-unit or
+code-point comparisons; neither noticed that the other one was the other.
+
+**What was exposed.** Account numbers accept any character that is not whitespace or a control
+character, and partner names accept anything at all. Both feed `journalExport`'s `accounts` and
+`partners` streams, whose bytes are hashed into the manifest — so the divergence would have surfaced
+as a cross-language mismatch on the normative export, the one place it cannot be tolerated.
+
+**The rule chosen is UTF-16 code units, and it was not a free choice.** RFC 8785 §3.2.3 already
+forces that order on the canonical JSON the format is defined in, so the alternative was ordering
+the values by one convention and serialising the keys around them by another. Code points lost on
+that argument alone.
+
+**What the fix actually was, and why it is a substrate class rather than a sweep.** The project had
+solved this once already: `CanonicalJson.php` carried a private `utf16SortKey`, twenty lines
+re-encoding UTF-8 into UTF-16 order, written precisely because `strcmp` would answer differently
+from Node — and used in exactly one method while `AccountNumber::compareTo`, `Uuid::compareTo`, every
+partner sort and roughly thirty-five other comparisons kept the plain call. **A rule with one user is
+a rule with one exception.** The conversion now lives in `Substrate\StringOrder` with an ASCII fast
+path, `CanonicalJson` is one of its callers, and about forty sites across the core, both persistence
+adapters and both runners go through it. Node's `substrate/string-order.ts` is `<` with a docblock —
+nothing to compute over there, and the name exists so the rule is greppable in both trees at once.
+
+**The guard is deliberately asymmetric, and the asymmetry is worth reading.** On the PHP side
+`StringOrderParityTest` forbids `strcmp`, `SORT_STRING` and a bare `sort($x)` outright, with two
+reasoned exceptions (the rule itself, and the serialiser comparing keys it has *already* converted).
+It has to, because over there the wrong comparison is the one the language hands you. On the Node
+side the wrong thing has to be reached for, so `string-order-guard.test.ts` forbids `localeCompare`
+and `Intl.Collator` and says plainly what it cannot do: `a < b ? -1 : …` is the correct rule over
+strings and also how `Money`, `Rational` and `PeriodRef` compare things that are not strings, and no
+grep tells those apart. Both halves also assert the rule is *reached* — a guard that only forbids
+passes just as well over a tree where nobody sorts anything, which is IMPL-050's lesson.
+
+**And the sweep found a second defect the finding had not predicted.** `assetSchedule` ordered its
+account numbers in Node with **`localeCompare`** — locale collation, against `strcmp` on the PHP
+side. That one needed no astral character: `'A100'.localeCompare('a050')` and
+`strcmp('A100', 'a050')` disagree on their own, so any chart mixing upper- and lower-case account
+numbers already produced a different asset schedule from the two engines. It was reachable from
+ordinary data and had been there the whole time.
+
+**Pinned by `determinism/string-order-above-bmp`**, which puts U+1F600 and U+FF01 into account
+numbers *and* partner names, asserts the order through `accounts` and through both `journalExport`
+streams, and carries the mixed-case pair beside them. Because it has a `setup.tenant` it also runs
+in the **cross-test**, so those astral strings are now written by one engine and read byte-for-byte
+by the other. `StringOrderTest` / `string-order.test.ts` assert the same expectations, written out
+as literal numbers rather than derived, so the two languages are asked the identical question —
+which is the thing that had never happened.
 
 ## IMPL-054 to IMPL-060 — the adversarial-input pass — ✅ RESOLVED 2026-08-30
 
