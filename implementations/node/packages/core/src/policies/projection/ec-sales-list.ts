@@ -2,14 +2,14 @@ import type { JournalRepository, PartnerRepository, VoucherRepository } from '..
 import { Money } from '../../substrate/money.js';
 import type { Currency } from '../../substrate/currency.js';
 import type { TaxCodeRegistry } from '../expansion/tax/tax-code-registry.js';
-import { mechanismFor } from '../expansion/tax/tax-mechanisms.js';
-import { integerOr } from './parameters.js';
+import { mechanismFor, type EcSalesKind } from '../expansion/tax/tax-mechanisms.js';
 import { TaxDates } from './tax-dates.js';
+import { TaxPeriod } from './tax-period.js';
 import { compareStrings } from '../../substrate/string-order.js';
 
 /**
- * EC sales list basis (v0.4, SF-21): intra-community supplies per VAT ID and
- * period — from reporting-key tags of the intra-community-supply codes, partner via the voucher.
+ * EC sales list basis (v0.4, SF-21): what was supplied per VAT ID, kind (goods, services, triangular
+ * trade) and period — from reporting-key tags of the intra-community-supply codes, partner via the voucher.
  *
  * **A supply that cannot be reported is reported as unreportable** (F-IO-011). The list is keyed by
  * VAT ID, so a supply whose partner has none used to fall out of it silently: two postings, one
@@ -36,25 +36,22 @@ export class EcSalesListProjection {
     rows: Array<Record<string, string>>;
     gapWarnings: Array<Record<string, unknown>>;
   } {
-    const year = integerOr(params.year, 0);
-    const quarter = integerOr(params.quarter, 0);
+    const period = TaxPeriod.fromParams(params, 'ecSalesList');
 
-    const intraCommunityKeys = new Set<string>();
+    const kinds = new Map<string, EcSalesKind>();
     for (const version of this.registry.allVersions()) {
-      if (mechanismFor(version.mechanism).affectsEcSalesList && version.reportingKey !== null) {
-        intraCommunityKeys.add(version.reportingKey);
-      }
+      const { ecSalesKind } = mechanismFor(version.mechanism);
+      if (ecSalesKind !== null && version.reportingKey !== null) kinds.set(version.reportingKey, ecSalesKind);
     }
 
-    const byVatId = new Map<string, Money>();
+    /** Per recipient and kind; the key sorts the way the rows do. */
+    const amounts = new Map<string, { vatId: string; kind: EcSalesKind; amount: Money }>();
     const gapWarnings: Array<Record<string, unknown>> = [];
 
     const taxDates = new TaxDates(this.journal, this.vouchers);
     for (const entry of this.journal.all()) {
-      if (!entry.lines().some((line) => intraCommunityKeys.has(String(line.taxTag?.reportingKey ?? '')))) continue;
-      const taxDate = taxDates.of(entry);
-      if (taxDate.year() !== year) continue;
-      if (quarter !== 0 && Math.floor((taxDate.month() - 1) / 3) + 1 !== quarter) continue;
+      if (!entry.lines().some((line) => kinds.has(String(line.taxTag?.reportingKey ?? '')))) continue;
+      if (!period.includes(taxDates.of(entry))) continue;
 
       const voucher = this.vouchers.byId(entry.voucherId);
       const partner = voucher?.partnerId == null ? null : this.partners.byId(voucher.partnerId);
@@ -63,7 +60,8 @@ export class EcSalesListProjection {
       for (const line of entry.lines()) {
         const rawKey = line.taxTag?.reportingKey;
         if (typeof rawKey !== 'string' && typeof rawKey !== 'number') continue;
-        if (!intraCommunityKeys.has(String(rawKey))) continue;
+        const kind = kinds.get(String(rawKey));
+        if (kind === undefined) continue;
 
         // The line IS an intra-community supply — decided before the partner is looked at, which is
         // the whole change. Deciding it afterwards is what made a missing VAT ID look like a
@@ -81,7 +79,9 @@ export class EcSalesListProjection {
         }
 
         const signed = line.side === 'credit' ? line.money : line.money.negate();
-        byVatId.set(vatId, (byVatId.get(vatId) ?? Money.zero(this.baseCurrency)).add(signed));
+        const key = `${vatId}/${kind}`;
+        const current = amounts.get(key)?.amount ?? Money.zero(this.baseCurrency);
+        amounts.set(key, { vatId, kind, amount: current.add(signed) });
       }
     }
 
@@ -89,13 +89,11 @@ export class EcSalesListProjection {
     // work through. Same rule as vatReturn's warnings.
     gapWarnings.sort((a, b) => Number(a.sequenceNumber) - Number(b.sequenceNumber));
 
-    const vatIds = [...byVatId.keys()].sort(compareStrings);
-    const rows: Array<Record<string, string>> = [];
-    for (const vatId of vatIds) {
-      const amount = byVatId.get(vatId)!;
-      if (amount.isZero()) continue;
-      rows.push({ vatId, amount: amount.amountAsString(), kind: 'supply' });
-    }
+    const rows = [...amounts.keys()]
+      .sort(compareStrings)
+      .map((key) => amounts.get(key)!)
+      .filter(({ amount }) => !amount.isZero())
+      .map(({ vatId, amount, kind }) => ({ vatId, amount: amount.amountAsString(), kind }));
     return { rows, gapWarnings };
   }
 }

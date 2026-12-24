@@ -72,6 +72,13 @@ die hier auf neutrale Lücken-Nummern umgesetzt werden).
 ⚠ **4040 ist die offene fünfte Lücke.** Ohne eigenes Konto kollabiert der
 Wertabgabe-Ertrag (USt19WA) still auf 4000. Entscheidung in `offene-entscheidungen.md`.
 
+## Seit 2026.10: Umsätze ohne deutsche Umsatzsteuer
+
+`4031` sonstige Leistungen an Unternehmer in der EU · `4032` Dreiecksgeschäft · `4033` Leistungsempfänger schuldet
+die Steuer · `4034` steuerfrei ohne Vorsteuerabzug · `4036` One-Stop-Shop · `4037` Ausfuhr · `4038` übrige nicht
+steuerbare Umsätze · `3150` Umsatzsteuer anderer EU-Länder. `4035` bleibt frei: Bis 2026.9 gab es kein Konto für
+Ausfuhren, und Bücher, die sich eines angelegt haben, haben oft diese Nummer genommen.
+
 ## Seit 2026.10: Wertberichtigungen, Eigenkapital, außerplanmäßige Abschreibung
 
 | Nr | Name | type | Wofür |

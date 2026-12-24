@@ -26,6 +26,7 @@ import { DatevExportProjection } from '../policies/projection/datev-export.js';
 import { DuplicateVouchersProjection } from '../policies/projection/duplicate-vouchers.js';
 import { JournalExportProjection } from '../policies/projection/journal-export.js';
 import { IncomeStatementProjection } from '../policies/projection/income-statement.js';
+import { DestinationTaxReturnProjection } from '../policies/projection/destination-tax-return.js';
 import { EcSalesListProjection } from '../policies/projection/ec-sales-list.js';
 import { OpenItemsProjection } from '../policies/projection/open-items.js';
 import { AccountsProjection } from '../policies/projection/accounts.js';
@@ -333,6 +334,8 @@ export class TenantOperations {
         return tenant.provisionService.register(params);
       case 'deferralRegister':
         return tenant.deferralService.register(params);
+      case 'destinationTaxReturn':
+        return new DestinationTaxReturnProjection(tenant.baseCurrency, tenant.journal, tenant.vouchers).compute(params);
       case 'ecSalesList':
         return new EcSalesListProjection(
           tenant.baseCurrency,

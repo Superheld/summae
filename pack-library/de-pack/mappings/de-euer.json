@@ -37,12 +37,11 @@
         },
         {
           "key": "E2",
-          "label": "Steuerfreie innergemeinschaftliche Lieferungen",
+          "label": "Umsatzsteuerfreie, nicht umsatzsteuerbare Betriebseinnahmen sowie Betriebseinnahmen, für die der Leistungsempfänger die Umsatzsteuer nach § 13b UStG schuldet",
           "accounts": [
             {
-              "numbers": [
-                "4030"
-              ]
+              "from": "4030",
+              "to": "4039"
             }
           ]
         },

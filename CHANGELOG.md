@@ -39,6 +39,20 @@ versioning per SemVer (0.x: minor may break).
 - `systemDescription` lists operations and reports in alphabetical order. The two implementations had
   different ones.
 
+### Sales abroad
+
+- **One-Stop-Shop.** `postVoucher` and `expandTax` take `destination: { country, rate }` with the new codes
+  `OSSW` (goods) and `OSSD` (services). **`destinationTaxReturn`** gives what you owe per country and rate for a
+  quarter, with corrections of earlier ones. You name the rate; the pack has no table of foreign rates.
+- **The `de` pack has codes for turnover without German tax**: `igS` (services to EU businesses, Kz 21), `igD`
+  (triangular trade, Kz 42), `USt13b` (customer owes the tax, Kz 60), `STFREI` (exempt, Kz 48), `NSTB` (placed
+  abroad, Kz 45), and accounts `3150`, `4031` to `4034`, `4036` to `4038`.
+- **`ecSalesList` tells goods, services and triangular trade apart** and takes `month`. A quarter that does not
+  exist is refused instead of answered with an empty list (IMPL-088).
+- `de-euer`: line E2 has the name of the official form and covers accounts 4030 to 4039.
+- **Rounding per line skipped the tax mechanism** (IMPL-087): reverse charge was posted as if the supplier had
+  charged the tax. Only packs of your own with `taxRoundingGranularity: "perLine"` are affected.
+
 ### Imputed costs, and the way from the books to the operating result
 
 - **`setReconciliationRules`** says where costs differ from expenses: `exclude` what is neutral, `replace`

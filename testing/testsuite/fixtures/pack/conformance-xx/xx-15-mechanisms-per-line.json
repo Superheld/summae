@@ -1,0 +1,459 @@
+{
+  "fixture": "xx-15-mechanisms-per-line",
+  "description": "Rounding per line, together with a mechanism that is not the ordinary one. A pack that rounds tax per line still posts reverse charge as reverse charge: two lines of 0.25 at 10 % give 0.03 each, owed on one account and deducted on the other, and the supplier is paid the net amount. Until 2026-12-24 the mechanism was skipped here: the amount owed was posted as if the supplier had charged it, on the account for tax owed but on the debit side (IMPL-087). Tax at a destination is rounded the same way.",
+  "covers": [
+    "F-TAX-001",
+    "F-TAX-003",
+    "F-TAX-015",
+    "F-PACK-POLICY-001"
+  ],
+  "setup": {
+    "pack": {
+      "modules": [
+        {
+          "formatVersion": "0.11",
+          "kind": "accounts",
+          "id": "pl",
+          "version": "1.0",
+          "name": "pl",
+          "contributes": [
+            "accounts"
+          ],
+          "dependsOn": [],
+          "data": {
+            "accounts": [
+              {
+                "number": "100",
+                "name": "Bank",
+                "type": "asset",
+                "subtype": "bank"
+              },
+              {
+                "number": "130",
+                "name": "Input tax",
+                "type": "asset",
+                "subtype": "tax_in"
+              },
+              {
+                "number": "210",
+                "name": "Tax owed",
+                "type": "liability",
+                "subtype": "tax_out"
+              },
+              {
+                "number": "220",
+                "name": "Tax owed elsewhere",
+                "type": "liability",
+                "subtype": "tax_out"
+              },
+              {
+                "number": "400",
+                "name": "Sales",
+                "type": "revenue"
+              },
+              {
+                "number": "600",
+                "name": "Services bought",
+                "type": "expense"
+              }
+            ]
+          }
+        },
+        {
+          "formatVersion": "0.11",
+          "kind": "tax",
+          "id": "pl-tax",
+          "version": "1.0",
+          "name": "pl-tax",
+          "contributes": [
+            "tax"
+          ],
+          "dependsOn": [
+            {
+              "kind": "accounts",
+              "id": "pl"
+            }
+          ],
+          "data": {
+            "taxCodes": [
+              {
+                "code": "RC",
+                "versions": [
+                  {
+                    "validFrom": "2024-01-01",
+                    "validTo": null,
+                    "rate": "10.00",
+                    "mechanism": "reverse_charge",
+                    "taxAccount": "210",
+                    "reportingKey": "R1",
+                    "inputTaxAccount": "130",
+                    "inputReportingKey": "R2",
+                    "baseReportingKey": "R0"
+                  }
+                ]
+              },
+              {
+                "code": "DEST",
+                "versions": [
+                  {
+                    "validFrom": "2024-01-01",
+                    "validTo": null,
+                    "rate": "0.00",
+                    "mechanism": "destination",
+                    "taxAccount": "220",
+                    "reportingKey": "D1"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "formatVersion": "0.11",
+          "kind": "policy",
+          "id": "pl-policy",
+          "version": "1.0",
+          "name": "pl-policy",
+          "contributes": [
+            "policy"
+          ],
+          "dependsOn": [],
+          "data": {
+            "packPolicy": {
+              "roundingMode": "halfUpAwayFromZero",
+              "taxRoundingGranularity": "perLine",
+              "currencyScale": 2
+            }
+          }
+        }
+      ],
+      "manifest": {
+        "formatVersion": "0.11",
+        "id": "xx-per-line",
+        "name": "xx-per-line",
+        "version": "1.0",
+        "modules": [
+          {
+            "kind": "accounts",
+            "id": "pl",
+            "version": "1.0"
+          },
+          {
+            "kind": "tax",
+            "id": "pl-tax",
+            "version": "1.0"
+          },
+          {
+            "kind": "policy",
+            "id": "pl-policy",
+            "version": "1.0"
+          }
+        ],
+        "overrides": [],
+        "defaults": {
+          "taxationMethod": "accrual"
+        },
+        "packPolicy": {
+          "roundingMode": "halfUpAwayFromZero",
+          "taxRoundingGranularity": "perLine",
+          "currencyScale": 2
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "op": "createTenant",
+      "input": {
+        "name": "Per line",
+        "baseCurrency": "EUR",
+        "pack": "xx-per-line",
+        "firstFiscalYear": 2026
+      },
+      "expect": {
+        "result": {
+          "id": "$T1"
+        }
+      }
+    },
+    {
+      "op": "expandTax",
+      "input": {
+        "tenant": "$T1",
+        "date": "2026-02-01",
+        "taxCode": "RC",
+        "direction": "input",
+        "netLines": [
+          {
+            "account": "600",
+            "money": {
+              "amount": "0.25",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "600",
+            "money": {
+              "amount": "0.25",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "0.50",
+            "currency": "EUR"
+          },
+          "netLines": [
+            {
+              "account": "600",
+              "side": "debit",
+              "money": {
+                "amount": "0.25",
+                "currency": "EUR"
+              },
+              "taxTag": {
+                "code": "RC",
+                "appliedVersion": "2024-01-01",
+                "reportingKey": "R0",
+                "baseMoney": {
+                  "amount": "0.25",
+                  "currency": "EUR"
+                }
+              }
+            },
+            {
+              "account": "600",
+              "side": "debit",
+              "money": {
+                "amount": "0.25",
+                "currency": "EUR"
+              },
+              "taxTag": {
+                "code": "RC",
+                "appliedVersion": "2024-01-01",
+                "reportingKey": "R0",
+                "baseMoney": {
+                  "amount": "0.25",
+                  "currency": "EUR"
+                }
+              }
+            }
+          ],
+          "taxLines": [
+            {
+              "account": "210",
+              "side": "credit",
+              "money": {
+                "amount": "0.03",
+                "currency": "EUR"
+              },
+              "taxTag": {
+                "code": "RC",
+                "appliedVersion": "2024-01-01",
+                "reportingKey": "R1",
+                "baseMoney": {
+                  "amount": "0.25",
+                  "currency": "EUR"
+                }
+              }
+            },
+            {
+              "account": "130",
+              "side": "debit",
+              "money": {
+                "amount": "0.03",
+                "currency": "EUR"
+              },
+              "taxTag": {
+                "code": "RC",
+                "appliedVersion": "2024-01-01",
+                "reportingKey": "R2",
+                "baseMoney": {
+                  "amount": "0.25",
+                  "currency": "EUR"
+                }
+              }
+            },
+            {
+              "account": "210",
+              "side": "credit",
+              "money": {
+                "amount": "0.03",
+                "currency": "EUR"
+              },
+              "taxTag": {
+                "code": "RC",
+                "appliedVersion": "2024-01-01",
+                "reportingKey": "R1",
+                "baseMoney": {
+                  "amount": "0.25",
+                  "currency": "EUR"
+                }
+              }
+            },
+            {
+              "account": "130",
+              "side": "debit",
+              "money": {
+                "amount": "0.03",
+                "currency": "EUR"
+              },
+              "taxTag": {
+                "code": "RC",
+                "appliedVersion": "2024-01-01",
+                "reportingKey": "R2",
+                "baseMoney": {
+                  "amount": "0.25",
+                  "currency": "EUR"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "E-1",
+          "voucherDate": "2026-02-01",
+          "kind": "invoice_in"
+        },
+        "entryDate": "2026-02-01",
+        "text": "Service from abroad",
+        "taxCode": "RC",
+        "direction": "input",
+        "netLines": [
+          {
+            "account": "600",
+            "money": {
+              "amount": "0.25",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "600",
+            "money": {
+              "amount": "0.25",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "counterAccount": "100"
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "0.50",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "A-1",
+          "voucherDate": "2026-02-02",
+          "kind": "invoice_out"
+        },
+        "entryDate": "2026-02-02",
+        "text": "Sold abroad",
+        "taxCode": "DEST",
+        "destination": {
+          "country": "YY",
+          "rate": "10"
+        },
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "400",
+            "money": {
+              "amount": "0.25",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "400",
+            "money": {
+              "amount": "0.25",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "counterAccount": "100"
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "0.56",
+            "currency": "EUR"
+          }
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "trialBalance",
+      "params": {
+        "tenant": "$T1",
+        "fiscalYear": 2026
+      },
+      "expect": {
+        "rows": [
+          {
+            "account": "100",
+            "balance": "0.06"
+          },
+          {
+            "account": "130",
+            "balance": "0.06"
+          },
+          {
+            "account": "210",
+            "balance": "-0.06"
+          },
+          {
+            "account": "220",
+            "balance": "-0.06"
+          },
+          {
+            "account": "400",
+            "balance": "-0.50"
+          },
+          {
+            "account": "600",
+            "balance": "0.50"
+          }
+        ]
+      }
+    },
+    {
+      "name": "destinationTaxReturn",
+      "params": {
+        "tenant": "$T1",
+        "year": 2026,
+        "quarter": 1
+      },
+      "expect": {
+        "rows": [
+          {
+            "code": "DEST",
+            "country": "YY",
+            "rate": "10.00",
+            "base": "0.50",
+            "tax": "0.06"
+          }
+        ]
+      }
+    }
+  ]
+}

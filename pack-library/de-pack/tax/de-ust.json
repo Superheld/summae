@@ -3,7 +3,7 @@
   "id": "de-ust",
   "kind": "tax",
   "version": "2026.5",
-  "name": "Umsatzsteuer Deutschland (Regelsatz 19 %, ermäßigt 7 %, §13b, ig. Lieferung, ig. Erwerb, Ausfuhr, Wertabgabe, Einfuhrumsatzsteuer, § 14c)",
+  "name": "Umsatzsteuer Deutschland (Regelsatz 19 %, ermäßigt 7 %, §13b, ig. Lieferung, ig. Erwerb, Ausfuhr, Wertabgabe, Einfuhrumsatzsteuer, § 14c, steuerfreie und nicht steuerbare Umsätze, One-Stop-Shop)",
   "contributes": [
     "taxCodes"
   ],
@@ -224,6 +224,94 @@
             "taxAccount": "3100",
             "reportingKey": "69",
             "taxPoint": "voucher"
+          }
+        ]
+      },
+      {
+        "code": "igS",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "0.00",
+            "mechanism": "intra_community_service",
+            "reportingKey": "21",
+            "taxPoint": "voucher"
+          }
+        ]
+      },
+      {
+        "code": "igD",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "0.00",
+            "mechanism": "intra_community_triangular",
+            "reportingKey": "42",
+            "taxPoint": "voucher"
+          }
+        ]
+      },
+      {
+        "code": "USt13b",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "0.00",
+            "mechanism": "exempt",
+            "reportingKey": "60"
+          }
+        ]
+      },
+      {
+        "code": "STFREI",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "0.00",
+            "mechanism": "exempt",
+            "reportingKey": "48"
+          }
+        ]
+      },
+      {
+        "code": "NSTB",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "0.00",
+            "mechanism": "exempt",
+            "reportingKey": "45"
+          }
+        ]
+      },
+      {
+        "code": "OSSW",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "0.00",
+            "mechanism": "destination",
+            "taxAccount": "3150",
+            "reportingKey": "45"
+          }
+        ]
+      },
+      {
+        "code": "OSSD",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "0.00",
+            "mechanism": "destination",
+            "taxAccount": "3150",
+            "reportingKey": "45"
           }
         ]
       }

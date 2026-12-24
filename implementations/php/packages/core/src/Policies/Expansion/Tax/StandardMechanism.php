@@ -14,7 +14,12 @@ final class StandardMechanism implements TaxMechanism
         return false;
     }
 
-    public function affectsEcSalesList(): bool
+    public function ecSalesKind(): ?string
+    {
+        return null;
+    }
+
+    public function taxesAtDestination(): bool
     {
         return false;
     }

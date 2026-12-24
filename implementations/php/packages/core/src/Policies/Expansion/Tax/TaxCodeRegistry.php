@@ -42,6 +42,18 @@ final readonly class TaxCodeRegistry
                     continue;
                 }
 
+                if (
+                    ($versionData['mechanism'] ?? null) === 'destination'
+                    && (($versionData['taxAccount'] ?? '') === '' || ($versionData['reportingKey'] ?? '') === '')
+                ) {
+                    // The tax has to be owed somewhere, and its base is told from it by the key it carries.
+                    throw new DomainError(
+                        'E_TAXCODE_INVALID',
+                        'mechanism "destination" needs a tax account and a reporting key',
+                        ['code' => $code],
+                    );
+                }
+
                 $versions[] = new TaxCodeVersion(
                     CalendarDate::of(is_string($versionData['validFrom'] ?? null) ? $versionData['validFrom'] : ''),
                     is_string($versionData['validTo'] ?? null) ? CalendarDate::of($versionData['validTo']) : null,

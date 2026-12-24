@@ -1,0 +1,410 @@
+{
+  "fixture": "de-umsaetze-ohne-inlandssteuer",
+  "description": "DE pack: the turnover that carries no German tax and still has a line of its own in the return. Services to businesses in the EU (igS, Kz 21) and the middle link of a triangular trade (igD, Kz 42) belong into the EC sales list as well, each as its own kind beside goods; both follow the supply, never the payment. Supplies whose recipient owes the tax (USt13b, Kz 60), exempt supplies without input tax deduction (STFREI, Kz 48) and other turnover placed abroad (NSTB, Kz 45) are not in the list. The list can be asked for by month, and a window that does not exist is refused instead of answered with an empty list.",
+  "covers": [
+    "F-TAX-007",
+    "F-TAX-012",
+    "F-IO-011",
+    "SF-21"
+  ],
+  "setup": {},
+  "steps": [
+    {
+      "op": "createTenant",
+      "input": {
+        "name": "Versand GmbH",
+        "baseCurrency": "EUR",
+        "pack": "de",
+        "firstFiscalYear": 2026
+      },
+      "expect": {
+        "result": {
+          "id": "$T1"
+        }
+      }
+    },
+    {
+      "op": "createPartner",
+      "input": {
+        "tenant": "$T1",
+        "kind": "customer",
+        "name": "Kunde Wien",
+        "vatId": "ATU12345678"
+      },
+      "expect": {
+        "result": {
+          "id": "$AT"
+        }
+      }
+    },
+    {
+      "op": "createPartner",
+      "input": {
+        "tenant": "$T1",
+        "kind": "customer",
+        "name": "Kunde Paris",
+        "vatId": "FR12345678901"
+      },
+      "expect": {
+        "result": {
+          "id": "$FR"
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "L-1",
+          "voucherDate": "2026-01-10",
+          "kind": "invoice_out",
+          "partnerId": "$AT"
+        },
+        "entryDate": "2026-01-10",
+        "text": "L-1",
+        "taxCode": "igL",
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "4030",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "counterAccount": "1400"
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "1000.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "S-1",
+          "voucherDate": "2026-02-10",
+          "kind": "invoice_out",
+          "partnerId": "$AT"
+        },
+        "entryDate": "2026-02-10",
+        "text": "S-1",
+        "taxCode": "igS",
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "4031",
+            "money": {
+              "amount": "400.00",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "counterAccount": "1400"
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "400.00",
+            "currency": "EUR"
+          },
+          "taxLines": []
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "D-1",
+          "voucherDate": "2026-02-20",
+          "kind": "invoice_out",
+          "partnerId": "$FR"
+        },
+        "entryDate": "2026-02-20",
+        "text": "D-1",
+        "taxCode": "igD",
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "4032",
+            "money": {
+              "amount": "700.00",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "counterAccount": "1400"
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "700.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "B-1",
+          "voucherDate": "2026-02-21",
+          "kind": "invoice_out"
+        },
+        "entryDate": "2026-02-21",
+        "text": "B-1",
+        "taxCode": "USt13b",
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "4033",
+            "money": {
+              "amount": "500.00",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "counterAccount": "1200"
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "500.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "F-1",
+          "voucherDate": "2026-02-22",
+          "kind": "invoice_out"
+        },
+        "entryDate": "2026-02-22",
+        "text": "F-1",
+        "taxCode": "STFREI",
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "4034",
+            "money": {
+              "amount": "300.00",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "counterAccount": "1200"
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "300.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "N-1",
+          "voucherDate": "2026-02-23",
+          "kind": "invoice_out"
+        },
+        "entryDate": "2026-02-23",
+        "text": "N-1",
+        "taxCode": "NSTB",
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "4038",
+            "money": {
+              "amount": "200.00",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "counterAccount": "1200"
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "200.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "A-1",
+          "voucherDate": "2026-02-24",
+          "kind": "invoice_out"
+        },
+        "entryDate": "2026-02-24",
+        "text": "A-1",
+        "taxCode": "AUSFUHR",
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "4037",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "counterAccount": "1200"
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "100.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "vatReturn",
+      "params": {
+        "tenant": "$T1",
+        "year": 2026,
+        "quarter": 1
+      },
+      "expect": {
+        "comment": "igL, igS and igD are unpaid and still there",
+        "keys": {
+          "21": {
+            "base": "400.00",
+            "tax": "0.00"
+          },
+          "41": {
+            "base": "1000.00",
+            "tax": "0.00"
+          },
+          "42": {
+            "base": "700.00",
+            "tax": "0.00"
+          },
+          "43": {
+            "base": "100.00",
+            "tax": "0.00"
+          },
+          "45": {
+            "base": "200.00",
+            "tax": "0.00"
+          },
+          "48": {
+            "base": "300.00",
+            "tax": "0.00"
+          },
+          "60": {
+            "base": "500.00",
+            "tax": "0.00"
+          }
+        },
+        "payload": {
+          "amount": "0.00",
+          "currency": "EUR"
+        }
+      }
+    },
+    {
+      "name": "ecSalesList",
+      "params": {
+        "tenant": "$T1",
+        "year": 2026,
+        "quarter": 1
+      },
+      "expect": {
+        "rows": [
+          {
+            "vatId": "ATU12345678",
+            "amount": "400.00",
+            "kind": "service"
+          },
+          {
+            "vatId": "ATU12345678",
+            "amount": "1000.00",
+            "kind": "supply"
+          },
+          {
+            "vatId": "FR12345678901",
+            "amount": "700.00",
+            "kind": "triangular"
+          }
+        ],
+        "gapWarnings": []
+      }
+    },
+    {
+      "name": "ecSalesList",
+      "params": {
+        "tenant": "$T1",
+        "year": 2026,
+        "month": 1
+      },
+      "expect": {
+        "rows": [
+          {
+            "vatId": "ATU12345678",
+            "amount": "1000.00",
+            "kind": "supply"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ecSalesList",
+      "params": {
+        "tenant": "$T1",
+        "year": 2026,
+        "quarter": 9
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID"
+      }
+    },
+    {
+      "name": "cashBasisReport",
+      "params": {
+        "tenant": "$T1",
+        "year": 2026,
+        "mapping": "de-euer"
+      },
+      "expect": {
+        "income": [
+          {
+            "category": "Umsatzsteuerfreie, nicht umsatzsteuerbare Betriebseinnahmen sowie Betriebseinnahmen, für die der Leistungsempfänger die Umsatzsteuer nach § 13b UStG schuldet",
+            "amount": "1100.00"
+          }
+        ],
+        "gapWarnings": []
+      }
+    }
+  ]
+}

@@ -15,8 +15,8 @@ use Summae\Core\Policies\Expansion\Tax\TaxMechanisms;
 use Summae\Core\Substrate\StringOrder;
 
 /**
- * EC sales list basis (v0.4, SF-21): intra-community supplies per
- * VAT ID and period — from reporting-key tags of the intra-community-supply codes,
+ * EC sales list basis (v0.4, SF-21): what was supplied per VAT ID,
+ * kind (goods, services, triangular trade) and period — from reporting-key tags of the intra-community-supply codes,
  * partner assignment via the voucher.
  *
  * **A supply that cannot be reported is reported as unreportable** (F-IO-011). The list is keyed by
@@ -42,24 +42,25 @@ final readonly class EcSalesListProjection
     }
 
     /**
-     * @param array<string, mixed> $params year, quarter
+     * @param array<string, mixed> $params year, quarter?, month?
      *
      * @return array{rows: list<array<string, string>>, gapWarnings: list<array<string, mixed>>}
      */
     public function compute(array $params): array
     {
-        $year = Parameters::integerOr($params['year'] ?? null, 0);
-        $quarter = Parameters::integerOr($params['quarter'] ?? null, 0);
+        $period = TaxPeriod::fromParams($params, 'ecSalesList');
 
-        $intraCommunityKeys = [];
+        /** @var array<string, string> $kinds */
+        $kinds = [];
         foreach ($this->registry->allVersions() as $version) {
-            if (TaxMechanisms::mechanismFor($version->mechanism)->affectsEcSalesList() && $version->reportingKey !== null) {
-                $intraCommunityKeys[$version->reportingKey] = true;
+            $kind = TaxMechanisms::mechanismFor($version->mechanism)->ecSalesKind();
+            if ($kind !== null && $version->reportingKey !== null) {
+                $kinds[$version->reportingKey] = $kind;
             }
         }
 
-        /** @var array<string, Money> $byVatId */
-        $byVatId = [];
+        /** @var array<string, array{vatId: string, kind: string, amount: Money}> $amounts per recipient and kind */
+        $amounts = [];
         /** @var list<array<string, mixed>> $gapWarnings */
         $gapWarnings = [];
 
@@ -67,16 +68,10 @@ final readonly class EcSalesListProjection
         foreach ($this->journal->all() as $entry) {
             // What is not an intra-community supply needs no voucher and no partner.
             $keys = array_map(static fn (EntryLine $line): mixed => $line->taxTag['reportingKey'] ?? null, $entry->lines());
-            if (array_intersect_key($intraCommunityKeys, array_flip(array_filter($keys, static fn (mixed $k): bool => is_string($k) || is_int($k)))) === []) {
+            if (array_intersect_key($kinds, array_flip(array_filter($keys, static fn (mixed $k): bool => is_string($k) || is_int($k)))) === []) {
                 continue;
             }
-            $taxDate = $taxDates->of($entry);
-
-            if ($taxDate->year() !== $year) {
-                continue;
-            }
-
-            if ($quarter !== 0 && intdiv($taxDate->month() - 1, 3) + 1 !== $quarter) {
+            if (!$period->includes($taxDates->of($entry))) {
                 continue;
             }
 
@@ -90,7 +85,8 @@ final readonly class EcSalesListProjection
                     continue;
                 }
 
-                if (!isset($intraCommunityKeys[(string) $key])) {
+                $kind = $kinds[(string) $key] ?? null;
+                if ($kind === null) {
                     continue;
                 }
 
@@ -113,7 +109,9 @@ final readonly class EcSalesListProjection
                 }
 
                 $signed = $line->side === Side::Credit ? $line->money : $line->money->negate();
-                $byVatId[$vatId] = isset($byVatId[$vatId]) ? $byVatId[$vatId]->add($signed) : $signed;
+                $row = $vatId . '/' . $kind;
+                $amounts[$row] ??= ['vatId' => $vatId, 'kind' => $kind, 'amount' => $signed->subtract($signed)];
+                $amounts[$row]['amount'] = $amounts[$row]['amount']->add($signed);
             }
         }
 
@@ -121,20 +119,13 @@ final readonly class EcSalesListProjection
         // will work through. Same rule as vatReturn's warnings.
         usort($gapWarnings, static fn (array $a, array $b): int => $a['sequenceNumber'] <=> $b['sequenceNumber']);
 
-        $vatIds = array_map(strval(...), array_keys($byVatId));
-        usort($vatIds, StringOrder::compare(...));
+        uksort($amounts, StringOrder::compare(...));
 
         $rows = [];
-        foreach ($vatIds as $vatId) {
-            if ($byVatId[$vatId]->isZero()) {
-                continue;
+        foreach ($amounts as ['vatId' => $vatId, 'kind' => $kind, 'amount' => $amount]) {
+            if (!$amount->isZero()) {
+                $rows[] = ['vatId' => $vatId, 'amount' => $amount->amountAsString(), 'kind' => $kind];
             }
-
-            $rows[] = [
-                'vatId' => $vatId,
-                'amount' => $byVatId[$vatId]->amountAsString(),
-                'kind' => 'supply',
-            ];
         }
 
         return ['rows' => $rows, 'gapWarnings' => $gapWarnings];

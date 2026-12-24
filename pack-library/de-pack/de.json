@@ -114,7 +114,14 @@
     "AUSFUHR",
     "RC13b2",
     "EUSt",
-    "USt14c"
+    "USt14c",
+    "igS",
+    "igD",
+    "USt13b",
+    "STFREI",
+    "NSTB",
+    "OSSW",
+    "OSSD"
   ],
   "defaults": {
     "taxationMethod": "cash",

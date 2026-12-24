@@ -56,6 +56,21 @@ final class TaxDates
      */
     public function supplyOf(JournalEntry $entry): array
     {
+        $entry = $this->originalOf($entry);
+
+        return $this->supply($entry) ?? ['voucherDate' => $entry->entryDate, 'supplierTaxedOnPayment' => false];
+    }
+
+    /** The date of the supply itself, also for what takes it back. */
+    public function ofSupply(JournalEntry $entry): CalendarDate
+    {
+        $entry = $this->originalOf($entry);
+
+        return $this->supply($entry)['taxDate'] ?? $entry->entryDate;
+    }
+
+    private function originalOf(JournalEntry $entry): JournalEntry
+    {
         while ($entry->reverses !== null) {
             $original = $this->journal->byId($entry->reverses);
             if ($original === null) {
@@ -64,7 +79,7 @@ final class TaxDates
             $entry = $original;
         }
 
-        return $this->supply($entry) ?? ['voucherDate' => $entry->entryDate, 'supplierTaxedOnPayment' => false];
+        return $entry;
     }
 
     /** @return array{taxDate: CalendarDate, voucherDate: CalendarDate, supplierTaxedOnPayment: bool}|null */

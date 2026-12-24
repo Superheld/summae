@@ -28,8 +28,15 @@ interface TaxMechanism
     /** The resolver must check `inputTaxAccount` exists for this mechanism (reverse charge). */
     public function requiresInputTaxAccount(): bool;
 
-    /** This mechanism's reporting keys feed the EC sales list (intra-community supply). */
-    public function affectsEcSalesList(): bool;
+    /**
+     * What a posting of this mechanism is in the EC sales list; `null`: it does not belong there.
+     *
+     * @return 'supply'|'service'|'triangular'|null
+     */
+    public function ecSalesKind(): ?string;
+
+    /** Taxed elsewhere, at a rate the posting has to bring along (F-TAX-015). */
+    public function taxesAtDestination(): bool;
 
     /** Fixed VAT-return direction, or `null` to derive it from the tax account. */
     public function vatReturnDirection(): ?string;

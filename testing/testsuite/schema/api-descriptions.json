@@ -23,12 +23,21 @@
     "lines[].taxTag.appliedVersion": "The validFrom date of the tax code version that was applied.",
     "lines[].taxTag.reportingKey": "The line of the VAT return the amount is reported under.",
     "lines[].taxTag.baseMoney": "The base the tax was computed on. Negative for a reduction.",
+    "lines[].taxTag.destination": "Where the supply is taxed, if not at home.",
+    "lines[].taxTag.destination.country": "The country, as a code of two capital letters.",
+    "lines[].taxTag.destination.rate": "The rate there, in percent.",
     "netLines": "The net amounts, one per account. Tax and gross total are added.",
     "netLines[].account": "The revenue or expense account. Not needed where the whole amount is tax.",
     "netLines[].money": "The net amount.",
     "netLines[].taxCode": "The tax code of this line, if it differs from the others.",
+    "netLines[].destination": "Where this line is taxed, if it differs from the others.",
+    "netLines[].destination.country": "The country, as a code of two capital letters.",
+    "netLines[].destination.rate": "The rate there, in percent.",
     "netLines[].dimensions": "What the line is assigned to, for example a cost centre. Goes onto the net line, never onto the tax.",
     "taxCode": "The tax code for the net lines that name none of their own. tenantConfiguration lists the codes.",
+    "destination": "Where the supply is taxed, for tax codes with the mechanism \"destination\" (in the de pack OSSW and OSSD). You name country and rate, the pack has no table of foreign rates.",
+    "destination.country": "The country, as a code of two capital letters.",
+    "destination.rate": "The rate there, in percent, for example \"20\" or \"5.5\".",
     "direction": "\"output\" for what you sell (default), \"input\" for what you buy.",
     "reduction": "true books the mirror image: a discount, credit note or price reduction after the invoice. Same tax code and direction as the invoice, net amount of the reduction.",
     "voucher": "The document.",
@@ -568,10 +577,18 @@
       },
       "example": {"year": 2026, "quarter": 1}
     },
-    "ecSalesList": {
-      "summary": "Supplies to businesses in other EU countries, by VAT identification number.",
+    "destinationTaxReturn": {
+      "summary": "Tax owed in other countries on supplies taxed there, by country and rate. In Germany the figures for the One-Stop-Shop.",
       "fields": {
-        "quarter": "The quarter, 1 to 4. Default: the whole year."
+        "quarter": "The quarter, 1 to 4."
+      },
+      "example": {"year": 2026, "quarter": 1}
+    },
+    "ecSalesList": {
+      "summary": "Supplies to businesses in other EU countries, by VAT identification number and kind (goods, services, triangular trade).",
+      "fields": {
+        "quarter": "The quarter, 1 to 4. Give this or month. Neither means the whole year.",
+        "month": "The month, 1 to 12."
       },
       "example": {"year": 2026, "quarter": 1}
     },

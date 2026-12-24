@@ -131,6 +131,10 @@ Buchungspositionen mit Steuerbezug tragen die **angewandte** Regel, nicht nur de
 
 `appliedVersion` = `validFrom` der beim Buchen gültigen Regelversion. `baseMoney` = Bemessungsgrundlage (für VA-Kennzahlen ohne Rückrechnung). Steuer- und Basispositionen desselben Sachverhalts tragen denselben Tag.
 
+**`destination` (seit 0.11):** `{ "country": "AT", "rate": "20.00" }` an beiden Zeilen eines Umsatzes, der im
+Bestimmungsland besteuert wird. Die Steuerzeile trägt dann **kein** `reportingKey`: Sie gehört in keine
+Kennzahl der inländischen Voranmeldung, sondern in `destinationTaxReturn`.
+
 **Generalumkehr und `baseMoney` (v0.5/SPEC-008):** Eine Stornobuchung (`reverses ≠ null`) trägt negierte Positionsbeträge (siehe Buchungs-Invarianten); der `taxTag.baseMoney` wird dabei **unverändert kopiert**, nicht negiert. Die VA-Projektion negiert die Bemessungsgrundlage dann anhand des Vorzeichens der Steuerposition. Ebenso tragen § 17-Korrekturzeilen (Skonto, Ausfall) und Gutschriften ein **negatives `baseMoney`** (Minderung). So bleibt die Kennzahlen-Summe korrekt, ohne dass die Projektion den Storno-Bezug auflösen muss.
 
 ### `profile` (Regelmodul-Bündel, schaltet SF-01 frei)
@@ -366,10 +370,10 @@ Struktur, nur in den Modul-Umschlag gelegt — keine erfundenen Felder):**
   optional). Eine Version trägt **genau die Engine-Felder** (`TaxCodeVersion`):
   `validFrom`, `validTo` (nullbar), `rate`, `taxAccount`, `reportingKey` (nullbar),
   `mechanism` (Default `standard`), `inputTaxAccount`, `inputReportingKey`,
-  `baseReportingKey` (alle nullbar). **`mechanism` ist ein OFFENER String, kein
-  geschlossenes Enum** — real belegt: `standard`, `reverse_charge`,
-  `intra_community_supply` (`TaxCodeRegistry.php` validiert nicht gegen ein Enum);
-  bekannte Werte dokumentieren, weitere zulassen. `reverse_charge` nutzt zusätzlich
+  `baseReportingKey` (alle nullbar). **`mechanism` ist aus einem GESCHLOSSENEN Repertoire** (seit
+  0.8.0, `E_PACK_INCOHERENT`): `standard`, `reverse_charge`, `intra_community_supply`, `exempt`; seit 0.11 auch
+  `intra_community_service`, `intra_community_triangular` und `destination` (Steuer am Bestimmungsort: `rate`
+  der Version gilt nicht, Land und Satz kommen mit der Buchung). `reverse_charge` nutzt zusätzlich
   `inputTaxAccount`/`inputReportingKey`/`baseReportingKey`; `intra_community_supply`
   nutzt `taxAccount`. **Kein** `side`-Feld — die Seite folgt aus `mechanism`.
   `taxAccount` (und `inputTaxAccount`) referenzieren ein Konto **per `number`** im via

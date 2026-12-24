@@ -17,7 +17,12 @@ final class ReverseChargeMechanism implements TaxMechanism
         return true;
     }
 
-    public function affectsEcSalesList(): bool
+    public function ecSalesKind(): ?string
+    {
+        return null;
+    }
+
+    public function taxesAtDestination(): bool
     {
         return false;
     }

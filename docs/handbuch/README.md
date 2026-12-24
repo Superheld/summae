@@ -714,6 +714,40 @@ A code bundles time-staggered versions.
 
 Accessing an undefined key → `E_TAXCODE_UNKNOWN`.
 
+**Turnover without German tax, and the line it belongs to** (`de` pack). The return asks for this turnover
+too, each on its own line:
+
+| code | for | VAT return | EC sales list | account |
+|---|---|---|---|---|
+| `igL` | goods to a business in the EU | 41 | goods | `4030` |
+| `igS` | services to a business in the EU (§ 3a Abs. 2 UStG) | 21 | services | `4031` |
+| `igD` | middle link of a triangular trade (§ 25b UStG) | 42 | triangular | `4032` |
+| `USt13b` | your customer owes the tax (§ 13b UStG) | 60 | – | `4033` |
+| `STFREI` | exempt, without input tax deduction (rent, for example) | 48 | – | `4034` |
+| `AUSFUHR` | exports to countries outside the EU | 43 | – | `4037` |
+| `NSTB` | other turnover placed abroad | 45 | – | `4038` |
+| `OSSW`, `OSSD` | goods / services to consumers in the EU, taxed there | 45 | – | `4036` |
+
+#### Tax owed in another country (One-Stop-Shop)
+
+Sales to consumers in other EU countries carry the tax of that country once they pass the threshold of
+10,000 euros. summae does not know the threshold and has no table of foreign rates: you say when it applies,
+which country, and which rate. Rates of 26 countries change without notice, and a wrong one would not show.
+
+```json
+{ "op": "postVoucher", "input": {
+    "voucher": { "voucherNumber": "AT-1", "voucherDate": "2026-02-10" },
+    "taxCode": "OSSW", "direction": "output", "counterAccount": "1400",
+    "destination": { "country": "AT", "rate": "20" },
+    "netLines": [ { "account": "4036", "money": { "amount": "1000.00", "currency": "EUR" } } ] } }
+// → 1400 debit 1200.00 · 4036 credit 1000.00 · 3150 credit 200.00
+// → vatReturn key 45: base 1000.00, tax 0.00 · destinationTaxReturn: AT, 20.00 %, 200.00
+```
+
+`destination` on a net line overrides the one on top, for an invoice with two rates. A code that needs it
+refuses to post without it, and every other code refuses it (`E_INPUT_INVALID`). What you owe is
+[`destinationTaxReturn`](#destinationtaxreturn--tax-owed-in-other-countries-one-stop-shop).
+
 **Tax without a base** (`taxBase: "none"`). Some tax is not computed from anything in your books: import
 VAT stands on the customs notice, and tax shown on an invoice by mistake is owed because it was shown.
 Hand in the tax itself; the line needs no `account`, the code has it (another one is refused).
@@ -756,7 +790,10 @@ code — it carries no code of its own. Four are registered:
 |---|---|---|---|
 | `standard` (default) | one, on the output/input side | net + tax | the ordinary case |
 | `reverse_charge` | two — VAT (credit) *and* input tax (debit), each with its own key | net (unchanged) | requires `inputTaxAccount`; counts as `input` in the VAT return |
-| `intra_community_supply` | none — base tagged only | net | feeds the **EC sales list** |
+| `intra_community_supply` | none — base tagged only | net | feeds the **EC sales list** as goods (`kind: "supply"`) |
+| `intra_community_service` | none — base tagged only | net | the same for services (`kind: "service"`) |
+| `intra_community_triangular` | none — base tagged only | net | the same for the middle link of a triangular trade (`kind: "triangular"`) |
+| `destination` | one, on `taxAccount`, at the rate **you** hand in | net + tax | tax owed in another country; see [below](#tax-owed-in-another-country-one-stop-shop) |
 | `exempt` | none — base tagged only | net | mechanically like IC supply, but deliberately a *separate* mechanism so the EC sales list does **not** pick it up |
 
 Why `exempt` exists as its own mechanism rather than a rate-0 `standard` code: a
@@ -975,7 +1012,8 @@ Posting line (`lines[]`): `account` (string, yes), `side`
 > `{ "code", "appliedVersion", "reportingKey", "baseMoney" }` — the tax code, the `validFrom` of the
 > rule version applied, the key the amount is reported under, and the base the tax was computed on.
 > **`baseMoney` is signed by the tag, not by the line's side**, so a correction that reduces a
-> previously reported base carries a negative `baseMoney`.
+> previously reported base carries a negative `baseMoney`. Where the supply is taxed in another country the
+> tag also has `destination` (`country`, `rate`), and the one on the tax line has no `reportingKey`.
 >
 > Normally you never write one: [`postVoucher`](#postvoucher) and [`expandTax`](#expandtax) produce
 > tags from the tax code, and [`reduction: true`](#postvoucher) produces the negative-base case. Use
@@ -1026,10 +1064,11 @@ and tax lines are produced automatically.
 | `voucher.issuer` | string | no | who issued it |
 | `voucher.recurring` | boolean | no | marks a recurring voucher; recorded, never acted on |
 | `taxCode` | string | no | tax code for the expansion |
+| `destination` | object `{country, rate}` | with `OSSW`/`OSSD` | where the supply is taxed if not at home, and at which rate; see [One-Stop-Shop](#tax-owed-in-another-country-one-stop-shop) |
 | `direction` | string | no | `"output"` (default) or `"input"` |
 | `reduction` | boolean | no | books the **mirror** of what `direction` describes and tags it so the reporting key goes *down* — a consideration reduction after the fact (see below) |
-| `netLines` | array of `{account, money, taxCode?, dimensions?}` | no | net lines; `dimensions` carries onto the resulting net line, not onto the tax line |
-| `lines` | array | no | complete posting lines instead of net lines — same shape as on [`post`](#post): `account`, `side`, `money`, `dimensions`, `taxTag` (whose keys are `code`, `appliedVersion`, `reportingKey`, `baseMoney`), `openItem` without effect |
+| `netLines` | array of `{account, money, taxCode?, destination?, dimensions?}` | no | net lines; `dimensions` carries onto the resulting net line, not onto the tax line |
+| `lines` | array | no | complete posting lines instead of net lines — same shape as on [`post`](#post): `account`, `side`, `money`, `dimensions`, `taxTag` (whose keys are `code`, `appliedVersion`, `reportingKey`, `baseMoney`, `destination`), `openItem` without effect |
 | `counterAccount` | string | yes | gross contra-account (bank/receivable) |
 | `entryDate` | string | no | default = `voucher.voucherDate` |
 
@@ -1118,7 +1157,7 @@ Output: `{ "id": <uuid>, "voucherNumber": <string> }`.
 Changes the text and/or lines of a posting — only in status `entered`, with an
 audit trail (no deletion). `entryId` (yes), `text` (no), `lines` (no, ≥ 2 &
 balanced — the same element shape as on [`post`](#post): `account`, `side`, `money`, `dimensions`
-(`type`/`code`), `taxTag` (`code`, `appliedVersion`, `reportingKey`, `baseMoney`) and `openItem`
+(`type`/`code`), `taxTag` (`code`, `appliedVersion`, `reportingKey`, `baseMoney`, `destination` with `country` and `rate`) and `openItem`
 without effect). Output: serialized (changed) posting. Errors: `E_ENTRY_UNKNOWN`,
 `E_ENTRY_FINALIZED`, `E_INPUT_INVALID`, `E_ENTRY_HAS_OPEN_ITEMS`, plus the
 `lines` errors of `post`.
@@ -1409,12 +1448,13 @@ lines including tax lines, tax tags, and the gross total (the precursor to
 | `direction` | string | no | `output` (default, credit) or `input` (debit) |
 | `reduction` | boolean | no | mirror every side and tag a negative base — a consideration reduction after the fact, see [`postVoucher`](#postvoucher) |
 | `taxCode` | string | no | default key for positions without their own |
-| `netLines` | array | yes | ≥ 1 net position (`account`, `money`, optional `taxCode`, optional `dimensions` of `{type, code}`) |
+| `destination` | object `{country, rate}` | with `OSSW`/`OSSD` | where the supply is taxed if not at home, and at which rate; see [One-Stop-Shop](#tax-owed-in-another-country-one-stop-shop) |
+| `netLines` | array | yes | ≥ 1 net position (`account`, `money`, optional `taxCode`, optional `destination`, optional `dimensions` of `{type, code}`) |
 
-Calculation: tax **per voucher and per rate** (net total per key, rounded
+Calculation: tax **per voucher and per rate** (net total per key and destination, rounded
 half-up once — not per position); groups sorted by tax account (codepoints).
 Small business → no `taxLines`, `taxTag` = null, `grossTotal` = net, **except for tax it owes itself**: under
-reverse charge the tax line stays, and since it cannot be deducted an extra line per net line adds it to
+reverse charge the tax line stays (so does tax owed in another country, which the customer pays), and since it cannot be deducted an extra line per net line adds it to
 the cost; a `taxBase: "none"` code with `direction: "output"` posts as usual, with `"input"` it is
 refused (nothing to deduct). Reverse
 charge → VAT credit + input-tax debit, `grossTotal` = net. Intra-community
@@ -3178,11 +3218,33 @@ to it. Post it when it is paid, or against an account with `subtype: "ap"`.
 > projection's fields from another is exactly the arithmetic this library asks embeddings not to do,
 > and until 2026-08-24 the third statement of that family was the one that made it necessary.
 
+### destinationTaxReturn — tax owed in other countries (One-Stop-Shop)
+
+`year` (yes), `quarter` (yes). What the codes with the mechanism `destination` posted: `rows[]` (`code`,
+`country`, `rate`, `base`, `tax`), `corrections[]` (`year`, `quarter`, `country`, `tax`) and `payable`.
+
+- **A supply counts in the quarter it was made in**, whether it is paid or not, and also when it was posted
+  later. `vatReturn` shows its base under key 45, there as the tenant is taxed at home.
+- **What takes an earlier supply back is a correction** in the quarter it is posted in, with the quarter it
+  corrects. The figures of that quarter stay as they were filed. That is a `reverse`, or a posting with
+  `reduction: true` whose voucher names the original supply in `serviceDate`; without it a credit note counts
+  as one of its own quarter.
+- Goods sent from a warehouse in another country, and services from a branch there, are declared separately in
+  the return. The books do not know where a parcel left from, so they are not told apart here.
+
+```json
+// params { "year": 2026, "quarter": 2 }
+{ "year": 2026, "quarter": 2,
+  "rows": [ { "code": "OSSW", "country": "AT", "rate": "20.00", "base": "300.00", "tax": "60.00" } ],
+  "corrections": [ { "year": 2026, "quarter": 1, "country": "AT", "tax": "-20.00" } ],
+  "payable": { "amount": "40.00", "currency": "EUR" } }
+```
+
 ### ecSalesList — EC sales list (zusammenfassende meldung, ZM)
 
-`year` (yes), `quarter` (no). Intra-community supplies per VAT ID (from the key
-tags of the igL codes; partner via the voucher). Output: `rows[]` (`vatId`,
-`amount`, `kind`) and `gapWarnings[]`.
+`year` (yes), `quarter` (no), `month` (no, not together with `quarter`). What was supplied to businesses in the
+EU, per VAT ID and kind (from the key tags of the codes; partner via the voucher). Output: `rows[]` (`vatId`,
+`amount`, `kind`: `supply` for goods, `service`, `triangular`) and `gapWarnings[]`.
 
 **A supply that cannot be reported is reported as unreportable.** The list is keyed by VAT ID, so a
 supply whose partner has none has no row to go in — and until 0.13.0 it simply vanished: two

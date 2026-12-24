@@ -1,0 +1,572 @@
+{
+  "fixture": "de-one-stop-shop",
+  "description": "DE pack: distance sales to consumers in other EU countries, declared through the One-Stop-Shop (F-TAX-015). The tax is that of the destination, so the caller names the country and its rate; the pack keeps no table of foreign rates. At home the turnover belongs into Kz 45 with its base and without tax, also under cash taxation only once it is paid. What is owed abroad is destinationTaxReturn: per country and rate, by the quarter of the supply, whether it is paid or not. A supply posted late still counts in its own quarter. A credit note posted in a later quarter for a supply of an earlier one is a correction with the quarter it corrects, and leaves that quarter's figures as they were; so is a reversal. Two rates on one invoice are two groups, each rounded once.",
+  "covers": [
+    "F-TAX-015",
+    "F-TAX-013"
+  ],
+  "setup": {},
+  "steps": [
+    {
+      "op": "createTenant",
+      "input": {
+        "name": "Versand GmbH",
+        "baseCurrency": "EUR",
+        "pack": "de",
+        "firstFiscalYear": 2026
+      },
+      "expect": {
+        "result": {
+          "id": "$T1"
+        }
+      }
+    },
+    {
+      "op": "expandTax",
+      "input": {
+        "tenant": "$T1",
+        "date": "2026-02-10",
+        "taxCode": "OSSW",
+        "direction": "output",
+        "destination": {
+          "country": "AT",
+          "rate": "20"
+        },
+        "netLines": [
+          {
+            "account": "4036",
+            "money": {
+              "amount": "100.02",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "4036",
+            "money": {
+              "amount": "50.01",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "4036",
+            "money": {
+              "amount": "20.00",
+              "currency": "EUR"
+            },
+            "destination": {
+              "country": "AT",
+              "rate": "10.0"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "202.04",
+            "currency": "EUR"
+          },
+          "taxLines": [
+            {
+              "account": "3150",
+              "side": "credit",
+              "money": {
+                "amount": "30.01",
+                "currency": "EUR"
+              },
+              "taxTag": {
+                "code": "OSSW",
+                "appliedVersion": "2024-01-01",
+                "baseMoney": {
+                  "amount": "150.03",
+                  "currency": "EUR"
+                },
+                "destination": {
+                  "country": "AT",
+                  "rate": "20.00"
+                }
+              }
+            },
+            {
+              "account": "3150",
+              "side": "credit",
+              "money": {
+                "amount": "2.00",
+                "currency": "EUR"
+              },
+              "taxTag": {
+                "code": "OSSW",
+                "appliedVersion": "2024-01-01",
+                "baseMoney": {
+                  "amount": "20.00",
+                  "currency": "EUR"
+                },
+                "destination": {
+                  "country": "AT",
+                  "rate": "10.00"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "AT-1",
+          "voucherDate": "2026-02-10",
+          "kind": "invoice_out"
+        },
+        "entryDate": "2026-02-10",
+        "text": "AT-1",
+        "taxCode": "OSSW",
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "4036",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "counterAccount": "1400",
+        "destination": {
+          "country": "AT",
+          "rate": "20"
+        }
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "1200.00",
+            "currency": "EUR"
+          },
+          "entry": {
+            "id": "$E1"
+          },
+          "openItemsCreated": [
+            {
+              "id": "$OI1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "FR-1",
+          "voucherDate": "2026-03-05",
+          "kind": "invoice_out"
+        },
+        "entryDate": "2026-03-05",
+        "text": "FR-1",
+        "taxCode": "OSSW",
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "4036",
+            "money": {
+              "amount": "200.00",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "counterAccount": "1200",
+        "destination": {
+          "country": "FR",
+          "rate": "5.5"
+        }
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "211.00",
+            "currency": "EUR"
+          },
+          "entry": {
+            "id": "$E2"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "AT-2",
+          "voucherDate": "2026-03-20",
+          "kind": "invoice_out"
+        },
+        "entryDate": "2026-03-20",
+        "text": "AT-2",
+        "taxCode": "OSSD",
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "4036",
+            "money": {
+              "amount": "50.00",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "counterAccount": "1200",
+        "destination": {
+          "country": "AT",
+          "rate": "20"
+        }
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "60.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "comment": "Delivered in March, invoiced and posted in April: the first quarter",
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "AT-3",
+          "voucherDate": "2026-04-02",
+          "kind": "invoice_out",
+          "serviceDate": "2026-03-31"
+        },
+        "entryDate": "2026-04-02",
+        "text": "AT-3",
+        "taxCode": "OSSW",
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "4036",
+            "money": {
+              "amount": "10.00",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "counterAccount": "1200",
+        "destination": {
+          "country": "AT",
+          "rate": "20"
+        }
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "12.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "comment": "Goods come back in May; the credit note names the date of the supply it takes back",
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "GS-1",
+          "voucherDate": "2026-05-04",
+          "kind": "credit_note",
+          "serviceDate": "2026-02-10"
+        },
+        "entryDate": "2026-05-04",
+        "text": "GS-1",
+        "taxCode": "OSSW",
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "4036",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "counterAccount": "1200",
+        "destination": {
+          "country": "AT",
+          "rate": "20"
+        },
+        "reduction": true
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "120.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "AT-4",
+          "voucherDate": "2026-05-10",
+          "kind": "invoice_out"
+        },
+        "entryDate": "2026-05-10",
+        "text": "AT-4",
+        "taxCode": "OSSW",
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "4036",
+            "money": {
+              "amount": "300.00",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "counterAccount": "1200",
+        "destination": {
+          "country": "AT",
+          "rate": "20"
+        }
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$E3"
+          }
+        }
+      }
+    },
+    {
+      "op": "reverse",
+      "input": {
+        "tenant": "$T1",
+        "entryId": "$E2",
+        "entryDate": "2026-05-12",
+        "text": "Doppelt erfasst"
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "comment": "No rate named: refused, never taken as zero",
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "X-1",
+          "voucherDate": "2026-05-13",
+          "kind": "invoice_out"
+        },
+        "entryDate": "2026-05-13",
+        "text": "X-1",
+        "taxCode": "OSSW",
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "4036",
+            "money": {
+              "amount": "10.00",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "counterAccount": "1400"
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID"
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "X-2",
+          "voucherDate": "2026-05-13",
+          "kind": "invoice_out"
+        },
+        "entryDate": "2026-05-13",
+        "text": "X-2",
+        "taxCode": "USt19",
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "4000",
+            "money": {
+              "amount": "10.00",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "counterAccount": "1400",
+        "destination": {
+          "country": "AT",
+          "rate": "20"
+        }
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID"
+      }
+    },
+    {
+      "op": "expandTax",
+      "input": {
+        "tenant": "$T1",
+        "date": "2026-05-13",
+        "taxCode": "OSSW",
+        "destination": {
+          "country": "Austria",
+          "rate": "20"
+        },
+        "netLines": [
+          {
+            "account": "4036",
+            "money": {
+              "amount": "10.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID"
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "destinationTaxReturn",
+      "params": {
+        "tenant": "$T1",
+        "year": 2026,
+        "quarter": 1
+      },
+      "expect": {
+        "year": 2026,
+        "quarter": 1,
+        "rows": [
+          {
+            "code": "OSSD",
+            "country": "AT",
+            "rate": "20.00",
+            "base": "50.00",
+            "tax": "10.00"
+          },
+          {
+            "code": "OSSW",
+            "country": "AT",
+            "rate": "20.00",
+            "base": "1010.00",
+            "tax": "202.00"
+          },
+          {
+            "code": "OSSW",
+            "country": "FR",
+            "rate": "5.50",
+            "base": "200.00",
+            "tax": "11.00"
+          }
+        ],
+        "corrections": [],
+        "payable": {
+          "amount": "223.00",
+          "currency": "EUR"
+        }
+      }
+    },
+    {
+      "name": "destinationTaxReturn",
+      "params": {
+        "tenant": "$T1",
+        "year": 2026,
+        "quarter": 2
+      },
+      "expect": {
+        "rows": [
+          {
+            "code": "OSSW",
+            "country": "AT",
+            "rate": "20.00",
+            "base": "300.00",
+            "tax": "60.00"
+          }
+        ],
+        "corrections": [
+          {
+            "year": 2026,
+            "quarter": 1,
+            "country": "AT",
+            "tax": "-20.00"
+          },
+          {
+            "year": 2026,
+            "quarter": 1,
+            "country": "FR",
+            "tax": "-11.00"
+          }
+        ],
+        "payable": {
+          "amount": "29.00",
+          "currency": "EUR"
+        }
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": {
+        "tenant": "$T1",
+        "year": 2026,
+        "quarter": 1
+      },
+      "expect": {
+        "comment": "AT-1 is not paid yet, so cash taxation leaves it out",
+        "keys": {
+          "45": {
+            "base": "250.00",
+            "tax": "0.00"
+          }
+        },
+        "payload": {
+          "amount": "0.00",
+          "currency": "EUR"
+        },
+        "gapWarnings": []
+      }
+    },
+    {
+      "name": "ecSalesList",
+      "params": {
+        "tenant": "$T1",
+        "year": 2026
+      },
+      "expect": {
+        "rows": [],
+        "gapWarnings": []
+      }
+    },
+    {
+      "name": "cashBasisReport",
+      "params": {
+        "tenant": "$T1",
+        "year": 2026,
+        "mapping": "de-euer"
+      },
+      "expect": {
+        "gapWarnings": []
+      }
+    }
+  ]
+}

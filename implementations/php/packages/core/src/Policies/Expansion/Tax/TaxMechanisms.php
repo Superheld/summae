@@ -32,7 +32,10 @@ final class TaxMechanisms
      */
     public static function all(): array
     {
-        return ['standard', 'reverse_charge', 'intra_community_supply', 'exempt'];
+        return [
+            'standard', 'reverse_charge', 'intra_community_supply', 'exempt',
+            'intra_community_service', 'intra_community_triangular', 'destination',
+        ];
     }
 
     public static function mechanismFor(string $name): TaxMechanism
@@ -40,8 +43,11 @@ final class TaxMechanisms
         return match ($name) {
             'standard' => new StandardMechanism(),
             'reverse_charge' => new ReverseChargeMechanism(),
-            'intra_community_supply' => new IntraCommunitySupplyMechanism(),
+            'intra_community_supply' => new IntraCommunitySupplyMechanism('supply'),
             'exempt' => new ExemptMechanism(),
+            'intra_community_service' => new IntraCommunitySupplyMechanism('service'),
+            'intra_community_triangular' => new IntraCommunitySupplyMechanism('triangular'),
+            'destination' => new DestinationMechanism(),
             // E_PACK_INCOHERENT because that is what it is: the modules resolve, but the bundle
             // asks for a mechanism that does not exist. The resolver calls this too, so a composed
             // pack fails at resolvePack/init rather than at the first posting.

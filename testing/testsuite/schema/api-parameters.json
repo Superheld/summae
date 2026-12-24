@@ -46,7 +46,8 @@
               "code": { "type": "string" },
               "appliedVersion": { "type": "string" },
               "reportingKey": { "type": "string" },
-              "baseMoney": { "type": "money" }
+              "baseMoney": { "type": "money" },
+              "destination": { "type": "object", "fields": { "country": { "type": "string" }, "rate": { "type": "string" } } }
             }
           },
             "openItem": {
@@ -79,6 +80,7 @@
           "supplierTaxationMethod": { "type": "string" }
         }
       },
+      "destination": { "type": "object", "fields": { "country": { "type": "string" }, "rate": { "type": "string" } } },
       "taxCode": { "type": "string" },
       "direction": { "type": "string" },
       "reduction": {
@@ -92,6 +94,7 @@
           "fields": {
             "account": { "type": "string" },
             "money": { "type": "money" },
+            "destination": { "type": "object", "fields": { "country": { "type": "string" }, "rate": { "type": "string" } } },
             "taxCode": { "type": "string" },
             "dimensions": {
             "type": "array",
@@ -124,7 +127,8 @@
               "code": { "type": "string" },
               "appliedVersion": { "type": "string" },
               "reportingKey": { "type": "string" },
-              "baseMoney": { "type": "money" }
+              "baseMoney": { "type": "money" },
+              "destination": { "type": "object", "fields": { "country": { "type": "string" }, "rate": { "type": "string" } } }
             }
           },
             "openItem": {
@@ -185,7 +189,8 @@
               "code": { "type": "string" },
               "appliedVersion": { "type": "string" },
               "reportingKey": { "type": "string" },
-              "baseMoney": { "type": "money" }
+              "baseMoney": { "type": "money" },
+              "destination": { "type": "object", "fields": { "country": { "type": "string" }, "rate": { "type": "string" } } }
             }
           },
             "openItem": {
@@ -324,6 +329,7 @@
       "serviceDate": { "type": "date" },
       "direction": { "type": "string" },
       "reduction": { "type": "boolean" },
+      "destination": { "type": "object", "fields": { "country": { "type": "string" }, "rate": { "type": "string" } } },
       "taxCode": { "type": "string" },
       "netLines": {
         "type": "array",
@@ -333,6 +339,7 @@
           "fields": {
             "account": { "type": "string" },
             "money": { "type": "money" },
+            "destination": { "type": "object", "fields": { "country": { "type": "string" }, "rate": { "type": "string" } } },
             "taxCode": { "type": "string" },
             "dimensions": {
             "type": "array",
@@ -748,12 +755,25 @@
         "type": "date"
       }
     },
+    "destinationTaxReturn": {
+      "year": {
+        "type": "integer",
+        "required": true
+      },
+      "quarter": {
+        "type": "integer",
+        "required": true
+      }
+    },
     "ecSalesList": {
       "year": {
         "type": "integer",
         "required": true
       },
       "quarter": {
+        "type": "integer"
+      },
+      "month": {
         "type": "integer"
       }
     },

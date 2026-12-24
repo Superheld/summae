@@ -56,7 +56,7 @@ status, so scanning the list no longer suggests open work that is long done. Res
 keep their original text under the resolution note: why a decision was made is worth more than
 a short file.
 
-**Highest number issued: `IMPL-086`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
+**Highest number issued: `IMPL-088`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
 reused, so this table lists open findings too — as one line with a pointer, never with their text,
 which stays in `FINDINGS-OPEN.md` until the finding is closed.
 
@@ -152,6 +152,8 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-084 a code made of digits is an integer as soon as it is an array key | ✅ **RESOLVED 2026-12-24** — PHP lost every numbered cost centre when it read a costing run from the database; `assetSchedule` gave account numbers as numbers |
 | IMPL-085 the later of two modules won silently | ✅ **RESOLVED 2026-12-24** — only a second `policy` was refused; `depreciation`, `inventory`, `legalForms` and seven more kinds took the last one listed |
 | IMPL-086 a changed currency scale was found by the next report, not by the posting | ✅ **RESOLVED 2026-12-24** — opening books with postings at another scale is `E_POLICY_INVALID`, as the format spec said |
+| IMPL-087 rounding per line skipped the tax mechanism | ✅ **RESOLVED 2026-12-24** — a pack with `taxRoundingGranularity: "perLine"` posted reverse charge as tax the supplier had charged; each line is a group of its own now and takes the normal way |
+| IMPL-088 `ecSalesList` answered for a quarter that does not exist | ✅ **RESOLVED 2026-12-24** — `quarter: 9` gave an empty list; the window is one class for every tax report, and the list can be asked for by month |
 | IMPL-047 two persisted stores are columnar and undeclared | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
 | IMPL-048 the adapters agree on row order and stored bytes by coincidence | ✅ **RESOLVED 2026-08-30** — the order of a repository read is a contract now, stated on the ports in both languages and established in application code after hydration, never by `ORDER BY`. Nine Node reads ordered by `rowid`; three PHP reads ordered by nothing; `open_items.all()` and `assets.all()` were sorted in **neither** language's application code and agreed only because UUIDv7 is time-ordered. `RepositoryOrderContractTest` / `repository-order-contract.test.ts` make the store adversarial — every `summae_*` table emptied and re-inserted backwards, so SQLite's scan order is the exact opposite of the documented one — and thirteen reads plus the audit chain have to come back unchanged. The document columns are pinned to `text` (MySQL's native `JSON` is binary and reorders keys), guarded by recording the schema builder itself, since SQLite maps both spellings to the same column and cannot answer the question. **Pinning the type found a live Postgres defect the memo had not predicted:** the audit filter reads into the payload with `->>`, which needs a json value, so nine fixtures crashed on Postgres the moment the column stopped being one — `AuditSql` casts per row now, in the predicate, where it is visible |
 | IMPL-049 a posting is several statements and no transaction | ✅ **RESOLVED 2026-12-24** — and it did not need the crash the entry assumed: any *refused* `postVoucher` left its voucher in the books, and the corrected retry then read as a duplicate. A `UnitOfWork` port, required by `Tenant`, and `Tenant.atomically` around every dispatched operation; undo log in memory, transaction in the adapters. Proven by breaking all state-changing operations at every id they draw |
@@ -3522,3 +3524,22 @@ amounts, so entries at the new scale went into the books beside the old ones.
 
 The adapters look at one posting when a tenant is opened. Books without postings may change. Guarded by
 `PackScaleChangeTest` and `pack-scale-change.test.ts`, because no fixture opens the same books twice.
+
+## IMPL-087 — rounding per line skipped the tax mechanism
+
+**Found and closed 2026-12-24**, reading `TaxService` for the One-Stop-Shop.
+
+Rounding per line had a branch of its own, and that branch knew one mechanism. Under a pack with
+`taxRoundingGranularity: "perLine"` a reverse-charge code debited the account for tax owed and paid the tax to
+the supplier. A comment said "standard mechanism only", nothing refused it. No shipped pack rounds per line.
+
+The branch is gone. A line is a group of one, and everything after that is the same for both granularities.
+Fixture `pack/conformance-xx/xx-15-mechanisms-per-line`.
+
+## IMPL-088 — `ecSalesList` answered for a quarter that does not exist
+
+**Found and closed 2026-12-24.** IMPL-059 made `vatReturn` refuse `quarter: 9`; the EC sales list beside it kept
+answering with an empty list, which reads as "nothing to report". `TaxPeriod` / `tax-period.ts` is the window of
+all three tax reports now. With it the list gained `month`: above 50,000 euros a quarter it is due monthly.
+
+Fixture `pack/de-pack/de-umsaetze-ohne-inlandssteuer`.

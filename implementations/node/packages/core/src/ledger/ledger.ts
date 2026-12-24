@@ -19,6 +19,7 @@ import { PeriodRef } from '../substrate/period-ref.js';
 import { Uuid } from '../substrate/uuid.js';
 import type { Account } from '../substrate/account.js';
 import type { AuditChanges } from '../records/audit-record.js';
+import { parseDestination } from '../policies/expansion/tax/destination.js';
 import { TaxCodeRegistry } from '../policies/expansion/tax/tax-code-registry.js';
 import { AccountCombinationRegistry, type ConstraintContext } from '../policies/constraint/account-combination-registry.js';
 import type { LegalFormRegistry } from '../policies/projection/legal-forms.js';
@@ -577,9 +578,12 @@ export class Ledger {
     // into statutory output: `post` used to accept `{"code":"MADEUP","reportingKey":"4711"}`
     // and the invented key showed up as a line of the return. `postVoucher` always went
     // through the registry; the direct `post` path did not.
-    const taxTag = isRecord(rawLine.taxTag) ? rawLine.taxTag : null;
+    let taxTag = isRecord(rawLine.taxTag) ? rawLine.taxTag : null;
     if (taxTag !== null && typeof taxTag.code === 'string' && taxTag.code !== '') {
       this.taxCodes.get(taxTag.code);
+    }
+    if (taxTag !== null && taxTag.destination !== undefined) {
+      taxTag = { ...taxTag, destination: parseDestination(taxTag.destination) };
     }
 
     return { account, side, money: parsedMoney, dimensions, taxTag };

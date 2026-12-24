@@ -49,7 +49,7 @@ Was jedes Modul enthält, steht in seinem eigenen Dokument (`modul-1` … `modul
 
 ## Steuerschlüssel
 
-`USt19` · `USt7` · `VSt19` · `VSt7` · `RC13b` · `igL` · `USt19WA` · `IGE19` · `IGE7` · `AUSFUHR` · `RC13b2` · `EUSt` · `USt14c`
+`USt19` · `USt7` · `VSt19` · `VSt7` · `RC13b` · `igL` · `USt19WA` · `IGE19` · `IGE7` · `AUSFUHR` · `RC13b2` · `EUSt` · `USt14c` · `igS` · `igD` · `USt13b` · `STFREI` · `NSTB` · `OSSW` · `OSSD`
 
 Die Liste im Manifest ist die **Auswahl**: das Modul `de-ust` darf mehr Schlüssel mitbringen, im
 Mandanten landen genau diese. Ein hier genannter Schlüssel, den kein `tax`-Modul liefert, ist

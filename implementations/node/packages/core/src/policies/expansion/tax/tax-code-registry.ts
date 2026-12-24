@@ -42,6 +42,12 @@ export class TaxCodeRegistry {
       for (const versionData of rawVersions) {
         if (versionData === null || typeof versionData !== 'object') continue;
         const v = versionData as Record<string, unknown>;
+        if (v.mechanism === 'destination' && (!asString(v.taxAccount) || !asString(v.reportingKey))) {
+          // The tax has to be owed somewhere, and its base is told from it by the key it carries.
+          throw new DomainError('E_TAXCODE_INVALID', 'mechanism "destination" needs a tax account and a reporting key', {
+            code,
+          });
+        }
         versions.push(
           new TaxCodeVersion(
             CalendarDate.of(asString(v.validFrom) ?? ''),

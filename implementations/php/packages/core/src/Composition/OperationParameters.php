@@ -66,6 +66,7 @@ final class OperationParameters
                                 'appliedVersion' => [ 'type' => 'string' ],
                                 'reportingKey' => [ 'type' => 'string' ],
                                 'baseMoney' => [ 'type' => 'money' ],
+                                'destination' => [ 'type' => 'object', 'fields' => [ 'country' => [ 'type' => 'string' ], 'rate' => [ 'type' => 'string' ] ] ],
                             ],
                         ],
                         'openItem' => [ 'type' => 'object', 'acceptedWithoutEffect' => true, 'opaque' => 'read by no implementation' ],
@@ -93,6 +94,7 @@ final class OperationParameters
                     'supplierTaxationMethod' => [ 'type' => 'string' ],
                 ],
             ],
+            'destination' => [ 'type' => 'object', 'fields' => [ 'country' => [ 'type' => 'string' ], 'rate' => [ 'type' => 'string' ] ] ],
             'taxCode' => [ 'type' => 'string' ],
             'direction' => [ 'type' => 'string' ],
             'reduction' => [ 'type' => 'boolean' ],
@@ -103,6 +105,7 @@ final class OperationParameters
                     'fields' => [
                         'account' => [ 'type' => 'string' ],
                         'money' => [ 'type' => 'money' ],
+                        'destination' => [ 'type' => 'object', 'fields' => [ 'country' => [ 'type' => 'string' ], 'rate' => [ 'type' => 'string' ] ] ],
                         'taxCode' => [ 'type' => 'string' ],
                         'dimensions' => [
                             'type' => 'array',
@@ -142,6 +145,7 @@ final class OperationParameters
                                 'appliedVersion' => [ 'type' => 'string' ],
                                 'reportingKey' => [ 'type' => 'string' ],
                                 'baseMoney' => [ 'type' => 'money' ],
+                                'destination' => [ 'type' => 'object', 'fields' => [ 'country' => [ 'type' => 'string' ], 'rate' => [ 'type' => 'string' ] ] ],
                             ],
                         ],
                         'openItem' => [ 'type' => 'object', 'acceptedWithoutEffect' => true, 'opaque' => 'read by no implementation' ],
@@ -201,6 +205,7 @@ final class OperationParameters
                                 'appliedVersion' => [ 'type' => 'string' ],
                                 'reportingKey' => [ 'type' => 'string' ],
                                 'baseMoney' => [ 'type' => 'money' ],
+                                'destination' => [ 'type' => 'object', 'fields' => [ 'country' => [ 'type' => 'string' ], 'rate' => [ 'type' => 'string' ] ] ],
                             ],
                         ],
                         'openItem' => [ 'type' => 'object', 'acceptedWithoutEffect' => true, 'opaque' => 'read by no implementation' ],
@@ -334,6 +339,7 @@ final class OperationParameters
             'serviceDate' => [ 'type' => 'date' ],
             'direction' => [ 'type' => 'string' ],
             'reduction' => [ 'type' => 'boolean' ],
+            'destination' => [ 'type' => 'object', 'fields' => [ 'country' => [ 'type' => 'string' ], 'rate' => [ 'type' => 'string' ] ] ],
             'taxCode' => [ 'type' => 'string' ],
             'netLines' => [
                 'type' => 'array',
@@ -343,6 +349,7 @@ final class OperationParameters
                     'fields' => [
                         'account' => [ 'type' => 'string' ],
                         'money' => [ 'type' => 'money' ],
+                        'destination' => [ 'type' => 'object', 'fields' => [ 'country' => [ 'type' => 'string' ], 'rate' => [ 'type' => 'string' ] ] ],
                         'taxCode' => [ 'type' => 'string' ],
                         'dimensions' => [
                             'type' => 'array',

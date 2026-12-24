@@ -44,13 +44,24 @@ export class TaxDates {
    * its own voucher; whose supply it was, and when, stands on the original's.
    */
   supplyOf(entry: JournalEntry): { voucherDate: CalendarDate; supplierTaxedOnPayment: boolean } {
+    const supply = this.originalOf(entry);
+    return this.supply(supply) ?? { voucherDate: supply.entryDate, supplierTaxedOnPayment: false };
+  }
+
+  /** The date of the supply itself, also for what takes it back. */
+  ofSupply(entry: JournalEntry): CalendarDate {
+    const supply = this.originalOf(entry);
+    return this.supply(supply)?.taxDate ?? supply.entryDate;
+  }
+
+  private originalOf(entry: JournalEntry): JournalEntry {
     let supply = entry;
     while (supply.reverses !== null) {
       const original = this.journal.byId(supply.reverses);
       if (original === null) break;
       supply = original;
     }
-    return this.supply(supply) ?? { voucherDate: supply.entryDate, supplierTaxedOnPayment: false };
+    return supply;
   }
 
   private deciding(entry: JournalEntry): JournalEntry {
