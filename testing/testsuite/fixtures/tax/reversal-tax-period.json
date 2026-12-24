@@ -1,0 +1,419 @@
+{
+  "fixture": "reversal-tax-period",
+  "description": "A reversal says which return its tax belongs to. Default is its own period (vat-return-reversal): something changed, and the change is declared when it happens. `taxPeriod: \"original\"` is for an entry that was never right — an invoice posted twice — where the return already filed was wrong and is the one to correct. A reversal of such a reversal follows it through. `asOf` still answers what the return said before anybody noticed.",
+  "covers": [
+    "F-TAX-005",
+    "F-CORE-002"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "Fixture GmbH",
+      "baseCurrency": "EUR",
+      "taxProfile": {
+        "taxationMethod": "accrual"
+      }
+    },
+    "accounts": [
+      {
+        "number": "1200",
+        "name": "Bank",
+        "type": "asset",
+        "subtype": "bank"
+      },
+      {
+        "number": "1400",
+        "name": "Forderungen",
+        "type": "asset",
+        "subtype": "ar"
+      },
+      {
+        "number": "8125",
+        "name": "Steuerfreie igL",
+        "type": "revenue"
+      },
+      {
+        "number": "8400",
+        "name": "Erlöse 19%",
+        "type": "revenue"
+      },
+      {
+        "number": "1776",
+        "name": "USt 19%",
+        "type": "liability",
+        "subtype": "tax_out"
+      }
+    ],
+    "fiscalYears": [
+      {
+        "year": 2026,
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      }
+    ],
+    "vouchers": [
+      {
+        "id": "$V1",
+        "voucherNumber": "AR-1",
+        "voucherDate": "2026-04-10"
+      },
+      {
+        "id": "$V2",
+        "voucherNumber": "AR-2",
+        "voucherDate": "2026-05-10"
+      }
+    ],
+    "taxCodes": [
+      {
+        "code": "USt19",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "taxAccount": "1776",
+            "reportingKey": "81"
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-04-10",
+        "voucherId": "$V1",
+        "text": "Rechnung",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "1190.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8400",
+            "side": "credit",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "USt19",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "1000.00",
+                "currency": "EUR"
+              }
+            }
+          },
+          {
+            "account": "1776",
+            "side": "credit",
+            "money": {
+              "amount": "190.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "USt19",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "1000.00",
+                "currency": "EUR"
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E1"
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-04-12",
+        "voucherId": "$V1",
+        "text": "Rechnung, versehentlich doppelt gebucht",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "1190.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8400",
+            "side": "credit",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "USt19",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "1000.00",
+                "currency": "EUR"
+              }
+            }
+          },
+          {
+            "account": "1776",
+            "side": "credit",
+            "money": {
+              "amount": "190.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "USt19",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "1000.00",
+                "currency": "EUR"
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E2"
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-05-10",
+        "voucherId": "$V2",
+        "text": "Rechnung, später rückgängig gemacht",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "595.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8400",
+            "side": "credit",
+            "money": {
+              "amount": "500.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "USt19",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "500.00",
+                "currency": "EUR"
+              }
+            }
+          },
+          {
+            "account": "1776",
+            "side": "credit",
+            "money": {
+              "amount": "95.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "USt19",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "500.00",
+                "currency": "EUR"
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E3"
+        }
+      }
+    },
+    {
+      "op": "reverse",
+      "input": {
+        "entryId": "$E2",
+        "entryDate": "2026-07-05",
+        "text": "Doppelbuchung",
+        "taxPeriod": "original"
+      },
+      "expect": {
+        "result": {
+          "reverses": "$E2",
+          "taxPeriod": "original",
+          "id": "$R2",
+          "entryDate": "2026-07-05"
+        }
+      }
+    },
+    {
+      "op": "reverse",
+      "input": {
+        "entryId": "$E3",
+        "entryDate": "2026-07-06",
+        "text": "Lieferung rückgängig",
+        "taxPeriod": "reversal"
+      },
+      "expect": {
+        "result": {
+          "reverses": "$E3"
+        }
+      }
+    },
+    {
+      "op": "reverse",
+      "input": {
+        "entryId": "$E1",
+        "entryDate": "2026-07-07",
+        "taxPeriod": "previous"
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID"
+      }
+    },
+    {
+      "op": "reverse",
+      "input": {
+        "entryId": "$E1",
+        "entryDate": "2026-07-08",
+        "text": "Storno, selbst ein Irrtum",
+        "taxPeriod": "original"
+      },
+      "expect": {
+        "result": {
+          "id": "$R1"
+        }
+      }
+    },
+    {
+      "op": "reverse",
+      "input": {
+        "entryId": "$R1",
+        "entryDate": "2026-10-08",
+        "text": "Storno des Stornos",
+        "taxPeriod": "original"
+      },
+      "expect": {
+        "result": {
+          "reverses": "$R1",
+          "taxPeriod": "original"
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "quarter": 2,
+        "asOf": "2026-12-31"
+      },
+      "expect": {
+        "keys": {
+          "81": {
+            "base": "1500.00",
+            "tax": "285.00"
+          }
+        },
+        "payload": {
+          "amount": "285.00",
+          "currency": "EUR"
+        }
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "quarter": 3,
+        "asOf": "2026-12-31"
+      },
+      "expect": {
+        "keys": {
+          "81": {
+            "base": "-500.00",
+            "tax": "-95.00"
+          }
+        },
+        "payload": {
+          "amount": "-95.00",
+          "currency": "EUR"
+        }
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "quarter": 4
+      },
+      "expect": {
+        "keys": {},
+        "payload": {
+          "amount": "0.00",
+          "currency": "EUR"
+        }
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "quarter": 2,
+        "asOf": "2026-06-30"
+      },
+      "expect": {
+        "keys": {
+          "81": {
+            "base": "2500.00",
+            "tax": "475.00"
+          }
+        }
+      }
+    },
+    {
+      "name": "trialBalance",
+      "params": {
+        "fiscalYear": 2026,
+        "throughPeriod": 12
+      },
+      "expect": {
+        "rows": [
+          {
+            "account": "1400",
+            "balance": "1190.00"
+          },
+          {
+            "account": "1776",
+            "balance": "-190.00"
+          },
+          {
+            "account": "8400",
+            "balance": "-1000.00"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import type { Currency } from '../../substrate/currency.js';
 import type { TaxCodeRegistry } from '../expansion/tax/tax-code-registry.js';
 import { mechanismFor } from '../expansion/tax/tax-mechanisms.js';
 import { integerOr } from './parameters.js';
+import { TaxDates } from './tax-dates.js';
 import { compareStrings } from '../../substrate/string-order.js';
 
 /**
@@ -48,9 +49,10 @@ export class EcSalesListProjection {
     const byVatId = new Map<string, Money>();
     const gapWarnings: Array<Record<string, unknown>> = [];
 
+    const taxDates = new TaxDates(this.journal, this.vouchers);
     for (const entry of this.journal.all()) {
       const voucher = this.vouchers.byId(entry.voucherId);
-      const taxDate = voucher === null ? entry.entryDate : voucher.taxDate();
+      const taxDate = taxDates.of(entry);
       if (taxDate.year() !== year) continue;
       if (quarter !== 0 && Math.floor((taxDate.month() - 1) / 3) + 1 !== quarter) continue;
 

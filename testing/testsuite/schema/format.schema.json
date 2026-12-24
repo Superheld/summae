@@ -196,6 +196,11 @@
             }
           ]
         },
+        "taxPeriod": {
+          "enum": [
+            "original"
+          ]
+        },
         "settles": {
           "type": "array",
           "items": {

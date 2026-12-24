@@ -29,6 +29,11 @@ export class JournalEntry {
     readonly reverses: Uuid | null = null,
     reversedBy: Uuid | null = null,
     status: EntryStatus = 'entered',
+    /**
+     * On a reversal only: its tax belongs to the period of the entry it reverses, not to its own.
+     * For an entry that was wrong from the start, as opposed to one that something changed about.
+     */
+    readonly taxInOriginalPeriod: boolean = false,
   ) {
     this.entryText = text;
     this.entryLines = lines;
@@ -105,6 +110,7 @@ export class JournalEntry {
       lines: this.entryLines.map((line) => line.toJSON()),
       reverses: this.reverses?.value ?? null,
       reversedBy: this.entryReversedBy?.value ?? null,
+      ...(this.taxInOriginalPeriod ? { taxPeriod: 'original' } : {}),
     };
   }
 }

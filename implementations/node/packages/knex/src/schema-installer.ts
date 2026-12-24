@@ -77,6 +77,8 @@ const TABLES: ReadonlyArray<{ name: string; define: (t: Knex.TableBuilder) => vo
       t.text('lines');
       t.uuid('reverses').nullable();
       t.uuid('reversed_by').nullable();
+      // 'original' on a reversal whose tax belongs to the period of the entry it reverses.
+      t.string('tax_period', 16).nullable();
       t.unique(['tenant_id', 'fiscal_year', 'sequence_number']);
     },
   },
@@ -233,6 +235,7 @@ const ADDED_COLUMNS: ReadonlyArray<{
   // F-CORE-045, the validity window. Twin of PHP's `SchemaInstaller::ensureColumn` calls.
   { table: 'accounts', column: 'valid_from', define: (t) => void t.date('valid_from').nullable() },
   { table: 'accounts', column: 'valid_to', define: (t) => void t.date('valid_to').nullable() },
+  { table: 'journal_entries', column: 'tax_period', define: (t) => void t.string('tax_period', 16).nullable() },
 ];
 
 export function installSchema(db: SyncDb): void {

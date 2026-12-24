@@ -31,6 +31,22 @@ the resolved pack whole now (`ruleModules`), instead of a list of parts that has
   a tenant with another version than the stored one is enough; books that never named their pack record
   it on the first open.
 
+### A reversal says which tax return it belongs to
+
+`reverse` takes `taxPeriod`. `reversal`, the default, is what it always did: the correction counts in
+the period it is posted in, which is right when something changed. `original` puts it into the period
+of the reversed entry, which is right when that entry was a mistake and the return already filed has
+to be corrected. Exported as `journalEntry.taxPeriod`, and as a column of the Z3 carrier's
+`journal.csv` when a line has it.
+
+### Fixed
+
+- **Laravel: `php artisan migrate` now updates existing installations** (IMPL-065). The package had a
+  single migration, so tables and columns added since 0.9 never reached a database that existed
+  already. Run it after updating.
+- **`ecSalesList` puts a reversal into the same period as `vatReturn`** (IMPL-066). It took it out of
+  the original quarter while the return declared it in the later one.
+
 ### Data format 0.11
 
 - **`reopened`** is a new movement kind of a provision and a new audit action: a settled provision that

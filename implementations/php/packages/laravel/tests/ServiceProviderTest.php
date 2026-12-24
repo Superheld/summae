@@ -6,7 +6,9 @@ namespace Summae\Laravel\Tests;
 
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Foundation\Application;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Orchestra\Testbench\TestCase;
 use Summae\Core\Substrate\Currency;
@@ -83,6 +85,54 @@ final class ServiceProviderTest extends TestCase
         self::assertTrue(Schema::hasTable('summae_accounts'), 'migrate must create the summae_* schema');
         self::assertTrue(Schema::hasTable('summae_journal_entries'));
         self::assertTrue(Schema::hasTable('summae_open_items'));
+    }
+
+    public function testBringsAnExistingInstallationUpToDate(): void
+    {
+        $this->migrate();
+
+        // An installation from before the last two migrations' worth of schema: the first migration
+        // has run, and what the installer learned later is missing.
+        Schema::drop('summae_provisions');
+        Schema::table('summae_journal_entries', static function (Blueprint $table): void {
+            $table->dropColumn('tax_period');
+        });
+        DB::table('migrations')->where('migration', 'not like', '%create_summae_tables')->delete();
+
+        $this->migrate();
+
+        self::assertTrue(Schema::hasTable('summae_provisions'));
+        self::assertTrue(Schema::hasColumn('summae_journal_entries', 'tax_period'));
+    }
+
+    /**
+     * Laravel runs each migration once, so a schema change without a new file reaches new
+     * installations only — and every other test here starts from a new one.
+     *
+     * Red because you changed the schema? Add a migration beside the newest one, then put its name
+     * and the new fingerprint here.
+     */
+    public function testEverySchemaChangeHasItsMigration(): void
+    {
+        $this->migrate();
+
+        $columns = [];
+        foreach (Schema::getTables() as $table) {
+            self::assertIsArray($table);
+            self::assertIsString($table['name'] ?? null);
+            if (str_starts_with($table['name'], 'summae_')) {
+                foreach (Schema::getColumnListing($table['name']) as $column) {
+                    $columns[] = $table['name'] . '.' . (is_string($column) ? $column : '');
+                }
+            }
+        }
+        sort($columns);
+        $files = glob(__DIR__ . '/../database/migrations/*.php') ?: [''];
+
+        self::assertSame(
+            ['2026_12_24_000001_update_summae_tables.php', 'c48fcefe'],
+            [basename(end($files)), hash('crc32b', implode("\n", $columns))],
+        );
     }
 
     public function testBuildsAWorkingTenantThroughTheContainer(): void

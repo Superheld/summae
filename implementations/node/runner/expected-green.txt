@@ -226,3 +226,6 @@ gdpdu-control-character
 operation-all-or-nothing
 provision-reopened
 gdpdu-dimensions
+reversal-tax-period
+reversal-tax-period-cash-basis
+reversal-tax-period-ec-sales-list

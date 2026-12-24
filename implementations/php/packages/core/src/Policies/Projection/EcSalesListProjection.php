@@ -62,9 +62,10 @@ final readonly class EcSalesListProjection
         /** @var list<array<string, mixed>> $gapWarnings */
         $gapWarnings = [];
 
+        $taxDates = new TaxDates($this->journal, $this->vouchers);
         foreach ($this->journal->all() as $entry) {
             $voucher = $this->vouchers->byId($entry->voucherId);
-            $taxDate = $voucher === null ? $entry->entryDate : $voucher->taxDate();
+            $taxDate = $taxDates->of($entry);
 
             if ($taxDate->year() !== $year) {
                 continue;

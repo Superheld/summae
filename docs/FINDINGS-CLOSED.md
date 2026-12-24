@@ -56,7 +56,7 @@ status, so scanning the list no longer suggests open work that is long done. Res
 keep their original text under the resolution note: why a decision was made is worth more than
 a short file.
 
-**Highest number issued: `IMPL-064`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
+**Highest number issued: `IMPL-066`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
 reused, so this table lists open findings too — as one line with a pointer, never with their text,
 which stays in `FINDINGS-OPEN.md` until the finding is closed.
 
@@ -138,6 +138,8 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-062 parallel writers fork the audit trail | ✅ **RESOLVED 2026-12-24** — 24 parallel CLI calls: 5 refused with `E_UNEXPECTED`, and `auditTrailIntegrity` reporting manipulation permanently. NF-6's own test was one thread. The unit of work takes the tenant's write lock before the first read; a lock not granted is `E_WRITE_CONFLICT`. The same reading found that configuration was written back whole from memory, so one process undid what another had set |
 | IMPL-063 the published CLI did not contain the packs it offers | ✅ **RESOLVED 2026-12-24** — `init --pack de` worked from a checkout and failed for everybody who had installed the package, in both languages: the default path led five levels up. The build (npm) and the split workflow (Composer) bring the packs along now. `bin/check-packaging.sh` installs the packed packages into an empty directory and uses them, in CI and before every publish; on its first run it found that the CommonJS half of the npm CLI could not be loaded at all |
 | IMPL-064 the CLI kept its books without the pack's account rules | ✅ **RESOLVED 2026-12-24** — `init --pack de` accepted a discount without its VAT correction and a private withdrawal from a GmbH: each composition root had its own list of what a rule bundle holds, and the CLI's was short. One class (`RuleBundle`) knows it now, all of them use it, and `regression/pack-rules-in-force.json` drives the refusals through both CLIs. |
+| IMPL-065 an updated Laravel installation never got the new tables | ✅ **RESOLVED 2026-12-24** — Laravel runs a migration once, and the package had one. Every table and column added since then reached new installations only. A second migration brings them up to date, and `ServiceProviderTest` holds that a schema change has one. |
+| IMPL-066 the EC sales list and the VAT return put a reversal into different quarters | ✅ **RESOLVED 2026-12-24** — the return used the reversal's date, the list the reversed entry's voucher. One rule (`TaxDates`) answers for both; fixture `reversal-tax-period-ec-sales-list`. |
 | IMPL-047 two persisted stores are columnar and undeclared | ✅ **RESOLVED 2026-12-24** — format 0.11 declares `fiscalYearPeriods` and `tenantConfiguration`; a stored `allocationScheme` no longer keeps the `actor` who set it, and one stored earlier is dropped on opening. Both persisted-document guards lost their exception lists |
 | IMPL-050 the account subtype repertoire and the format disagreed | ✅ **RESOLVED 2026-08-30** — `AccountSubtype` carries a long note on why a closed list beats a free string, and `ACCOUNT_SUBTYPES` a docblock saying it is published because *"a claim nothing checks goes stale"*. Nothing checked either. Format 0.10 added `inventory` and `provision` to both engines and to both shipped packs, the CHANGELOG announced the growth *"from eleven to thirteen"*, and `format.schema.json` went on declaring **eleven** for two weeks with every gate green — 29 accounts in `de` and `us` carried a subtype the format did not know. Invisible because `$defs/module.data` is deliberately open (so pack modules are never held against `$defs/account`) and because the cross-test compares stored accounts between engines without validating them. Schema corrected and `AccountRepertoireTest`/`account-repertoire.test.ts` now hold both repertoires — **and their order**, which is reported to embeddings that build a select — against it in both languages. Found while working the app inbox's F-35, which asked for the smaller thing: `ACCOUNT_TYPES` is now exported beside `ACCOUNT_SUBTYPES` (PHP never had the gap — a native enum enumerates itself, which is why it went unnoticed on the side that erases) |
 | IMPL-051 no pack fixture has ever run against a database | ✅ **RESOLVED 2026-08-31** — `--subject=database` swaps the port set by handing `CoreSubject` a builder; the `setup` path honoured it and the pack path did not, because it went through `TenantFactory`, which called `Tenant::inMemory` itself. **Every pack fixture therefore ran in memory in both subjects**, and the entire pack layer — resolver, modules, all three policy kinds — had never once been executed against real persistence. `TenantFactory` takes the port set as an injected argument now, defaulted to `Tenant::inMemory` so no existing caller moves, and both runners pass their builder into it; the setup path additionally builds the `AccountCombinationRegistry` it never constructed. `PackPathPortSetTest`/`pack-path-port-set.test.ts` assert the builder is **called, with the pack data in it** — a green suite cannot show that, because a suite that never runs the code is green too. The acceptance criterion the finding named is met: `de-entgeltminderung-erzwungen-current` can now fail under `--subject=database` |
@@ -3119,3 +3121,33 @@ nothing outside the class hands a bundle out.
 **What changes for existing workspaces:** the rules are read from `summae.json`, which has carried
 them all along, so an existing `de` workspace enforces them from the first call on. Entries already
 posted are not touched and not re-checked.
+
+## IMPL-065 — an updated Laravel installation never got the new tables
+
+**Found and closed 2026-12-24**, while adding a column to the journal.
+
+`SchemaInstaller::create` adds what is missing and can be run again at any time; the CLI runs it on
+every open. A Laravel application reaches it through a migration, and Laravel runs each migration
+once. The package had exactly one, from June. So an installation that existed before provisions,
+deferrals, inventory valuations, costing runs, the tenants table or the validity window of an account
+never received any of them through `php artisan migrate`, which answered "Nothing to migrate". The
+first operation that needed one failed with the database's own error.
+
+No test could see it: every one of them starts from an empty database.
+
+**How it was closed.** A second migration makes the same idempotent call. `ServiceProviderTest`
+takes an installation back to the old state and migrates it, and it pins a fingerprint of the schema
+beside the name of the newest migration, so the next change of the schema fails until its migration
+exists.
+
+## IMPL-066 — the EC sales list and the VAT return put a reversal into different quarters
+
+**Found and closed 2026-12-24**, while giving `reverse` its choice of tax period.
+
+A supply from Q2 reversed in Q3: `vatReturn` declared the correction in Q3 (SPEC-011), `ecSalesList`
+took it out of Q2, because the reversal inherits the original's voucher and the list asked the voucher.
+Each figure looked right on its own, and the two filings contradicted each other, which is the first
+thing the tax office compares. No fixture reversed an intra-community supply.
+
+**How it was closed.** `Policies\Projection\TaxDates` / `policies/projection/tax-dates.ts` holds the rule,
+and both projections ask it.

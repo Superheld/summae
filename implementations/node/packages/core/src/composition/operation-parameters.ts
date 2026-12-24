@@ -211,6 +211,7 @@ export const OPERATION_PARAMETERS: Readonly<Record<string, Readonly<Record<strin
     entryDate: { type: 'date', required: true },
     text: { type: 'string' },
     voucherId: { type: 'string' },
+    taxPeriod: { type: 'string' },
     actor: { type: 'string' },
   },
   settle: {

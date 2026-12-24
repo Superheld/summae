@@ -139,6 +139,7 @@ export class JournalExportProjection {
         { name: 'text', type: 'string', meaning: 'Buchungstext' },
         { name: 'lines', type: 'array', meaning: 'Positionen: accountId, side (debit|credit), money, dimensions, taxTag' },
         { name: 'reverses', type: 'uuid|null', meaning: 'Rückverweis bei Storno (Generalumkehr)' },
+        { name: 'taxPeriod', type: 'string', meaning: 'Nur bei Storno: „original“, wenn die Steuer in den Meldezeitraum der stornierten Buchung gehört' },
         { name: 'reversedBy', type: 'uuid|null', meaning: 'Verweis auf die Stornobuchung' },
       ],
       accounts: [

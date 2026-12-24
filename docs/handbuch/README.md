@@ -410,7 +410,8 @@ php artisan vendor:publish --tag=summae-config   # optional: config/summae.php (
 ```
 
 The migration is shipped in the package and is found automatically — for
-standard use no `vendor:publish` is needed.
+standard use no `vendor:publish` is needed. **Run `php artisan migrate` after every update of the
+package:** a release that adds a table or a column ships a migration for it.
 
 ### CLI: workspace
 
@@ -1028,7 +1029,7 @@ Reversal by full counter-entry: a new posting with a back-reference
 (`reverses`), same accounts/sides, **negated amounts**. `entryId` (yes),
 `entryDate` (yes, open period), `text` (no, default `"Reversal <seqNo>"`),
 `voucherId` (no — the reversal reuses the original's voucher unless you give it
-one of its own). Output:
+one of its own), `taxPeriod` (no, `reversal` or `original`, see below). Output:
 serialized reversal posting; the original gets `reversedBy`. Errors:
 `E_ENTRY_UNKNOWN`, `E_ENTRY_ALREADY_REVERSED`, `E_PERIOD_UNKNOWN`,
 `E_PERIOD_CLOSED`, `E_ENTRY_HAS_SETTLED_ITEMS`.
@@ -1037,6 +1038,20 @@ serialized reversal posting; the original gets `reversedBy`. Errors:
 // input { "entryId": "$E1", "entryDate": "2026-02-03", "text": "Reversal Office supplies" }
 // → lines with money "-240.00", reverses: "$E1"
 ```
+
+**Which tax return the reversal belongs to is your call**, because only you know why it is
+reversed:
+
+| `taxPeriod` | when | effect on `vatReturn` and `ecSalesList` |
+|---|---|---|
+| `reversal` (default) | something **changed**: goods came back, a contract was undone | the correction counts in the period of the reversal's `entryDate` |
+| `original` | the entry was **never right**: posted twice, wrong customer, wrong amount | the correction counts in the period of the reversed entry |
+
+In German law the first is a change of the taxable amount (§ 17 Abs. 1 UStG), declared when it
+happens; the second makes a return you already filed wrong, and it is that return you correct (§ 153
+AO). summae recomputes it and files nothing. `asOf` still gives you the figures as they were filed. The
+ledger is the same either way: the reversal is posted in an open period, at its own date. If you are
+not sure which case you have, ask your tax advisor.
 
 **Open items are cleared along with it.** If the reversed posting produced open
 items, each of them is settled against the reversal — a settlement carrying

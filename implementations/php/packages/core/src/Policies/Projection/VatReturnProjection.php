@@ -97,6 +97,7 @@ final readonly class VatReturnProjection
         /** @var array<string, array{base: Money, tax: Money}> $keys */
         $keys = [];
         $directions = $this->registryDirections();
+        $taxDates = new TaxDates($this->journal, $this->vouchers);
 
         $add = function (string $key, Money $base, Money $tax) use (&$keys, $zero): void {
             /** @var array<string, array{base: Money, tax: Money}> $keys */
@@ -131,7 +132,7 @@ final readonly class VatReturnProjection
 
             // Tagged postings without their own open item count directly.
             foreach ($this->journal->all() as $entry) {
-                if (!self::inPeriod($entry->entryDate, $year, $quarter, $month)) {
+                if (!self::inPeriod($taxDates->ofPayment($entry), $year, $quarter, $month)) {
                     continue;
                 }
 
@@ -160,20 +161,7 @@ final readonly class VatReturnProjection
             }
         } else {
             foreach ($this->journal->all() as $entry) {
-                // v0.4: accrual assignment follows the supply date (fallback voucher date).
-                // SPEC-011: exception reversal/tax correction. A reversing
-                // posting inherits the original's voucher (reverse() copies voucherId)
-                // and thus its supply date — but belongs in the VAT-return period
-                // in which the correction is posted, not
-                // retroactively in the original period. Hence: by its own posting date.
-                if ($entry->reverses !== null) {
-                    $taxDate = $entry->entryDate;
-                } else {
-                    $voucher = $this->vouchers->byId($entry->voucherId);
-                    $taxDate = $voucher === null ? $entry->entryDate : $voucher->taxDate();
-                }
-
-                if (!self::inPeriod($taxDate, $year, $quarter, $month)) {
+                if (!self::inPeriod($taxDates->of($entry), $year, $quarter, $month)) {
                     continue;
                 }
 
@@ -300,11 +288,10 @@ final readonly class VatReturnProjection
     private function gapWarnings(int $year, int $quarter, int $month, ?CalendarDate $asOf): array
     {
         $warnings = [];
+        $taxDates = new TaxDates($this->journal, $this->vouchers);
 
         foreach ($this->journal->all() as $entry) {
-            $voucher = $this->vouchers->byId($entry->voucherId);
-            $taxDate = $entry->reverses !== null || $voucher === null ? $entry->entryDate : $voucher->taxDate();
-            if (!self::inPeriod($taxDate, $year, $quarter, $month)) {
+            if (!self::inPeriod($taxDates->of($entry), $year, $quarter, $month)) {
                 continue;
             }
             if ($asOf !== null && $entry->entryDate->isAfter($asOf)) {

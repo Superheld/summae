@@ -623,7 +623,11 @@ Konfiguration war es ein Personenname an einer Stelle, die kein Verzeichnis kann
 null) und wieder einen Betrag bekommt. Bisher stand dort `remeasured` wie bei jeder
 Schätzungsänderung.
 
-**Migration.** Keine nötig. Ein vor 0.11 gespeichertes Schema kann den `actor` noch tragen und
+**`journalEntry.taxPeriod`** (optional, einziger Wert `original`): steht nur an einem Storno, dessen
+Steuer in den Meldezeitraum der stornierten Buchung gehört. Fehlt das Feld, gilt wie bisher das
+Datum der Stornobuchung. Gespeichert in der neuen Spalte `tax_period` von `summae_journal_entries`.
+
+**Migration.** Keine nötig; die Spalte legt der Schema-Installer an. Ein vor 0.11 gespeichertes Schema kann den `actor` noch tragen und
 validiert dann nicht gegen `tenantConfiguration`; er wird beim Lesen verworfen und mit dem nächsten
 Schreiben des Schemas nicht mehr abgelegt. Bewegungen, die als `remeasured` gespeichert sind, bleiben
 es: der Bestand wird nicht nachträglich umbenannt. Ein Leser, der nur 0.10 kennt, lehnt eine

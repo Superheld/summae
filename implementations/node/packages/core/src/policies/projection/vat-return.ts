@@ -15,6 +15,7 @@ import type { OpenItem } from '../../records/open-item.js';
 import type { TaxCodeRegistry } from '../expansion/tax/tax-code-registry.js';
 import type { TaxProfile } from '../expansion/tax/tax-profile.js';
 import { integerOr } from './parameters.js';
+import { TaxDates } from './tax-dates.js';
 import { DomainError, rejectedValue } from '../../domain-error.js';
 import { compareStrings } from '../../substrate/string-order.js';
 
@@ -102,6 +103,7 @@ export class VatReturnProjection {
     const zero = Money.zero(this.baseCurrency);
     const keys = new Map<string, KeyAmount>();
     const directions = this.registryDirections();
+    const taxDates = new TaxDates(this.journal, this.vouchers);
 
     const add = (key: string, base: Money, tax: Money): void => {
       const current = keys.get(key) ?? { base: zero, tax: zero };
@@ -121,7 +123,7 @@ export class VatReturnProjection {
       }
 
       for (const entry of this.journal.all()) {
-        if (!inPeriod(entry.entryDate, year, quarter, month)) continue;
+        if (!inPeriod(taxDates.ofPayment(entry), year, quarter, month)) continue;
         if (asOf !== null && entry.entryDate.isAfter(asOf)) continue;
         if (this.openItems.byOriginEntry(entry.id).length > 0) continue;
         // IMPL-005: this loop's premise is "no open item ⇒ the money moved at posting time"
@@ -140,15 +142,7 @@ export class VatReturnProjection {
       }
     } else {
       for (const entry of this.journal.all()) {
-        let taxDate: CalendarDate;
-        if (entry.reverses !== null) {
-          // SPEC-011: a tax correction counts by its own posting date.
-          taxDate = entry.entryDate;
-        } else {
-          const voucher = this.vouchers.byId(entry.voucherId);
-          taxDate = voucher === null ? entry.entryDate : voucher.taxDate();
-        }
-        if (!inPeriod(taxDate, year, quarter, month)) continue;
+        if (!inPeriod(taxDates.of(entry), year, quarter, month)) continue;
         if (asOf !== null && entry.entryDate.isAfter(asOf)) continue;
         for (const [key, contribution] of this.entryContributions(entry, directions)) {
           add(key, contribution.base, contribution.tax);
@@ -211,11 +205,10 @@ export class VatReturnProjection {
     asOf: CalendarDate | null,
   ): Array<Record<string, unknown>> {
     const warnings: Array<Record<string, unknown>> = [];
+    const taxDates = new TaxDates(this.journal, this.vouchers);
 
     for (const entry of this.journal.all()) {
-      const voucher = this.vouchers.byId(entry.voucherId);
-      const taxDate = entry.reverses !== null || voucher === null ? entry.entryDate : voucher.taxDate();
-      if (!inPeriod(taxDate, year, quarter, month)) continue;
+      if (!inPeriod(taxDates.of(entry), year, quarter, month)) continue;
       if (asOf !== null && entry.entryDate.isAfter(asOf)) continue;
 
       for (const line of entry.lines()) {
