@@ -116,6 +116,7 @@ final readonly class JournalProjection
             'text' => $entry->text(),
             'reverses' => $entry->reverses?->value,
             'reversedBy' => $entry->reversedBy()?->value,
+            ...($entry->taxInOriginalPeriod ? ['taxPeriod' => 'original'] : []),
             'lines' => array_map(fn (EntryLine $line): array => [
                 'account' => $line->account->value,
                 // The name is why this is not just a cheaper export: a journal view showing "6000"

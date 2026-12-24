@@ -39,6 +39,10 @@ final class CanonicalJson
             return self::encodeValue($value->jsonSerialize());
         }
 
+        if ($value instanceof \ArrayObject) {
+            return self::encodeObject($value->getArrayCopy());
+        }
+
         if ($value instanceof \stdClass) {
             return self::encodeObject((array) $value);
         }

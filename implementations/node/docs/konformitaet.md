@@ -35,7 +35,8 @@ pnpm fixtures --strict --subject=database  # Knex adapter (better-sqlite3)
 **Cross-test (SF-15)** — the proof of format parity across the language boundary:
 
 ```bash
-make cross   # PHP↔Node: same data set, journalExport byte-identical, both directions
+make cross   # PHP↔Node: same data set, journalExport byte-identical in both directions,
+             # stored documents and every report compared as well
 ```
 
 ## Determinism rules (the most common cross-impl pitfalls)

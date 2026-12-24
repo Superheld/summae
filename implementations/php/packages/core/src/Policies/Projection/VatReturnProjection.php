@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Summae\Core\Policies\Projection;
 
-use Summae\Core\DomainError;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
-use Summae\Core\Substrate\EntryLine;
-use Summae\Core\Substrate\JournalEntry;
-use Summae\Core\Substrate\Side;
+use Summae\Core\DomainError;
+use Summae\Core\Policies\Expansion\Tax\TaxCodeRegistry;
 use Summae\Core\Policies\Expansion\Tax\TaxMechanisms;
+use Summae\Core\Policies\Expansion\Tax\TaxPoint;
+use Summae\Core\Policies\Expansion\Tax\TaxProfile;
 use Summae\Core\Port\AccountRepository;
 use Summae\Core\Port\JournalRepository;
 use Summae\Core\Port\OpenItemRepository;
@@ -18,11 +18,12 @@ use Summae\Core\Port\VoucherRepository;
 use Summae\Core\Substrate\AccountNumber;
 use Summae\Core\Substrate\CalendarDate;
 use Summae\Core\Substrate\Currency;
+use Summae\Core\Substrate\EntryLine;
+use Summae\Core\Substrate\JournalEntry;
+use Summae\Core\Substrate\JsonMap;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\SettlementCause;
-use Summae\Core\Policies\Expansion\Tax\TaxCodeRegistry;
-use Summae\Core\Policies\Expansion\Tax\TaxPoint;
-use Summae\Core\Policies\Expansion\Tax\TaxProfile;
+use Summae\Core\Substrate\Side;
 use Summae\Core\Substrate\StringOrder;
 
 /**
@@ -166,7 +167,7 @@ final readonly class VatReturnProjection
         }
 
         return [
-            'keys' => $result,
+            'keys' => JsonMap::of($result),
             'payload' => $payload->jsonSerialize(),
             'gapWarnings' => [
                 ...$untagged,

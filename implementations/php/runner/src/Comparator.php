@@ -39,6 +39,10 @@ final class Comparator
                 : [sprintf('%s: placeholder %s = "%s", is "%s"', $path, $expected, $bag->get($expected), $actual)];
         }
 
+        if ($actual instanceof \ArrayObject) {
+            $actual = $actual->getArrayCopy(); // an empty map (IMPL-081)
+        }
+
         if (is_array($expected)) {
             if (!is_array($actual)) {
                 return [sprintf('%s: expected %s, is %s', $path, self::show($expected), self::show($actual))];

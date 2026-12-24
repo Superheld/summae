@@ -38,27 +38,25 @@ import type { Uuid } from '../../substrate/uuid.js';
  * found. A surface larger than its declaration is the same defect as one smaller than it.
  */
 export const API_OPERATIONS = [
-   'acquireAsset', 'allocate', 'appropriateResult', 'bookSpecialDepreciation', 'closeFiscalYear', 'closePeriod',
-   'correct', 'createAccount', 'createFiscalYear', 'createPartner', 'createVoucher',
-   'adjustInputTax', 'deactivatePartner', 'defineDimensionType', 'defineDimensionValue', 'disposeAsset',
-   'erasePartner',
-   'expandTax', 'finalize', 'importChartOfAccounts', 'importMapping', 'lockAccount', 'post',
-   'postVoucher', 'reactivatePartner', 'releaseCosting', 'reopenPeriod', 'reportAssetUsage',
-   'recognizeDeferral', 'recognizeProvision', 'releaseProvision', 'remeasureProvision',
-  'reverse', 'runCosting', 'runDeferralRelease', 'runDepreciation', 'setAllocationScheme', 'setEntityProfile', 'setTaxProfile',
-  'useProvision', 'valuateInventory', 'settle',
-   'unlockAccount', 'updatePartner', 'writeDownAsset', 'writeUpAsset',
+  'acquireAsset', 'adjustInputTax', 'allocate', 'appropriateResult', 'bookSpecialDepreciation',
+  'closeFiscalYear', 'closePeriod', 'correct', 'createAccount', 'createFiscalYear', 'createPartner',
+  'createVoucher', 'deactivatePartner', 'defineDimensionType', 'defineDimensionValue', 'disposeAsset',
+  'erasePartner', 'expandTax', 'finalize', 'importChartOfAccounts', 'importMapping', 'lockAccount', 'post',
+  'postVoucher', 'reactivatePartner', 'recognizeDeferral', 'recognizeProvision', 'releaseCosting',
+  'releaseProvision', 'remeasureProvision', 'reopenPeriod', 'reportAssetUsage', 'reverse', 'runCosting',
+  'runDeferralRelease', 'runDepreciation', 'setAllocationScheme', 'setEntityProfile', 'setTaxProfile',
+  'settle', 'unlockAccount', 'updatePartner', 'useProvision', 'valuateInventory', 'writeDownAsset',
+  'writeUpAsset',
 ] as const;
 
 export const API_PROJECTIONS = [
-  'accountSheet', 'accounts', 'assetRegister', 'assetSchedule', 'auditDataExport', 'auditLog', 'auditTrailIntegrity', 'balanceSheet',
-  'cashBasisReport', 'cashJournal', 'costAllocationSheet', 'costingRuns', 'datevExport', 'deferralRegister',
-  'duplicateVouchers', 'ecSalesList',
-  'fiscalYears', 'gdpduExport', 'incomeStatement', 'inventoryValuation', 'journal', 'journalExport',
-  'measurementConsistency', 'openItems',
-  'personalDataDescription', 'overheadRates',
-  'productionCost', 'provisionRegister', 'systemDescription', 'tenantConfiguration', 'trialBalance',
-  'unappropriatedResult', 'unfinalizedEntries', 'vatReturn',
+  'accountSheet', 'accounts', 'assetRegister', 'assetSchedule', 'auditDataExport', 'auditLog',
+  'auditTrailIntegrity', 'balanceSheet', 'cashBasisReport', 'cashJournal', 'costAllocationSheet',
+  'costingRuns', 'datevExport', 'deferralRegister', 'duplicateVouchers', 'ecSalesList', 'fiscalYears',
+  'gdpduExport', 'incomeStatement', 'inventoryValuation', 'journal', 'journalExport',
+  'measurementConsistency', 'openItems', 'overheadRates', 'personalDataDescription', 'productionCost',
+  'provisionRegister', 'systemDescription', 'tenantConfiguration', 'trialBalance', 'unappropriatedResult',
+  'unfinalizedEntries', 'vatReturn',
 ] as const;
 
 /**

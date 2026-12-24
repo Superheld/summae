@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Summae\Core\Composition\TenantOperations;
+use Summae\Core\DomainError;
 use Summae\Core\Substrate\CanonicalJson;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\FixedClock;
@@ -93,4 +94,42 @@ foreach ($files as $dbFile) {
     $written++;
 }
 
+// Every report, asked of the same books (IMPL-081). The questions come from Node's `cross-questions.ts`.
+$asked = 0;
+foreach (glob($dir . '/*.questions.json') ?: [] as $file) {
+    $name = basename($file, '.questions.json');
+    /** @var array{tenant: array{id: string, name: string, currency: string}, questions: list<array{string, array<string, mixed>}>} $asks */
+    $asks = json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
+
+    $capsule = new Capsule();
+    $capsule->addConnection(['driver' => 'sqlite', 'database' => $dir . '/' . $name . '.node.sqlite', 'foreign_key_constraints' => false]);
+    $clock = FixedClock::at('2026-06-07T12:00:00+02:00');
+    $books = new TenantOperations((new DatabaseTenantFactory($capsule->getConnection()))->build(
+        $asks['tenant']['name'],
+        Currency::of($asks['tenant']['currency']),
+        $clock,
+        new UuidV7IdGenerator($clock),
+        null,
+        null,
+        null,
+        null,
+        Uuid::fromString($asks['tenant']['id']),
+    ));
+
+    $answers = [];
+    foreach ($asks['questions'] as [$report, $params]) {
+        try {
+            $answers[] = CanonicalJson::encode($books->project($report, $params));
+        } catch (DomainError $error) {
+            $answers[] = CanonicalJson::encode([
+                'error' => $error->errorCode,
+                'details' => $error->details === [] ? new stdClass() : $error->details,
+            ]);
+        }
+        $asked++;
+    }
+    file_put_contents($dir . '/' . $name . '.php.answers.json', json_encode($answers, JSON_THROW_ON_ERROR));
+}
+
+printf("Cross-read (PHP): %d reports answered\n", $asked);
 printf("Cross-read (PHP): %d results written → %s\n", $written, $dir);
