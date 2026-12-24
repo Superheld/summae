@@ -56,7 +56,7 @@ status, so scanning the list no longer suggests open work that is long done. Res
 keep their original text under the resolution note: why a decision was made is worth more than
 a short file.
 
-**Highest number issued: `IMPL-076`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
+**Highest number issued: `IMPL-077`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
 reused, so this table lists open findings too — as one line with a pointer, never with their text,
 which stays in `FINDINGS-OPEN.md` until the finding is closed.
 
@@ -142,6 +142,7 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-074 a returned payment left its invoice settled | ✅ **RESOLVED 2026-12-24** — `reverse` on a payment did not touch the settlement, so ledger and open items parted for good, and nothing could undo a settlement although an error message asked for it. The item is open again; fixture `reverse-payment-reopens-item` |
 | IMPL-075 a tenant taxed on payment deducted input tax on payment | ✅ **RESOLVED 2026-12-24** — the cash method held back input tax and reverse charge too, and `supplierTaxationMethod` was recorded but decided nothing. Tax codes carry a `taxPoint` now; fixtures `vat-return-tax-point-cash`, `vat-return-tax-point-accrual`, `de-vorsteuer-zeitpunkt` |
 | IMPL-076 100,000 entries were too many | ✅ **RESOLVED 2026-12-24** — over a database, PHP ran out of memory on every report and took up to 139 s without a limit; Node took up to 32 s. The journal is read in portions, an account is fetched once per call, `settle` no longer loads every open item; guarded by `ReadingInPortionsTest`/`reading-in-portions.test.ts` |
+| IMPL-077 registers mixed two days | ✅ **RESOLVED 2026-12-24** — `provisionRegister` with `asOf` cut the movements and reported today's carrying amount, status and total; `assetRegister` said `disposed` about an asset sold later. Every field is as of the day now. Fixture `registers-as-of` |
 | IMPL-047 two persisted stores are columnar and undeclared | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
 | IMPL-048 the adapters agree on row order and stored bytes by coincidence | ✅ **RESOLVED 2026-08-30** — the order of a repository read is a contract now, stated on the ports in both languages and established in application code after hydration, never by `ORDER BY`. Nine Node reads ordered by `rowid`; three PHP reads ordered by nothing; `open_items.all()` and `assets.all()` were sorted in **neither** language's application code and agreed only because UUIDv7 is time-ordered. `RepositoryOrderContractTest` / `repository-order-contract.test.ts` make the store adversarial — every `summae_*` table emptied and re-inserted backwards, so SQLite's scan order is the exact opposite of the documented one — and thirteen reads plus the audit chain have to come back unchanged. The document columns are pinned to `text` (MySQL's native `JSON` is binary and reorders keys), guarded by recording the schema builder itself, since SQLite maps both spellings to the same column and cannot answer the question. **Pinning the type found a live Postgres defect the memo had not predicted:** the audit filter reads into the payload with `->>`, which needs a json value, so nine fixtures crashed on Postgres the moment the column stopped being one — `AuditSql` casts per row now, in the predicate, where it is visible |
 | IMPL-049 a posting is several statements and no transaction | ✅ **RESOLVED 2026-12-24** — and it did not need the crash the entry assumed: any *refused* `postVoucher` left its voucher in the books, and the corrected retry then read as a duplicate. A `UnitOfWork` port, required by `Tenant`, and `Tenant.atomically` around every dispatched operation; undo log in memory, transaction in the adapters. Proven by breaking all state-changing operations at every id they draw |
@@ -3318,3 +3319,18 @@ Three causes, and none was the recomputation from the journal, which takes half 
 The guard counts queries instead of measuring time: a report must ask as often for forty entries as for four.
 `cashBasisReport` is not under it; it still fetches the invoice behind each payment, so it grows in step with
 the payments.
+
+## IMPL-077 — two registers mixed today with the day they were asked about
+
+**Found and closed 2026-12-24**, by running every report once and reading the answers.
+
+`provisionRegister { asOf: "2026-12-31", status: "open" }` was empty although 5,000.00 stood on the provision
+account that day: the provision had been used and released in 2027. The register cut the movements at `asOf`
+and took the carrying amount, the status and `total` from today. That is the figure a balance sheet is
+reconciled against. `balanceSheet` itself was right, it reads the journal.
+
+`assetRegister` had the book value of the day right and showed `status: disposed` for an asset sold a year
+later, and today's remainder of the additional allowance.
+
+**Why no test said so.** The fixture that pinned `asOf` checked the movements only, and the comment beside it
+reads "both were still open on that day". The expectation left out the two fields that disagreed with it.

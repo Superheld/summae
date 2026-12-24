@@ -1,0 +1,313 @@
+{
+  "fixture": "registers-as-of",
+  "description": "F-CORE-051, F-AST-005: a register asked about a past day answers for that day in every field. `provisionRegister` cut the movements at `asOf` and still reported today's carrying amount, status and total, so a provision used and released in the next year stood at 0.00 on the balance-sheet date it had been set aside for, and `status: open` left it out. `assetRegister` had the depreciation of the day right and said `disposed` about an asset sold a year later.",
+  "covers": [
+    "F-CORE-051",
+    "F-AST-005"
+  ],
+  "setup": {},
+  "steps": [
+    {
+      "op": "createTenant",
+      "input": {
+        "name": "Stichtag GmbH",
+        "baseCurrency": "EUR",
+        "pack": "de",
+        "firstFiscalYear": 2026
+      },
+      "expect": {
+        "result": {
+          "id": "$T1",
+          "pack": {
+            "id": "de"
+          }
+        }
+      }
+    },
+    {
+      "op": "createFiscalYear",
+      "input": {
+        "tenant": "$T1",
+        "year": 2027,
+        "start": "2027-01-01",
+        "end": "2027-12-31"
+      },
+      "expect": {
+        "result": {
+          "year": 2027
+        }
+      }
+    },
+    {
+      "op": "recognizeProvision",
+      "input": {
+        "tenant": "$T1",
+        "account": "3600",
+        "reason": "Warranty",
+        "amount": {
+          "amount": "5000.00",
+          "currency": "EUR"
+        },
+        "recognizedOn": "2026-12-31"
+      },
+      "expect": {
+        "result": {
+          "provisionId": "$P1"
+        }
+      }
+    },
+    {
+      "op": "useProvision",
+      "input": {
+        "tenant": "$T1",
+        "provisionId": "$P1",
+        "amount": {
+          "amount": "2000.00",
+          "currency": "EUR"
+        },
+        "settlementAccount": "1200",
+        "date": "2027-03-15"
+      },
+      "expect": {
+        "result": {
+          "status": "open"
+        }
+      }
+    },
+    {
+      "op": "remeasureProvision",
+      "input": {
+        "tenant": "$T1",
+        "provisionId": "$P1",
+        "amount": {
+          "amount": "2500.00",
+          "currency": "EUR"
+        },
+        "date": "2027-04-30"
+      },
+      "expect": {
+        "result": {
+          "change": {
+            "amount": "-500.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "releaseProvision",
+      "input": {
+        "tenant": "$T1",
+        "provisionId": "$P1",
+        "date": "2027-05-31"
+      },
+      "expect": {
+        "result": {
+          "status": "settled"
+        }
+      }
+    },
+    {
+      "op": "createVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "AN-1",
+          "voucherDate": "2026-01-10"
+        }
+      },
+      "expect": {
+        "result": {
+          "id": "$V1"
+        }
+      }
+    },
+    {
+      "op": "acquireAsset",
+      "input": {
+        "tenant": "$T1",
+        "voucherId": "$V1",
+        "name": "Press",
+        "assetClass": "machine",
+        "usefulLifeMonths": 120,
+        "assetAccount": "0100",
+        "acquisitionCost": {
+          "amount": "12000.00",
+          "currency": "EUR"
+        },
+        "acquiredOn": "2026-01-10",
+        "gwgChoice": "capitalize",
+        "specialDepreciation": true
+      },
+      "expect": {
+        "result": {
+          "id": "$A1"
+        }
+      }
+    },
+    {
+      "op": "bookSpecialDepreciation",
+      "input": {
+        "tenant": "$T1",
+        "assetId": "$A1",
+        "fiscalYear": 2026,
+        "amount": {
+          "amount": "1000.00",
+          "currency": "EUR"
+        }
+      },
+      "expect": {
+        "result": {
+          "remainingAllowance": "3800.00"
+        }
+      }
+    },
+    {
+      "op": "bookSpecialDepreciation",
+      "input": {
+        "tenant": "$T1",
+        "assetId": "$A1",
+        "fiscalYear": 2027,
+        "amount": {
+          "amount": "800.00",
+          "currency": "EUR"
+        }
+      },
+      "expect": {
+        "result": {
+          "remainingAllowance": "3000.00"
+        }
+      }
+    },
+    {
+      "op": "disposeAsset",
+      "input": {
+        "tenant": "$T1",
+        "assetId": "$A1",
+        "disposedOn": "2027-09-30",
+        "proceeds": {
+          "amount": "5000.00",
+          "currency": "EUR"
+        }
+      },
+      "expect": {
+        "result": {
+          "status": "disposed"
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "provisionRegister",
+      "params": {
+        "tenant": "$T1",
+        "asOf": "2026-12-31",
+        "status": "open"
+      },
+      "expect": {
+        "total": "5000.00",
+        "provisions": [
+          {
+            "provisionId": "$P1",
+            "carryingAmount": "5000.00",
+            "status": "open",
+            "movements": [
+              {
+                "kind": "recognized"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "provisionRegister",
+      "params": {
+        "tenant": "$T1",
+        "asOf": "2027-04-30"
+      },
+      "expect": {
+        "total": "2500.00",
+        "provisions": [
+          {
+            "carryingAmount": "2500.00",
+            "status": "open"
+          }
+        ]
+      }
+    },
+    {
+      "name": "provisionRegister",
+      "params": {
+        "tenant": "$T1",
+        "asOf": "2026-12-31",
+        "status": "settled"
+      },
+      "expect": {
+        "total": "0.00",
+        "provisions": []
+      }
+    },
+    {
+      "name": "provisionRegister",
+      "params": {
+        "tenant": "$T1"
+      },
+      "expect": {
+        "total": "0.00",
+        "provisions": [
+          {
+            "carryingAmount": "0.00",
+            "status": "settled"
+          }
+        ]
+      }
+    },
+    {
+      "name": "assetRegister",
+      "params": {
+        "tenant": "$T1",
+        "asOf": "2026-12-31"
+      },
+      "expect": {
+        "assets": [
+          {
+            "id": "$A1",
+            "status": "active",
+            "disposedOn": null,
+            "specialDepreciation": {
+              "elected": true,
+              "remaining": {
+                "amount": "3800.00",
+                "currency": "EUR"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "assetRegister",
+      "params": {
+        "tenant": "$T1",
+        "asOf": "2027-12-31"
+      },
+      "expect": {
+        "assets": [
+          {
+            "id": "$A1",
+            "status": "disposed",
+            "disposedOn": "2027-09-30",
+            "specialDepreciation": {
+              "remaining": {
+                "amount": "3000.00",
+                "currency": "EUR"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

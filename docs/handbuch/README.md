@@ -2762,9 +2762,9 @@ postings, three different meanings — and a netted balance shows none of them. 
 the entry it produced, so the register and the journal can be walked against each other in both
 directions.
 
-`asOf` cuts the **movements**, not the provisions: a provision recognised after the date is left
-out entirely, one recognised before it appears with only the movements up to that date. That is
-what makes the register usable as at a balance-sheet date rather than only as at today.
+With `asOf` the register answers for that day in every field: a provision recognised later is left
+out, one recognised before it appears with the movements up to that day and with the carrying amount and
+the status it had then. `total` is what stood on the provision accounts on that day.
 
 `status: "settled"` means the carrying amount is zero, however it got there — the *how* is in the
 movements, and the difference between a release and a use is exactly what a status field must not

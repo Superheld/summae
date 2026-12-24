@@ -61,6 +61,26 @@ final class Provision implements \JsonSerializable
         return $this->carryingAmount;
     }
 
+    /** What it carried on that day: the movements up to then. `used` and `released` record what left. */
+    public function carryingAmountAt(?CalendarDate $asOf): Money
+    {
+        if ($asOf === null) {
+            return $this->carryingAmount;
+        }
+
+        $sum = $this->carryingAmount->subtract($this->carryingAmount); // 0 in tenant currency
+        foreach ($this->movements as $movement) {
+            if ($movement['date']->isAfter($asOf)) {
+                continue;
+            }
+            $sum = in_array($movement['kind'], ['used', 'released'], true)
+                ? $sum->subtract($movement['amount'])
+                : $sum->add($movement['amount']);
+        }
+
+        return $sum;
+    }
+
     public function isSettled(): bool
     {
         return $this->carryingAmount->isZero();

@@ -345,10 +345,13 @@ final class ProvisionService
         $total = Money::zero($this->baseCurrency);
 
         foreach ($this->provisions->all() as $provision) {
-            if ($status !== null && $provision->status() !== $status) {
+            if ($asOf !== null && $provision->recognizedOn->iso > $asOf->iso) {
                 continue;
             }
-            if ($asOf !== null && $provision->recognizedOn->iso > $asOf->iso) {
+            // Everything a row says is as of the same day, the amount and the status included (IMPL-077).
+            $carrying = $provision->carryingAmountAt($asOf);
+            $statusThen = $carrying->isZero() ? 'settled' : 'open';
+            if ($status !== null && $statusThen !== $status) {
                 continue;
             }
 
@@ -373,12 +376,12 @@ final class ProvisionService
                 'recognizedOn' => $provision->recognizedOn->iso,
                 'dueDate' => $provision->dueDate?->iso,
                 'settlementAmount' => $provision->settlementAmount->amountAsString(),
-                'carryingAmount' => $provision->carryingAmount()->amountAsString(),
+                'carryingAmount' => $carrying->amountAsString(),
                 'discountRate' => $provision->discountRate,
-                'status' => $provision->status(),
+                'status' => $statusThen,
                 'movements' => $movements,
             ];
-            $total = $total->add($provision->carryingAmount());
+            $total = $total->add($carrying);
         }
 
         return ['provisions' => $rows, 'total' => $total->amountAsString()];

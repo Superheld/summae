@@ -44,6 +44,12 @@ final readonly class AssetRegisterProjection
             }
 
             $row = $asset->jsonSerialize();
+            // Sold later, but on that day still here (IMPL-077).
+            $disposedOn = $asset->disposedOn();
+            if ($asOf !== null && $disposedOn !== null && $disposedOn->isAfter($asOf)) {
+                $row['status'] = 'active';
+                $row['disposedOn'] = null;
+            }
             $row['accumulatedDepreciation'] = $asset->accumulatedDepreciationAt($asOf)->jsonSerialize();
             $row['bookValue'] = $asset->bookValueAt($asOf)->jsonSerialize();
 
@@ -55,7 +61,7 @@ final readonly class AssetRegisterProjection
             // (F-AST-005). bookSpecialDepreciation reports what is left AFTER it ran; before it ran,
             // nothing said whether the asset had elected the allowance at all — so a screen had to
             // offer the form on every capitalised row and let the engine refuse the ones that had not.
-            $remaining = $asset->specialDepreciationRemaining();
+            $remaining = $asset->specialDepreciationRemaining($asOf);
             $row['specialDepreciation'] = [
                 'elected' => $asset->specialDepreciationBudget !== null,
                 'allowance' => $asset->specialDepreciationBudget?->jsonSerialize(),
