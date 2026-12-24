@@ -12,9 +12,17 @@ final class InMemoryInventoryValuationRepository implements InventoryValuationRe
     /** @var list<InventoryValuation> */
     private array $valuations = [];
 
+    public function __construct(
+        private readonly InMemoryUnitOfWork $work = new InMemoryUnitOfWork(),
+    ) {
+    }
+
     public function add(InventoryValuation $valuation): void
     {
         $this->valuations[] = $valuation;
+        $this->work->note(function (): void {
+            array_pop($this->valuations);
+        });
     }
 
     public function all(): array

@@ -19,6 +19,7 @@ import {
   InMemoryDeferralRepository,
   InMemoryPartnerRepository,
   InMemoryTenantRecordRepository,
+  InMemoryUnitOfWork,
   InMemoryVoucherRepository,
 } from '../in-memory.js';
 import { PartnerService } from '../partner/partner-service.js';
@@ -47,8 +48,10 @@ import type {
   JournalRepository,
   OpenItemRepository,
   PartnerRepository,
+  UnitOfWork,
   VoucherRepository,
 } from '../port.js';
+import { StateCheckpoint } from './state-checkpoint.js';
 import { type Clock, SystemClock } from '../substrate/clock.js';
 import type { Currency } from '../substrate/currency.js';
 import { type IdGenerator, UuidV7IdGenerator } from '../substrate/id-generator.js';
@@ -80,6 +83,12 @@ export class Tenant {
     /** Same, for prepaid and deferred items (F-CORE-053) — `deferralRegister` reads it. */
     readonly deferrals: DeferralRepository,
     readonly audit: AuditTrail,
+    /**
+     * Required, and that is the point (IMPL-049): every optional collaborator this constructor ever
+     * took was at some time left off by a factory, silently. Forgetting this one would mean books
+     * that keep half an operation.
+     */
+    private readonly unitOfWork: UnitOfWork,
     readonly ledger: Ledger,
     readonly tax: TaxService,
     readonly assetService: AssetService,
@@ -121,6 +130,34 @@ export class Tenant {
     readonly entityProfile: EntityProfileService | null = null,
   ) {}
 
+  /**
+   * Runs `work` as one unit: all of its writes, or none (IMPL-049).
+   *
+   * `TenantOperations.execute` puts every operation in here, so a caller needs this only to bundle
+   * several — "create the voucher, then post against it" as one act. Reaching past the dispatcher
+   * to `tenant.ledger` directly is outside it unless wrapped here.
+   *
+   * The ports answer for what they store. What this process keeps beside them — the tax profile,
+   * dimensions, mappings, the legal form, the allocation scheme — is put back here, because a
+   * refused change that stays effective until the next restart is the worse half of a rollback.
+   */
+  atomically<T>(work: () => T): T {
+    const held = StateCheckpoint.of(
+      this.tax.profile(),
+      this.ledger.dimensionRegistry(),
+      this.mappings,
+      this.legalForms,
+      this.costing,
+      this.configStore?.held() ?? null,
+    );
+    try {
+      return this.unitOfWork.run(work);
+    } catch (error) {
+      held.restore();
+      throw error;
+    }
+  }
+
   static inMemory(
     name: string,
     baseCurrency: Currency,
@@ -147,7 +184,8 @@ export class Tenant {
     // way here as they do behind a database. It buys nothing within one process — which is exactly
     // why the defect could hide from every fixture — but one code path is worth more than the
     // saving, and a core test can now prove the round trip without an adapter.
-    const { store } = openTenantConfiguration(new InMemoryTenantRecordRepository(), {
+    const work = new InMemoryUnitOfWork();
+    const { store } = openTenantConfiguration(new InMemoryTenantRecordRepository(work), {
       id: tenantId.value,
       name,
       baseCurrency: baseCurrency.code,
@@ -159,18 +197,19 @@ export class Tenant {
       name,
       baseCurrency,
       {
-        accounts: new InMemoryAccountRepository(),
-        fiscalYears: new InMemoryFiscalYearRepository(),
-        vouchers: new InMemoryVoucherRepository(),
-        journal: new InMemoryJournalRepository(),
-        openItems: new InMemoryOpenItemRepository(),
-        assets: new InMemoryAssetRepository(),
-        partners: new InMemoryPartnerRepository(),
-        costingRuns: new InMemoryCostingRunRepository(),
-        inventoryValuations: new InMemoryInventoryValuationRepository(),
-        provisions: new InMemoryProvisionRepository(),
-        deferrals: new InMemoryDeferralRepository(),
-        audit: new InMemoryAuditTrail(),
+        accounts: new InMemoryAccountRepository(work),
+        fiscalYears: new InMemoryFiscalYearRepository(work),
+        vouchers: new InMemoryVoucherRepository(work),
+        journal: new InMemoryJournalRepository(work),
+        openItems: new InMemoryOpenItemRepository(work),
+        assets: new InMemoryAssetRepository(work),
+        partners: new InMemoryPartnerRepository(work),
+        costingRuns: new InMemoryCostingRunRepository(work),
+        inventoryValuations: new InMemoryInventoryValuationRepository(work),
+        provisions: new InMemoryProvisionRepository(work),
+        deferrals: new InMemoryDeferralRepository(work),
+        audit: new InMemoryAuditTrail(work),
+        unitOfWork: work,
       },
       clock,
       idGen,
@@ -209,6 +248,7 @@ export class Tenant {
       provisions: ProvisionRepository;
       deferrals: DeferralRepository;
       audit: AuditTrail;
+      unitOfWork: UnitOfWork;
     },
     clock: Clock,
     ids: IdGenerator,
@@ -242,6 +282,7 @@ export class Tenant {
       provisions,
       deferrals,
       audit,
+      unitOfWork,
     } = ports;
     // Built before the ledger, not with the other services below: the ledger reads the declared
     // legal form on every posting to evaluate conditional constraint rules (F-CORE-047), and it
@@ -351,6 +392,7 @@ export class Tenant {
       provisions,
       deferrals,
       audit,
+      unitOfWork,
       ledger,
       tax,
       assetService,

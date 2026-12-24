@@ -162,12 +162,9 @@ the register holds nothing that is merely unbuilt:
   it, an operator's name in a configuration field no inventory lists and no schema describes, so
   this is a privacy question before it is a format one. Declaring today's shape would freeze the
   accident.
-- **IMPL-049** — a unit of work at the port layer. There is no transaction anywhere in the stack and
-  no seam for an embedder to add one; the shape it would take belongs with the bulk-load sketch in
-  [`language-neutral-core.md`](language-neutral-core.md) §10.
 
 ## What this file is not
 
 It is not a backlog. Three of the four HGB questions are decided and two of those need no further
-work at all. What remains — those two and the three findings in §5 — are questions for a person,
+work at all. What remains — those two and the two findings in §5 — are questions for a person,
 written down so that the next reader inherits the argument and not just the gap.

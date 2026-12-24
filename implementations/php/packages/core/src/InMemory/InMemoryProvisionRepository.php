@@ -16,10 +16,19 @@ final class InMemoryProvisionRepository implements ProvisionRepository
     /** @var array<string, Provision> */
     private array $byId = [];
 
+    public function __construct(
+        private readonly InMemoryUnitOfWork $work = new InMemoryUnitOfWork(),
+    ) {
+    }
+
     public function add(Provision $provision): void
     {
         $this->provisions[] = $provision;
         $this->byId[$provision->id->value] = $provision;
+        $this->work->note(function () use ($provision): void {
+            array_pop($this->provisions);
+            unset($this->byId[$provision->id->value]);
+        });
     }
 
     public function save(Provision $provision): void
@@ -28,7 +37,7 @@ final class InMemoryProvisionRepository implements ProvisionRepository
 
     public function byId(Uuid $id): ?Provision
     {
-        return $this->byId[$id->value] ?? null;
+        return $this->work->lend($this->byId[$id->value] ?? null);
     }
 
     public function all(): array
@@ -36,6 +45,6 @@ final class InMemoryProvisionRepository implements ProvisionRepository
         $provisions = $this->provisions;
         usort($provisions, static fn (Provision $a, Provision $b): int => $a->id->compareTo($b->id));
 
-        return $provisions;
+        return $this->work->lendAll($provisions);
     }
 }

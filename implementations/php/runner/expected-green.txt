@@ -223,3 +223,4 @@ account-validity
 parameter-contract-boundaries
 negative-unit-value
 gdpdu-control-character
+operation-all-or-nothing

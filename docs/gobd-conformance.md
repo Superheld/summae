@@ -67,7 +67,8 @@ The genuinely German parts are few, and they are where the ⚠️ rows cluster.
 
 | Obligation | Status | Proof |
 |---|---|---|
-| Gapless journal numbering | ✅ | `NF-6.1`; dedicated per-language tests `NfConcurrencyPerformanceTest` / `nf-concurrency-performance.test.ts` — the number is assigned atomically at `post`, which is the serialization point. |
+| Gapless journal numbering | ✅ | `NF-6.1`; `NfConcurrencyPerformanceTest` / `nf-concurrency-performance.test.ts` for the numbering itself, `ConcurrentWritersTest` / `concurrent-writers.test.ts` with several operating-system processes on one database. *Until 2026-12-24 this row cited only the first pair, which runs in one thread and in memory — it could not have failed for the reason the row claims (IMPL-062).* |
+| A refused operation leaves nothing in the books | ✅ | `F-CORE-057`; fixture `core/operation-all-or-nothing`, and `AtomicityTest` / `atomicity.test.ts`, which break every state-changing operation at every write, in memory and on the database. |
 | Every posting balances (no netting of transactions) | ✅ | `F-CORE-001`, fixtures `core/post-and-invariants`, `core/post-malformed` — Σ debit = Σ credit is enforced on write, not checked on read. |
 | Individual recording, no aggregation | ✅ | Structural: the journal stores entries with lines; no aggregation path exists. Reports are folds over that. |
 | **Every business transaction actually reaches the system** | ➖ | summae cannot know about a transaction nobody entered. Completeness of *input* is the operator's obligation. |

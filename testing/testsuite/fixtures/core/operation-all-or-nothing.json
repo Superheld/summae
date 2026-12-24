@@ -1,0 +1,76 @@
+{
+  "fixture": "operation-all-or-nothing",
+  "description": "F-CORE-057: an operation that is refused leaves nothing behind. `postVoucher` is a voucher, an entry, open items and audit records in one call, and the voucher is written first — so a posting refused for an unknown account, or for lines that do not balance, used to leave its voucher standing in the books. The error was right and the books were wrong: the corrected second attempt then carried the same voucher number twice, `duplicateVouchers` reported a duplicate nobody had entered, and the audit trail showed the creation of a voucher no posting ever used. Two refusals here, for two different reasons and at two different depths, and then the correct call: afterwards there is ONE voucher, no duplicate, sequence number 1, and exactly the records the one successful call wrote.",
+  "covers": ["F-CORE-057"],
+  "setup": {
+    "tenant": { "name": "Ganz oder gar nicht GmbH", "baseCurrency": "EUR" },
+    "accounts": [
+      { "number": "1200", "name": "Bank", "type": "asset", "subtype": "bank" },
+      { "number": "4930", "name": "Buerobedarf", "type": "expense" }
+    ],
+    "fiscalYears": [{ "year": 2026, "start": "2026-01-01", "end": "2026-12-31" }],
+    "vouchers": []
+  },
+  "steps": [
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": { "voucherNumber": "ER-1", "voucherDate": "2026-01-20" },
+        "entryDate": "2026-01-20",
+        "text": "Unbekanntes Konto",
+        "lines": [
+          { "account": "9999", "side": "debit", "money": { "amount": "100.00", "currency": "EUR" } },
+          { "account": "1200", "side": "credit", "money": { "amount": "100.00", "currency": "EUR" } }
+        ]
+      },
+      "expect": { "error": "E_ACCOUNT_UNKNOWN" }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": { "voucherNumber": "ER-1", "voucherDate": "2026-01-20" },
+        "entryDate": "2026-01-20",
+        "text": "Geht nicht auf",
+        "lines": [
+          { "account": "4930", "side": "debit", "money": { "amount": "100.00", "currency": "EUR" } },
+          { "account": "1200", "side": "credit", "money": { "amount": "99.00", "currency": "EUR" } }
+        ]
+      },
+      "expect": { "error": "E_ENTRY_UNBALANCED" }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": { "voucherNumber": "ER-1", "voucherDate": "2026-01-20" },
+        "entryDate": "2026-01-20",
+        "text": "Buerobedarf",
+        "lines": [
+          { "account": "4930", "side": "debit", "money": { "amount": "100.00", "currency": "EUR" } },
+          { "account": "1200", "side": "credit", "money": { "amount": "100.00", "currency": "EUR" } }
+        ]
+      },
+      "expect": { "result": { "entry": { "sequenceNumber": 1 } } }
+    }
+  ],
+  "projections": [
+    {
+      "name": "duplicateVouchers",
+      "params": {},
+      "expect": {
+        "comment": "The number was typed three times and entered once.",
+        "count": 0
+      }
+    },
+    {
+      "name": "auditLog",
+      "params": {},
+      "expect": {
+        "comment": "The two refused attempts are not in here: a trail records what happened to the books, and nothing did.",
+        "records": [
+          { "objectType": "voucher", "action": "created" },
+          { "objectType": "journalEntry", "action": "created" }
+        ]
+      }
+    }
+  ]
+}

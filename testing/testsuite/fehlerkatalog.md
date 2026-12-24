@@ -267,6 +267,19 @@ Er bedeutet, dass summae den Fehler nicht klassifizieren konnte — ein Bug-Repo
 ein Aufrufer behandeln kann. `validate.py` zählt ihn trotzdem mit und meldet ihn dauerhaft als
 „ohne Fixture", weil sein Regex jedes `` `E_…` `` im Fließtext greift, nicht nur Tabellenzeilen.
 
+## E_WRITE_CONFLICT (gleichzeitiges Schreiben, v0.19.0)
+
+| Code | Invariante | Fixture |
+|---|---|---|
+| `E_WRITE_CONFLICT` | Ein anderer Schreiber hält die Bücher dieses Mandanten länger, als die Verbindung wartet. Es wurde **nichts** geschrieben | Adapter-Test mit mehreren Prozessen (kein Fixture: ein Fixture kennt nur einen Schreiber) |
+
+Der einzige Code, bei dem die richtige Antwort „denselben Aufruf unverändert wiederholen" ist.
+Schreiber eines Mandanten werden hintereinander gestellt, bevor sie das erste Mal lesen: die
+nächste laufende Nummer und der Kopf der Protokollkette werden gelesen und dann fortgesetzt, und
+zwei Schreiber mit demselben Kopf ergäben eine gegabelte Kette, die `auditTrailIntegrity` für immer
+als Bruch meldet. Vorher kam an dieser Stelle `E_UNEXPECTED` mit einer Meldung der Datenbank
+(NF-6.3 verlangt einen eindeutigen Fehler). Befund IMPL-062.
+
 ## Konventionen
 
 Fehler tragen strukturierte Details (`code`, `message` (implementierungsfrei formulierbar), `details`-Objekt mit den beteiligten IDs/Werten). Die Fixture prüft nur `code` — Wortlaut ist frei.

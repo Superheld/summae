@@ -99,6 +99,7 @@ export type {
   TenantRecordData,
   AuditCriteria,
   AuditTrail,
+  UnitOfWork,
 } from './port.js';
 export {
   InMemoryAccountRepository,
@@ -109,6 +110,7 @@ export {
   InMemoryAssetRepository,
   InMemoryTenantRecordRepository,
   InMemoryAuditTrail,
+  InMemoryUnitOfWork,
 } from './in-memory.js';
 
 // Assets

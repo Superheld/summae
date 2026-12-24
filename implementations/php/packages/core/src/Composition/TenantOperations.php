@@ -71,7 +71,7 @@ final readonly class TenantOperations
         OperationParameters::validate($op, $input);
 
         try {
-            return $this->dispatchOperation($op, $input);
+            return $this->tenant->atomically(fn (): array => $this->dispatchOperation($op, $input));
         } catch (InvalidValue | CurrencyMismatch $e) {
             throw self::asInputError($e, $op);
         }

@@ -16,10 +16,19 @@ final class InMemoryOpenItemRepository implements OpenItemRepository
     /** @var array<string, OpenItem> */
     private array $byId = [];
 
+    public function __construct(
+        private readonly InMemoryUnitOfWork $work = new InMemoryUnitOfWork(),
+    ) {
+    }
+
     public function add(OpenItem $item): void
     {
         $this->items[] = $item;
         $this->byId[$item->id->value] = $item;
+        $this->work->note(function () use ($item): void {
+            array_pop($this->items);
+            unset($this->byId[$item->id->value]);
+        });
     }
 
     public function save(OpenItem $item): void
@@ -28,7 +37,7 @@ final class InMemoryOpenItemRepository implements OpenItemRepository
 
     public function byId(Uuid $id): ?OpenItem
     {
-        return $this->byId[$id->value] ?? null;
+        return $this->work->lend($this->byId[$id->value] ?? null);
     }
 
     public function byOriginEntry(Uuid $entryId): array
@@ -41,7 +50,7 @@ final class InMemoryOpenItemRepository implements OpenItemRepository
             ? $a->originLineIndex <=> $b->originLineIndex
             : $a->id->compareTo($b->id));
 
-        return $items;
+        return $this->work->lendAll($items);
     }
 
     public function all(): array
@@ -49,6 +58,6 @@ final class InMemoryOpenItemRepository implements OpenItemRepository
         $items = $this->items;
         usort($items, static fn (OpenItem $a, OpenItem $b): int => $a->id->compareTo($b->id));
 
-        return $items;
+        return $this->work->lendAll($items);
     }
 }
