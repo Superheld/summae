@@ -31,6 +31,7 @@ final class InMemoryVoucherRepository implements VoucherRepository
         return $this->byId[$id->value] ?? null;
     }
 
+    /** @return list<Voucher> */
     public function all(): array
     {
         $vouchers = array_values($this->byId);

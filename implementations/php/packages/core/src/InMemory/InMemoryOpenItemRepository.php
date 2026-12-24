@@ -53,6 +53,11 @@ final class InMemoryOpenItemRepository implements OpenItemRepository
         return $this->work->lendAll($items);
     }
 
+    public function settledBy(Uuid $entryId): array
+    {
+        return array_values(array_filter($this->all(), static fn (OpenItem $item): bool => $item->isSettledBy($entryId)));
+    }
+
     public function all(): array
     {
         $items = $this->items;

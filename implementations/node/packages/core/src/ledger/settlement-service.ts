@@ -160,7 +160,7 @@ export class SettlementService {
       claimed.set(account, (claimed.get(account) ?? zero).add(asReduction));
     };
 
-    for (const item of this.openItems.all()) {
+    for (const item of this.openItems.settledBy(entry.id)) {
       for (const settlement of item.settlements()) {
         if (settlement.entryId.value === entry.id.value) addClaim(item, settlement.money);
       }

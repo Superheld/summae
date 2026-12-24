@@ -83,7 +83,7 @@ final class AuditQueryEquivalenceTest extends AdapterTestCase
         $ops->execute('lockAccount', ['actor' => 'anna', 'number' => '8400']);
 
         $trail = $tenant->audit;
-        $all = $trail->all();
+        $all = [...$trail->all()];
         self::assertGreaterThan(4, count($all), 'the trail needs enough records for paging to mean anything');
 
         $accountRecord = null;

@@ -32,9 +32,9 @@ export class AuditDataExportProjection {
 
   compute(params: Record<string, unknown>): Record<string, unknown> {
     const fiscalYear = integerOrNull(params.fiscalYear);
-    const inScope = fiscalYear === null ? this.journal.all() : this.journal.forFiscalYear(fiscalYear);
+    const inScope = [...(fiscalYear === null ? this.journal.all() : this.journal.forFiscalYear(fiscalYear))];
     const prior =
-      fiscalYear === null ? [] : this.journal.all().filter((entry) => entry.periodRef.fiscalYear < fiscalYear);
+      fiscalYear === null ? [] : [...this.journal.all()].filter((entry) => entry.periodRef.fiscalYear < fiscalYear);
     const asOf = asString(params.asOf) ?? this.latestDate(inScope);
 
     return {

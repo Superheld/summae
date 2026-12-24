@@ -60,6 +60,28 @@ import type { SyncDb } from './sync-db.js';
 
 type Row = Record<string, unknown>;
 
+/** How many rows a read in portions fetches at a time. */
+const PORTION = 1000;
+
+/**
+ * Reads a result in portions, each starting behind the last key of the one before, so that no query
+ * stays open while the caller works on a row.
+ *
+ * @param query builds the query afresh; everything but the portion is its business
+ * @param key a column every engine orders alike (see the order contract in `port.ts`)
+ */
+function* inPortions(db: SyncDb, query: () => Knex.QueryBuilder, key: string): Generator<Row> {
+  // No lower bound at first: a uuid column has no value that sorts before every other one.
+  let seen: number | string | null = null;
+  for (;;) {
+    const portion: Knex.QueryBuilder = seen === null ? query() : query().where(key, '>', seen);
+    const rows = db.all(portion.orderBy(key).limit(PORTION));
+    yield* rows;
+    if (rows.length < PORTION) return;
+    seen = (rows[rows.length - 1] as Row)[key] as number | string;
+  }
+}
+
 function str(row: Row, key: string): string {
   const v = row[key];
   return typeof v === 'string' ? v : '';
@@ -283,22 +305,35 @@ export class DatabaseJournalRepository implements JournalRepository {
     return (typeof max === 'number' ? max : typeof max === 'bigint' ? Number(max) : 0) + 1;
   }
 
-  all(): JournalEntry[] {
-    return this.db
-      .all(this.table().where('tenant_id', this.tenantId.value))
-      .map((row) => this.hydrate(row))
-      .sort((a, b) =>
-        a.periodRef.fiscalYear !== b.periodRef.fiscalYear
-          ? a.periodRef.fiscalYear - b.periodRef.fiscalYear
-          : a.sequenceNumber - b.sequenceNumber,
-      );
+  *all(): Generator<JournalEntry> {
+    for (const { year, last } of this.years(this.table())) yield* this.upTo(year, last);
   }
 
-  forFiscalYear(fiscalYear: number): JournalEntry[] {
+  *forFiscalYear(fiscalYear: number): Generator<JournalEntry> {
+    for (const { year, last } of this.years(this.table().where('fiscal_year', fiscalYear))) yield* this.upTo(year, last);
+  }
+
+  /** Where each year ends right now: what is posted while somebody iterates is not part of the answer. */
+  private years(rows: Knex.QueryBuilder): Array<{ year: number; last: number }> {
     return this.db
-      .all(this.table().where('tenant_id', this.tenantId.value).where('fiscal_year', fiscalYear))
-      .map((row) => this.hydrate(row))
-      .sort((a, b) => a.sequenceNumber - b.sequenceNumber);
+      .all(
+        rows
+          .where('tenant_id', this.tenantId.value)
+          .select('fiscal_year')
+          .max('sequence_number as last')
+          .groupBy('fiscal_year')
+          .orderBy('fiscal_year'),
+      )
+      .map((row) => ({ year: int(row, 'fiscal_year'), last: int(row, 'last') }));
+  }
+
+  private *upTo(fiscalYear: number, last: number): Generator<JournalEntry> {
+    const query = () =>
+      this.table()
+        .where('tenant_id', this.tenantId.value)
+        .where('fiscal_year', fiscalYear)
+        .where('sequence_number', '<=', last);
+    for (const row of inPortions(this.db, query, 'sequence_number')) yield this.hydrate(row);
   }
 
   private encodeLines(entry: JournalEntry): string {
@@ -346,11 +381,9 @@ export class DatabaseVoucherRepository implements VoucherRepository {
     return row === null ? null : this.hydrate(row);
   }
 
-  all(): Voucher[] {
-    return this.db
-      .all(this.table().where('tenant_id', this.tenantId.value))
-      .map((row) => this.hydrate(row))
-      .sort((a, b) => a.id.compareTo(b.id));
+  *all(): Generator<Voucher> {
+    const query = () => this.table().where('tenant_id', this.tenantId.value);
+    for (const row of inPortions(this.db, query, 'id')) yield this.hydrate(row);
   }
 
   private hydrate(row: Row): Voucher {
@@ -425,6 +458,15 @@ export class DatabaseOpenItemRepository implements OpenItemRepository {
           ? a.originLineIndex - b.originLineIndex
           : a.id.compareTo(b.id),
       );
+  }
+
+  settledBy(entryId: Uuid): OpenItem[] {
+    // The settlements are a JSON document; the store narrows by text, the comparison decides.
+    return this.db
+      .all(this.table().where('tenant_id', this.tenantId.value).where('settlements', 'like', `%${entryId.value}%`))
+      .map((row) => this.hydrate(row))
+      .filter((item) => item.isSettledBy(entryId))
+      .sort((a, b) => a.id.compareTo(b.id));
   }
 
   all(): OpenItem[] {
@@ -1033,8 +1075,10 @@ export class DatabaseAuditTrail implements AuditTrail {
     return typeof hash === 'string' ? hash : null;
   }
 
-  all(): AuditRecord[] {
-    return this.hydrate(this.table().where('tenant_id', this.tenantId.value).orderBy('seq'));
+  *all(): Generator<AuditRecord> {
+    const mine = () => this.table().where('tenant_id', this.tenantId.value);
+    const last = int(this.db.first(mine().max('seq as last')) ?? {}, 'last');
+    for (const row of inPortions(this.db, () => mine().where('seq', '<=', last), 'seq')) yield this.record(row);
   }
 
   /**
@@ -1137,24 +1181,26 @@ export class DatabaseAuditTrail implements AuditTrail {
   }
 
   private hydrate(query: Knex.QueryBuilder): AuditRecord[] {
-    return this.db.all(query).map((row) => {
-      const data = H.decode(row.payload);
-      const changes = H.isRecord(data.changes) ? (data.changes as AuditChanges) : {};
-      return new AuditRecord(
-        Uuid.fromString(str(data, 'id')),
-        str(data, 'at'),
-        typeof data.actor === 'string' ? data.actor : 'system',
-        str(data, 'objectType'),
-        Uuid.fromString(str(data, 'objectId')),
-        str(data, 'action'),
-        changes,
-        // `null` for anything written before format 0.8 — the difference between a record that has
-        // no hash and one whose hash does not match is what `auditTrailIntegrity` reports as
-        // unchained rather than broken.
-        typeof data.previousRecordHash === 'string' ? data.previousRecordHash : null,
-        typeof data.recordHash === 'string' ? data.recordHash : null,
-      );
-    });
+    return this.db.all(query).map((row) => this.record(row));
+  }
+
+  private record(row: Row): AuditRecord {
+    const data = H.decode(row.payload);
+    const changes = H.isRecord(data.changes) ? (data.changes as AuditChanges) : {};
+    return new AuditRecord(
+      Uuid.fromString(str(data, 'id')),
+      str(data, 'at'),
+      typeof data.actor === 'string' ? data.actor : 'system',
+      str(data, 'objectType'),
+      Uuid.fromString(str(data, 'objectId')),
+      str(data, 'action'),
+      changes,
+      // `null` for anything written before format 0.8 — the difference between a record that has
+      // no hash and one whose hash does not match is what `auditTrailIntegrity` reports as
+      // unchained rather than broken.
+      typeof data.previousRecordHash === 'string' ? data.previousRecordHash : null,
+      typeof data.recordHash === 'string' ? data.recordHash : null,
+    );
   }
 
   private table() {

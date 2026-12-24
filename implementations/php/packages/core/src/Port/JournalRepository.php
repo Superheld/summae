@@ -24,9 +24,18 @@ interface JournalRepository
     /** Next gapless journal number in the fiscal year. */
     public function nextSequenceNumber(int $fiscalYear): int;
 
-    /** @return list<JournalEntry> sorted by (fiscalYear, sequenceNumber) */
-    public function all(): array;
+    /**
+     * Sorted by (fiscalYear, sequenceNumber).
+     *
+     * An iterable, not a list: a year can hold a hundred thousand entries, and almost every reader
+     * looks at each of them once. An adapter over a store reads in portions and answers with the
+     * entries that existed when the iteration began. An adapter that returns an array keeps the
+     * contract as well.
+     *
+     * @return iterable<int, JournalEntry>
+     */
+    public function all(): iterable;
 
-    /** @return list<JournalEntry> sorted by sequenceNumber */
-    public function forFiscalYear(int $fiscalYear): array;
+    /** @return iterable<int, JournalEntry> sorted by sequenceNumber; an iterable for the same reason */
+    public function forFiscalYear(int $fiscalYear): iterable;
 }

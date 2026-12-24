@@ -64,6 +64,18 @@ final class OpenItem implements \JsonSerializable
         return $this->settlements;
     }
 
+    /** Does this entry have a settlement here, of whatever cause? */
+    public function isSettledBy(Uuid $entryId): bool
+    {
+        foreach ($this->settlements() as $settlement) {
+            if ($settlement->entryId->equals($entryId)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function remaining(): Money
     {
         return $this->remainingAt(null);

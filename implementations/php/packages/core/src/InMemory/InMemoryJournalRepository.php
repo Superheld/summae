@@ -55,6 +55,7 @@ final class InMemoryJournalRepository implements JournalRepository
         return ($this->sequences[$fiscalYear] ?? 0) + 1;
     }
 
+    /** @return list<JournalEntry> */
     public function all(): array
     {
         $entries = $this->entries;
@@ -64,6 +65,7 @@ final class InMemoryJournalRepository implements JournalRepository
         return $this->work->lendAll($entries);
     }
 
+    /** @return list<JournalEntry> */
     public function forFiscalYear(int $fiscalYear): array
     {
         $entries = array_values(array_filter(

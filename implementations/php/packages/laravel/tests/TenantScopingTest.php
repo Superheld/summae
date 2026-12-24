@@ -78,14 +78,14 @@ final class TenantScopingTest extends AdapterTestCase
 
         self::assertCount(2, $a['tenant']->accounts->all());
         self::assertCount(2, $b['tenant']->accounts->all());
-        self::assertCount(1, $a['tenant']->journal->all());
-        self::assertCount(1, $b['tenant']->journal->all());
+        self::assertCount(1, [...$a['tenant']->journal->all()]);
+        self::assertCount(1, [...$b['tenant']->journal->all()]);
         self::assertCount(1, $a['tenant']->openItems->all());
         self::assertCount(1, $a['tenant']->partners->all());
-        self::assertCount(1, $a['tenant']->vouchers->all());
+        self::assertCount(1, [...$a['tenant']->vouchers->all()]);
 
-        self::assertSame('Rechnung A', $a['tenant']->journal->all()[0]->text());
-        self::assertSame('Rechnung B', $b['tenant']->journal->all()[0]->text());
+        self::assertSame('Rechnung A', [...$a['tenant']->journal->all()][0]->text());
+        self::assertSame('Rechnung B', [...$b['tenant']->journal->all()][0]->text());
     }
 
     /**

@@ -75,13 +75,14 @@ function readEverything(t: Tenant): Record<string, string[]> {
   return {
     accounts: t.accounts.all().map((account: Account) => account.number.value),
     fiscalYears: t.fiscalYears.all().map((year: FiscalYear) => pad(year.year, 4)),
-    journal: t.journal
-      .all()
-      .map((entry: JournalEntry) => `${pad(entry.periodRef.fiscalYear, 4)}-${pad(entry.sequenceNumber, 6)}`),
-    'journal.forFiscalYear': t.journal
-      .forFiscalYear(2026)
-      .map((entry: JournalEntry) => pad(entry.sequenceNumber, 6)),
-    vouchers: t.vouchers.all().map((voucher: Voucher) => voucher.id.value),
+    journal: Array.from(
+      t.journal.all(),
+      (entry: JournalEntry) => `${pad(entry.periodRef.fiscalYear, 4)}-${pad(entry.sequenceNumber, 6)}`,
+    ),
+    'journal.forFiscalYear': Array.from(t.journal.forFiscalYear(2026), (entry: JournalEntry) =>
+      pad(entry.sequenceNumber, 6),
+    ),
+    vouchers: [...t.vouchers.all()].map((voucher: Voucher) => voucher.id.value),
     openItems: t.openItems.all().map((item: OpenItem) => item.id.value),
     partners: t.partners.all().map((partner: Partner) => `${partner.name()} ${partner.id.value}`),
     assets: t.assets.all().map((asset: Asset) => asset.id.value),
@@ -380,7 +381,7 @@ describe('repository order contract (IMPL-048)', () => {
     writeBooks(tenant());
     reversePhysicalRowOrder();
 
-    const records = tenant().audit.all();
+    const records = [...tenant().audit.all()];
     expect(records.length).toBeGreaterThan(1);
 
     let previous: string | null = null;

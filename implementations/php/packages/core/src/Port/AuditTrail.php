@@ -16,8 +16,12 @@ interface AuditTrail
 {
     public function append(AuditRecord $record): void;
 
-    /** @return list<AuditRecord> in capture order — `seq` ascending, the trail's own total order */
-    public function all(): array;
+    /**
+     * In capture order — `seq` ascending, the trail's own total order; an iterable like the journal's.
+     *
+     * @return iterable<int, AuditRecord>
+     */
+    public function all(): iterable;
 
     /**
      * The part of the trail a question is about (SPEC-018).

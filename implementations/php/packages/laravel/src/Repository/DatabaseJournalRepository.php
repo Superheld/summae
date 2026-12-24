@@ -87,35 +87,42 @@ final readonly class DatabaseJournalRepository implements JournalRepository
         return (is_int($max) ? $max : 0) + 1;
     }
 
-    public function all(): array
+    public function all(): \Generator
     {
-        $entries = [];
-
-        foreach ($this->table()->where('tenant_id', $this->tenantId->value)->get() as $row) {
-            $entries[] = $this->hydrate($row);
-        }
-
-        usort($entries, static fn (JournalEntry $a, JournalEntry $b): int => $a->periodRef->fiscalYear !== $b->periodRef->fiscalYear
-            ? $a->periodRef->fiscalYear <=> $b->periodRef->fiscalYear
-            : $a->sequenceNumber <=> $b->sequenceNumber);
-
-        return $entries;
+        return $this->entriesOf($this->mine());
     }
 
-    public function forFiscalYear(int $fiscalYear): array
+    public function forFiscalYear(int $fiscalYear): \Generator
     {
-        $entries = [];
+        return $this->entriesOf($this->mine()->where('fiscal_year', $fiscalYear));
+    }
 
-        foreach ($this->table()
-            ->where('tenant_id', $this->tenantId->value)
-            ->where('fiscal_year', $fiscalYear)
-            ->get() as $row) {
-            $entries[] = $this->hydrate($row);
+    /**
+     * Year by year, up to where each one ends right now: what is posted while somebody iterates is
+     * not part of the answer.
+     *
+     * @return \Generator<int, JournalEntry>
+     */
+    private function entriesOf(\Illuminate\Database\Query\Builder $scope): \Generator
+    {
+        $position = 0;
+        $years = $scope->selectRaw('fiscal_year, max(sequence_number) as last')
+            ->groupBy('fiscal_year')->orderBy('fiscal_year')->get();
+
+        foreach ($years as $year) {
+            /** @var object{fiscal_year: int|string, last: int|string} $year */
+            $entries = fn (): \Illuminate\Database\Query\Builder => $this->mine()
+                ->where('fiscal_year', (int) $year->fiscal_year)
+                ->where('sequence_number', '<=', (int) $year->last);
+            foreach (Portions::of($entries, 'sequence_number') as $row) {
+                yield $position++ => $this->hydrate($row);
+            }
         }
+    }
 
-        usort($entries, static fn (JournalEntry $a, JournalEntry $b): int => $a->sequenceNumber <=> $b->sequenceNumber);
-
-        return $entries;
+    private function mine(): \Illuminate\Database\Query\Builder
+    {
+        return $this->table()->where('tenant_id', $this->tenantId->value);
     }
 
     private function hydrate(object $row): JournalEntry

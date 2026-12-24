@@ -78,6 +78,20 @@ period than it was issued.
 - Ready for 2028: for invoices dated from 2028-01-01, input tax from a supplier taxed on payment counts
   when you pay. `voucher.supplierTaxationMethod: "cash"` says that a supplier is.
 
+### Large books
+
+**Reports over a database were too slow, and in PHP they ran out of memory at 100,000 entries** (IMPL-076).
+The trial balance now takes 0.6 s in Node and 4 s in PHP at that size, with 14 MB instead of 700. `settle` no
+longer slows down as the number of open items grows. The handbook has the figures and says what to do about
+the complete exports, which still need memory for their whole result.
+
+**If you wrote your own persistence adapter or read the repositories directly:**
+
+- `JournalRepository.all()`/`forFiscalYear()`, `VoucherRepository.all()` and `AuditTrail.all()` are declared as
+  iterables. An adapter that returns arrays stays valid; a caller that needs a list spreads them (`[...x]`).
+- `OpenItemRepository` has a new method, `settledBy(entryId)`.
+- In PHP, `Tenant` takes its accounts wrapped in `AccountMemo`; the factories do that.
+
 ### Fixed
 
 - **The DATEV batch put lines on the wrong side** (IMPL-070). An entry with two debits and one credit was

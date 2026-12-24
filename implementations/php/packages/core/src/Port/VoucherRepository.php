@@ -13,6 +13,6 @@ interface VoucherRepository
 
     public function byId(Uuid $id): ?Voucher;
 
-    /** @return list<Voucher> sorted by ID */
-    public function all(): array;
+    /** @return iterable<int, Voucher> sorted by ID; an iterable like the journal's */
+    public function all(): iterable;
 }

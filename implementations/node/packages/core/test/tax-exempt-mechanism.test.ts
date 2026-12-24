@@ -57,6 +57,6 @@ describe('exempt tax mechanism', () => {
     expect(postExemptSale).not.toThrow();
 
     // Exactly one entry was posted, and it balanced at net (no tax line was generated).
-    expect(tenant.journal.all().length).toBe(1);
+    expect([...tenant.journal.all()].length).toBe(1);
   });
 });

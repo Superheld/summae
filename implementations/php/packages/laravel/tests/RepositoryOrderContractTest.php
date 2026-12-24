@@ -92,7 +92,7 @@ final class RepositoryOrderContractTest extends AdapterTestCase
         $this->writeBooks($this->tenant());
         $this->reversePhysicalRowOrder();
 
-        $records = $this->tenant()->audit->all();
+        $records = [...$this->tenant()->audit->all()];
         self::assertGreaterThan(1, count($records));
 
         $previous = null;
@@ -136,15 +136,15 @@ final class RepositoryOrderContractTest extends AdapterTestCase
                 $entry->periodRef->fiscalYear,
                 $entry->sequenceNumber,
             ),
-            $tenant->journal->all(),
+            [...$tenant->journal->all()],
         );
         $keys['journal.forFiscalYear'] = array_map(
             static fn (JournalEntry $entry): string => sprintf('%06d', $entry->sequenceNumber),
-            $tenant->journal->forFiscalYear(2026),
+            [...$tenant->journal->forFiscalYear(2026)],
         );
         $keys['vouchers'] = array_map(
             static fn (Voucher $voucher): string => $voucher->id->value,
-            $tenant->vouchers->all(),
+            [...$tenant->vouchers->all()],
         );
         $keys['openItems'] = array_map(
             static fn (OpenItem $item): string => $item->id->value,

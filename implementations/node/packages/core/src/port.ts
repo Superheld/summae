@@ -43,9 +43,10 @@ import type { Voucher } from './records/voucher.js';
  * *same* way in every adapter and on every engine, which is what determinism asks for and what
  * "creation order" never actually promised.
  *
- * The one deliberate exception is `AuditTrail.find`, which pages in the store and therefore must
- * order there. Its order is `seq`, an integer the adapter assigns on append; integer ordering is the
- * one thing every engine does identically. `AuditTrail.all` follows it, so the trail has one order.
+ * The one deliberate exception is what is read in portions: the audit trail, the journal and the
+ * vouchers. A portion can only be cut where the order is, so these order in the store, and they can
+ * because every engine orders their keys alike: integers (`seq`, fiscal year, sequence number) and
+ * canonical UUIDs, which are lower-case hexadecimal with the hyphens always in the same place.
  *
  * Guarded by `repository-order-contract.test.ts` / `RepositoryOrderContractTest.php`, which reverse
  * the physical row order in the store and demand every read come back unchanged.
@@ -103,17 +104,23 @@ export interface JournalRepository {
   save(entry: JournalEntry): void;
   byId(id: Uuid): JournalEntry | null;
   nextSequenceNumber(fiscalYear: number): number;
-  /** sorted by (fiscalYear, sequenceNumber) */
-  all(): JournalEntry[];
-  /** sorted by sequenceNumber */
-  forFiscalYear(fiscalYear: number): JournalEntry[];
+  /**
+   * sorted by (fiscalYear, sequenceNumber)
+   *
+   * An iterable, not a list: a year can hold a hundred thousand entries, and almost every reader looks
+   * at each of them once. An adapter over a store reads in portions and answers with the entries that
+   * existed when the iteration began. An adapter that returns an array keeps the contract as well.
+   */
+  all(): Iterable<JournalEntry>;
+  /** sorted by sequenceNumber; an iterable for the same reason */
+  forFiscalYear(fiscalYear: number): Iterable<JournalEntry>;
 }
 
 export interface VoucherRepository {
   add(voucher: Voucher): void;
   byId(id: Uuid): Voucher | null;
-  /** sorted by ID */
-  all(): Voucher[];
+  /** sorted by ID; an iterable like the journal's */
+  all(): Iterable<Voucher>;
 }
 
 export interface OpenItemRepository {
@@ -122,6 +129,8 @@ export interface OpenItemRepository {
   byId(id: Uuid): OpenItem | null;
   /** items that arose from this posting, sorted by (origin line index, ID) */
   byOriginEntry(entryId: Uuid): OpenItem[];
+  /** items this entry has a settlement on, of whatever cause, sorted by ID */
+  settledBy(entryId: Uuid): OpenItem[];
   /** sorted by ID */
   all(): OpenItem[];
 }
@@ -148,8 +157,8 @@ export interface AuditCriteria {
 
 export interface AuditTrail {
   append(record: AuditRecord): void;
-  /** in capture order — `seq` ascending, the trail's own total order */
-  all(): AuditRecord[];
+  /** in capture order — `seq` ascending, the trail's own total order; an iterable like the journal's */
+  all(): Iterable<AuditRecord>;
   /**
    * The part of the trail a question is about (SPEC-018).
    *

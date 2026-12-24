@@ -84,7 +84,7 @@ describe('NF-6 — journal sequence integrity', () => {
     const { tenant, voucherId } = bulkTenant();
     postBulk(tenant, voucherId, 1000);
 
-    const seqs = tenant.journal.all().map((entry) => entry.sequenceNumber);
+    const seqs = [...tenant.journal.all()].map((entry) => entry.sequenceNumber);
     const contiguous = Array.from({ length: seqs.length }, (_, i) => i + 1);
 
     // journal.all() is ordered by (fiscalYear, sequenceNumber); all entries are in the

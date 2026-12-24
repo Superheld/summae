@@ -123,11 +123,11 @@ describe('adapter round-trip', () => {
 
     expect(encode(reader.accounts.all())).toBe(encode(writer.accounts.all()));
     expect(encode(reader.fiscalYears.byYear(2026))).toBe(encode(writer.fiscalYears.byYear(2026)));
-    expect(encode(reader.journal.all())).toBe(encode(writer.journal.all()));
+    expect(encode([...reader.journal.all()])).toBe(encode([...writer.journal.all()]));
     expect(encode(reader.openItems.all())).toBe(encode(writer.openItems.all()));
     expect(encode(reader.partners.all())).toBe(encode(writer.partners.all()));
-    expect(encode(reader.vouchers.all())).toBe(encode(writer.vouchers.all()));
-    expect(encode(reader.audit.all())).toBe(encode(writer.audit.all()));
+    expect(encode([...reader.vouchers.all()])).toBe(encode([...writer.vouchers.all()]));
+    expect(encode([...reader.audit.all()])).toBe(encode([...writer.audit.all()]));
 
     const entry = reader.journal.byId(Uuid.fromString(ids.entryId));
     expect(entry?.text()).toBe('Rechnung A mit Ümläuten');
@@ -540,11 +540,11 @@ describe('tenant scoping', () => {
 
     expect(a.accounts.all()).toHaveLength(2);
     expect(b.accounts.all()).toHaveLength(2);
-    expect(a.journal.all()).toHaveLength(2);
+    expect([...a.journal.all()]).toHaveLength(2);
     expect(a.openItems.all()).toHaveLength(1);
     expect(a.partners.all()).toHaveLength(1);
-    expect(a.journal.all()[0]!.text()).toBe('Rechnung A mit Ümläuten');
-    expect(b.journal.all()[0]!.text()).toBe('Rechnung B mit Ümläuten');
+    expect([...a.journal.all()][0]!.text()).toBe('Rechnung A mit Ümläuten');
+    expect([...b.journal.all()][0]!.text()).toBe('Rechnung B mit Ümläuten');
   });
 
   it.each([
@@ -714,17 +714,16 @@ describe('tenant configuration survives the process (SPEC-015)', () => {
       // reach into elements, and the receiver was silently dropped while the test stayed green.
       steps: [{ sender: 'HILFS', receivers: [{ code: 'FERTIGUNG', share: '1' }] }],
     });
-    const auditedOnce = first.audit.all().filter((r) => r.objectType === 'allocationScheme').length;
+    const auditedOnce = [...first.audit.all()].filter((r) => r.objectType === 'allocationScheme').length;
 
     const reopened = tenantOn(TENANT_C);
-    expect(reopened.audit.all().filter((r) => r.objectType === 'allocationScheme')).toHaveLength(auditedOnce);
+    expect([...reopened.audit.all()].filter((r) => r.objectType === 'allocationScheme')).toHaveLength(auditedOnce);
 
     // That the scheme reached the live object, and not merely the table: the audit record of the
     // NEXT change reports what it replaced, and `stepCount.from` can only be 1 if the reopened
     // service was actually carrying the stored step.
     new TenantOperations(reopened).execute('setAllocationScheme', { method: 'step_ladder', steps: [] });
-    const change = reopened.audit
-      .all()
+    const change = [...reopened.audit.all()]
       .filter((record) => record.objectType === 'allocationScheme')
       .at(-1);
     expect(change?.changes.stepCount).toEqual({ from: 1, to: 0 });
@@ -738,7 +737,7 @@ describe('tenant configuration survives the process (SPEC-015)', () => {
     const stored = () => new DatabaseTenantRecordRepository(db, Uuid.fromString(TENANT_C));
 
     expect(stored().load()?.config.allocationScheme).toEqual(scheme);
-    expect(first.audit.all().at(-1)?.actor).toBe('controller');
+    expect([...first.audit.all()].at(-1)?.actor).toBe('controller');
 
     const record = stored().load();
     if (record === null) throw new Error('the tenant was just stored');
@@ -802,7 +801,7 @@ describe('the audit query answers alike in SQL and in memory (SPEC-018)', () => 
     ops.execute('lockAccount', { actor: 'anna', number: '8400' });
 
     const trail = tenant.audit;
-    const all = trail.all();
+    const all = [...trail.all()];
     expect(all.length, 'the trail needs enough records for paging to mean anything').toBeGreaterThan(4);
     const accountRecord = all.find((record) => record.objectType === 'account');
     expect(accountRecord).toBeDefined();

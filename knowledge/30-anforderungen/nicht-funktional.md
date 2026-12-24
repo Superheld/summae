@@ -51,6 +51,7 @@ Dieses Prinzip konsolidiert, was über die Docs verstreut bereits gelebt wird (c
 
 - NF-7.1: Einzelbuchung inkl. Invariantenprüfung und Tax-Expansion: interaktiv nutzbar (Richtwert < 50 ms ohne I/O-Anteil des Adapters).
 - NF-7.2: Projektionen (SuSa, Bilanz, EÜR) über ein Geschäftsjahr mit 100.000 Buchungen: Sekundenbereich, nicht Minuten. Inkrementelle/Snapshot-Strategien sind Adapter-Optimierung und DÜRFEN das deterministische Ergebnis nicht verändern (Projektion bleibt jederzeit voll neu berechenbar).
+  Gemessen 2026-12-24 mit Datenbank (Handbuch, „How many entries it takes“): Node 0,6–2,1 s, PHP 4–14 s, Prüfung der Audit-Kette in PHP 21 s. Den Test hält eine Zählung statt einer Uhr: Die Zahl der Abfragen eines Berichts darf nicht mit den Buchungen wachsen (`ReadingInPortionsTest`).
 - NF-7.3: Konformitäts-Testsuite komplett: Minutenbereich (sie läuft in der CI je Implementierung — derzeit PHP und Node).
 
 ## Offen

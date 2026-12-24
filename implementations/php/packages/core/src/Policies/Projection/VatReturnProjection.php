@@ -107,24 +107,36 @@ final readonly class VatReturnProjection
             $keys[$key]['tax'] = $keys[$key]['tax']->add($tax);
         };
 
-        foreach ($this->paidShares($directions, $taxDates, $asOf) as $share) {
-            if ($asOf !== null && $share['settledAt']->isAfter($asOf)) {
-                continue;
-            }
+        $cashEffect = new CashEffect($this->baseCurrency, $this->accounts, $this->journal, $this->openItems);
+        $untagged = [];
 
-            if (self::inPeriod($share['paidAt'], $year, $quarter, $month)) {
-                $add($share['key'], $share['base'], $share['tax']);
-            }
-        }
-
+        // One pass, because reading a year of entries is what this report costs.
         foreach ($this->journal->all() as $entry) {
-            if (!self::inPeriod($taxDates->of($entry), $year, $quarter, $month)
-                || ($asOf !== null && $entry->entryDate->isAfter($asOf))) {
+            if ($asOf !== null && $entry->entryDate->isAfter($asOf)) {
                 continue;
             }
 
-            foreach ($this->entryContributions($entry, $directions, paid: false) as $key => $contribution) {
+            $onPayment = fn (EntryLine $line): bool => $this->followsMoney($taxDates, $entry, $line);
+            foreach ($this->entryContributions($entry, $directions, $onPayment) as $key => $contribution) {
+                foreach ($this->paidShares($cashEffect, $taxDates, $entry, $contribution) as $share) {
+                    if ($asOf !== null && $share['settledAt']->isAfter($asOf)) {
+                        continue;
+                    }
+                    if (self::inPeriod($share['paidAt'], $year, $quarter, $month)) {
+                        $add((string) $key, $share['base'], $share['tax']);
+                    }
+                }
+            }
+
+            if (!self::inPeriod($taxDates->of($entry), $year, $quarter, $month)) {
+                continue;
+            }
+            $onVoucher = static fn (EntryLine $line): bool => !$onPayment($line);
+            foreach ($this->entryContributions($entry, $directions, $onVoucher) as $key => $contribution) {
                 $add((string) $key, $contribution['base'], $contribution['tax']);
+            }
+            foreach ($this->untaggedTaxLines($entry) as $warning) {
+                $untagged[] = $warning;
             }
         }
 
@@ -157,7 +169,7 @@ final readonly class VatReturnProjection
             'keys' => $result,
             'payload' => $payload->jsonSerialize(),
             'gapWarnings' => [
-                ...$this->gapWarnings($year, $quarter, $month, $asOf),
+                ...$untagged,
                 ...$this->signMismatchWarnings($keys),
             ],
         ];
@@ -238,47 +250,31 @@ final readonly class VatReturnProjection
      *
      * @return list<array<string, mixed>>
      */
-    private function gapWarnings(int $year, int $quarter, int $month, ?CalendarDate $asOf): array
+    private function untaggedTaxLines(JournalEntry $entry): array
     {
         $warnings = [];
-        $taxDates = new TaxDates($this->journal, $this->vouchers);
-
-        foreach ($this->journal->all() as $entry) {
-            if (!self::inPeriod($taxDates->of($entry), $year, $quarter, $month)) {
+        foreach ($entry->lines() as $line) {
+            if ($line->taxTag !== null) {
                 continue;
             }
-            if ($asOf !== null && $entry->entryDate->isAfter($asOf)) {
+            $account = $this->accounts->byId($line->accountId);
+            $subtype = $account?->subtype;
+            if ($subtype !== 'tax_in' && $subtype !== 'tax_out') {
                 continue;
             }
 
-            foreach ($entry->lines() as $line) {
-                if ($line->taxTag !== null) {
-                    continue;
-                }
-                $account = $this->accounts->byId($line->accountId);
-                $subtype = $account?->subtype;
-                if ($subtype !== 'tax_in' && $subtype !== 'tax_out') {
-                    continue;
-                }
-
-                $warnings[] = [
-                    'reason' => 'tax_account_without_tax_code',
-                    'sequenceNumber' => $entry->sequenceNumber,
-                    'entryDate' => $entry->entryDate->iso,
-                    'account' => $account->number->value,
-                    'side' => $line->side->value,
-                    'money' => $line->money->jsonSerialize(),
-                ];
-            }
+            $warnings[] = [
+                'reason' => 'tax_account_without_tax_code',
+                'sequenceNumber' => $entry->sequenceNumber,
+                'entryDate' => $entry->entryDate->iso,
+                'account' => $account->number->value,
+                'side' => $line->side->value,
+                'money' => $line->money->jsonSerialize(),
+            ];
         }
 
-        // Journal order, then account: the order the postings happened in is the order somebody
-        // checking them will work through.
-        usort($warnings, static function (array $a, array $b): int {
-            $bySeq = $a['sequenceNumber'] <=> $b['sequenceNumber'];
-
-            return $bySeq !== 0 ? $bySeq : StringOrder::compare((string) $a['account'], (string) $b['account']);
-        });
+        // Entries come in journal order; inside one, by account.
+        usort($warnings, static fn (array $a, array $b): int => StringOrder::compare($a['account'], $b['account']));
 
         return $warnings;
     }
@@ -331,11 +327,11 @@ final readonly class VatReturnProjection
      * the base comes from the tagged non-tax lines.
      *
      * @param array<string, string> $directions
-     * @param bool $paid only the lines whose tax waits for the payment, or only the others
+     * @param \Closure(EntryLine): bool $selects
      *
      * @return array<string, array{base: Money, tax: Money}>
      */
-    private function entryContributions(JournalEntry $entry, array $directions, bool $paid): array
+    private function entryContributions(JournalEntry $entry, array $directions, \Closure $selects): array
     {
         $zero = Money::zero($this->baseCurrency);
         /** @var array<string, array{baseFromTax: Money, hasTaxBase: bool, baseFallback: Money, tax: Money}> $collected */
@@ -343,7 +339,7 @@ final readonly class VatReturnProjection
 
         foreach ($entry->lines() as $line) {
             $tag = $line->taxTag;
-            if ($tag === null || $this->followsMoney($entry, $line) !== $paid) {
+            if ($tag === null || !$selects($line)) {
                 continue;
             }
 
@@ -403,28 +399,20 @@ final readonly class VatReturnProjection
      * Does the tax on this line wait for the payment? The tenant's taxation method decides that for
      * its own turnover; for everything else the code does (`taxPoint`, IMPL-075).
      */
-    private function followsMoney(JournalEntry $entry, EntryLine $line): bool
+    private function followsMoney(TaxDates $taxDates, JournalEntry $entry, EntryLine $line): bool
     {
-        // A reversal may carry its own voucher; whose supply it was, and when, stands on the original's.
-        while ($entry->reverses !== null) {
-            $original = $this->journal->byId($entry->reverses);
-            if ($original === null) {
-                break;
-            }
-            $entry = $original;
-        }
-        $voucher = $this->vouchers->byId($entry->voucherId);
-
         $code = $line->taxTag['code'] ?? null;
         $appliedVersion = $line->taxTag['appliedVersion'] ?? null;
-        $taxPoint = is_string($code) && is_string($appliedVersion)
-            ? $this->registry->taxPointOf($code, $appliedVersion, $voucher->voucherDate ?? $entry->entryDate)
-            : TaxPoint::TaxationMethod;
+        if (!is_string($code) || !is_string($appliedVersion)) {
+            return $this->profile->isCashBasis();
+        }
 
-        return match ($taxPoint) {
+        $supply = $taxDates->supplyOf($entry);
+
+        return match ($this->registry->taxPointOf($code, $appliedVersion, $supply['voucherDate'])) {
             TaxPoint::TaxationMethod => $this->profile->isCashBasis(),
             TaxPoint::Voucher => false,
-            TaxPoint::Supplier => $voucher?->supplierTaxationMethod === 'cash',
+            TaxPoint::Supplier => $supply['supplierTaxedOnPayment'],
         };
     }
 
@@ -440,57 +428,47 @@ final readonly class VatReturnProjection
     }
 
     /**
-     * Every contribution, cut into the parts that were paid (`CashEffect`): what an entry moved in
-     * money itself, at its posting, and what its open items carry, at each of their settlements. The
+     * A contribution, cut into the parts that were paid (`CashEffect`): what the entry moved in money
+     * itself, at its posting, and what its open items carry, at each of their settlements. The
      * reversal of an unpaid invoice therefore declares nothing (IMPL-005), and neither does the
      * cancellation of its item (IMPL-008).
      *
      * `paidAt` is the date that decides the tax period; it differs from `settledAt` for a reversal
      * into the original's.
      *
-     * @param array<string, string> $directions
+     * @param array{base: Money, tax: Money} $contribution
      *
-     * @return list<array{key: string, base: Money, tax: Money, settledAt: CalendarDate, paidAt: CalendarDate}>
+     * @return list<array{base: Money, tax: Money, settledAt: CalendarDate, paidAt: CalendarDate}>
      */
-    private function paidShares(array $directions, TaxDates $taxDates, ?CalendarDate $asOf): array
-    {
-        $cashEffect = new CashEffect($this->baseCurrency, $this->accounts, $this->journal, $this->openItems);
-        $shares = [];
+    private function paidShares(
+        CashEffect $cashEffect,
+        TaxDates $taxDates,
+        JournalEntry $entry,
+        array $contribution,
+    ): array {
+        $base = $cashEffect->split($entry, $contribution['base']);
+        $tax = $cashEffect->split($entry, $contribution['tax']);
+        $shares = [[
+            'base' => $base[0],
+            'tax' => $tax[0],
+            'settledAt' => $entry->entryDate,
+            'paidAt' => $taxDates->ofPayment($entry),
+        ]];
 
-        foreach ($this->journal->all() as $entry) {
-            if ($asOf !== null && $entry->entryDate->isAfter($asOf)) {
-                continue;
-            }
-
-            $items = $this->openItems->byOriginEntry($entry->id);
-            foreach ($this->entryContributions($entry, $directions, paid: true) as $key => $contribution) {
-                $base = $cashEffect->split($entry, $contribution['base']);
-                $tax = $cashEffect->split($entry, $contribution['tax']);
+        foreach ($cashEffect->itemsOf($entry) as $index => $item) {
+            $bases = $cashEffect->perSettlement($item, $base[$index + 1]);
+            $taxes = $cashEffect->perSettlement($item, $tax[$index + 1]);
+            foreach ($item->settlements() as $position => $settlement) {
+                // A payment taken back belongs where the reversal says it does.
+                $by = $settlement->cause === SettlementCause::PaymentReversed
+                    ? $this->journal->byId($settlement->entryId)
+                    : null;
                 $shares[] = [
-                    'key' => (string) $key,
-                    'base' => $base[0],
-                    'tax' => $tax[0],
-                    'settledAt' => $entry->entryDate,
-                    'paidAt' => $taxDates->ofPayment($entry),
+                    'base' => $bases[$position],
+                    'tax' => $taxes[$position],
+                    'settledAt' => $settlement->settledAt,
+                    'paidAt' => $by === null ? $settlement->settledAt : $taxDates->ofPayment($by),
                 ];
-
-                foreach ($items as $index => $item) {
-                    $bases = $cashEffect->perSettlement($item, $base[$index + 1]);
-                    $taxes = $cashEffect->perSettlement($item, $tax[$index + 1]);
-                    foreach ($item->settlements() as $position => $settlement) {
-                        $by = $this->journal->byId($settlement->entryId);
-                        $shares[] = [
-                            'key' => (string) $key,
-                            'base' => $bases[$position],
-                            'tax' => $taxes[$position],
-                            'settledAt' => $settlement->settledAt,
-                            // A payment taken back belongs where the reversal says it does.
-                            'paidAt' => $settlement->cause === SettlementCause::PaymentReversed && $by !== null
-                                ? $taxDates->ofPayment($by)
-                                : $settlement->settledAt,
-                        ];
-                    }
-                }
             }
         }
 

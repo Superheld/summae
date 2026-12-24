@@ -42,9 +42,9 @@ final readonly class AuditDataExportProjection
     public function compute(array $params): array
     {
         $fiscalYear = Parameters::integerOrNull($params['fiscalYear'] ?? null);
-        $inScope = $fiscalYear === null ? $this->journal->all() : $this->journal->forFiscalYear($fiscalYear);
+        $inScope = [...($fiscalYear === null ? $this->journal->all() : $this->journal->forFiscalYear($fiscalYear))];
         $prior = $fiscalYear === null ? [] : array_values(array_filter(
-            $this->journal->all(),
+            [...$this->journal->all()],
             static fn (JournalEntry $e): bool => $e->periodRef->fiscalYear < $fiscalYear,
         ));
         $asOf = is_string($params['asOf'] ?? null) ? $params['asOf'] : $this->latestDate($inScope);

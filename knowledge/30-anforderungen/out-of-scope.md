@@ -23,7 +23,7 @@ Einbettungsprojekte können das selbst ergänzen:
 - **UI/Frontend** jeder Art — die Packages sind Bibliotheken.
 - **ELSTER-Übermittlung** (USt-VA, E-Bilanz, Anlage EÜR): die Packages liefern die Daten/Kennzahlen, die Übermittlung ist Sache der Einbettung. (Zertifizierungs- und Pflegeaufwand zu hoch.)
 - **Lohnbuchhaltung** — eigenes, hochreguliertes Fachgebiet; nur die Verbuchung der Lohnergebnisse (Lohnbuchungsbeleg) ist in Scope.
-- **Banking** (FinTS, PSD2, CAMT/CSV-Parsing): komplett App-Sache — das Package importiert keine Kontoauszüge; `postVoucher`/`settleVoucher` sind die Andockpunkte, die eine App mit geparsten Umsätzen füttert (präzisiert 2026-06-08, Buchhalter-Review).
+- **Banking** (FinTS, PSD2, CAMT/CSV-Parsing): komplett App-Sache — das Package importiert keine Kontoauszüge; `postVoucher`/`settle` sind die Andockpunkte, die eine App mit geparsten Umsätzen füttert (präzisiert 2026-06-08, Buchhalter-Review).
 - **Kassensysteme/TSE** (§ 146a AO) — vormerken, nicht v1.
 - **Belegerkennung/OCR und E-Rechnungs-Parsing** — Belege werden als Referenz + Datei verwaltet, nicht ausgelesen. E-Rechnung ist App-Sache (entschieden 2026-06-07, siehe Abgrenzungsprinzip oben).
 - **IFRS, AT/CH** — Architektur hält die Tür offen (Kern jurisdiktionsfrei), Inhalte kommen später.

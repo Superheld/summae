@@ -59,9 +59,16 @@ final readonly class DatabaseAuditTrail implements AuditTrail
         return is_string($hash) ? $hash : null;
     }
 
-    public function all(): array
+    public function all(): \Generator
     {
-        return $this->hydrate($this->table()->where('tenant_id', $this->tenantId->value)->orderBy('seq')->get());
+        $mine = fn (): \Illuminate\Database\Query\Builder => $this->table()->where('tenant_id', $this->tenantId->value);
+        /** @var int|string|null $last null while the trail is empty */
+        $last = $mine()->max('seq');
+        $upToNow = static fn (): \Illuminate\Database\Query\Builder => $mine()->where('seq', '<=', (int) $last);
+        foreach (Portions::of($upToNow, 'seq') as $position => $row) {
+            /** @var object{payload: string} $row */
+            yield $position => $this->record($row);
+        }
     }
 
     /**
@@ -203,28 +210,34 @@ final readonly class DatabaseAuditTrail implements AuditTrail
 
         foreach ($rows as $row) {
             /** @var object{payload: string} $row */
-            $data = Hydrator::decode($row->payload);
-
-            /** @var array<string, array{from: mixed, to: mixed}> $changes */
-            $changes = is_array($data['changes'] ?? null) ? $data['changes'] : [];
-
-            $records[] = new AuditRecord(
-                Uuid::fromString(is_string($data['id'] ?? null) ? $data['id'] : ''),
-                new \DateTimeImmutable(is_string($data['at'] ?? null) ? $data['at'] : 'now'),
-                is_string($data['actor'] ?? null) ? $data['actor'] : 'system',
-                is_string($data['objectType'] ?? null) ? $data['objectType'] : '',
-                Uuid::fromString(is_string($data['objectId'] ?? null) ? $data['objectId'] : ''),
-                is_string($data['action'] ?? null) ? $data['action'] : '',
-                $changes,
-                // null for anything written before format 0.8 — the difference between a record that
-                // has no hash and one whose hash does not match is what auditTrailIntegrity reports
-                // as unchained rather than broken.
-                is_string($data['previousRecordHash'] ?? null) ? $data['previousRecordHash'] : null,
-                is_string($data['recordHash'] ?? null) ? $data['recordHash'] : null,
-            );
+            $records[] = $this->record($row);
         }
 
         return $records;
+    }
+
+    /** @param object{payload: string} $row */
+    private function record(object $row): AuditRecord
+    {
+        $data = Hydrator::decode($row->payload);
+
+        /** @var array<string, array{from: mixed, to: mixed}> $changes */
+        $changes = is_array($data['changes'] ?? null) ? $data['changes'] : [];
+
+        return new AuditRecord(
+            Uuid::fromString(is_string($data['id'] ?? null) ? $data['id'] : ''),
+            new \DateTimeImmutable(is_string($data['at'] ?? null) ? $data['at'] : 'now'),
+            is_string($data['actor'] ?? null) ? $data['actor'] : 'system',
+            is_string($data['objectType'] ?? null) ? $data['objectType'] : '',
+            Uuid::fromString(is_string($data['objectId'] ?? null) ? $data['objectId'] : ''),
+            is_string($data['action'] ?? null) ? $data['action'] : '',
+            $changes,
+            // null for anything written before format 0.8 — the difference between a record that
+            // has no hash and one whose hash does not match is what auditTrailIntegrity reports
+            // as unchained rather than broken.
+            is_string($data['previousRecordHash'] ?? null) ? $data['previousRecordHash'] : null,
+            is_string($data['recordHash'] ?? null) ? $data['recordHash'] : null,
+        );
     }
 
     private function table(): \Illuminate\Database\Query\Builder

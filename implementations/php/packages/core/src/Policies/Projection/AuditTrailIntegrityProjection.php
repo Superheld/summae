@@ -50,7 +50,7 @@ final readonly class AuditTrailIntegrityProjection
     /** @return array<string, mixed> */
     public function run(): array
     {
-        $records = $this->audit->all();
+        $records = 0;
         /** @var list<array<string, mixed>> $breaks */
         $breaks = [];
         $chained = 0;
@@ -59,7 +59,8 @@ final readonly class AuditTrailIntegrityProjection
         $previousHash = null;
         $seenChained = false;
 
-        foreach ($records as $record) {
+        foreach ($this->audit->all() as $record) {
+            ++$records;
             if ($record->recordHash === null) {
                 ++$unchained;
                 if ($seenChained) {
@@ -97,7 +98,7 @@ final readonly class AuditTrailIntegrityProjection
         }
 
         return [
-            'records' => count($records),
+            'records' => $records,
             'chained' => $chained,
             'unchained' => $unchained,
             'redacted' => $redacted,

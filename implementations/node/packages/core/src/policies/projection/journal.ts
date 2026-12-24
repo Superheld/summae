@@ -46,18 +46,17 @@ export class JournalProjection {
     const offset = Math.max(0, integerOr(params.offset, 0));
     const limit = integerOrNull(params.limit);
 
-    const matching = this.journal
-      .forFiscalYear(fiscalYear)
-      .filter((entry) => {
-        if (fromDate !== null && entry.entryDate.isBefore(fromDate)) return false;
-        if (toDate !== null && entry.entryDate.isAfter(toDate)) return false;
-        return true;
-      })
-      .sort((a, b) => a.sequenceNumber - b.sequenceNumber);
-
     // A limit that is absent means "everything from the offset on" — a projection that invented a
     // default page size would silently truncate a caller that never asked for pages.
-    const page = limit === null || limit < 0 ? matching.slice(offset) : matching.slice(offset, offset + limit);
+    const end = limit === null || limit < 0 ? Infinity : offset + limit;
+    const page: JournalEntry[] = [];
+    let count = 0;
+    for (const entry of this.journal.forFiscalYear(fiscalYear)) {
+      if (fromDate !== null && entry.entryDate.isBefore(fromDate)) continue;
+      if (toDate !== null && entry.entryDate.isAfter(toDate)) continue;
+      if (count >= offset && count < end) page.push(entry);
+      count += 1;
+    }
     const authors = entryAuthors(
       this.audit,
       page.map((entry) => entry.id.value),
@@ -65,7 +64,7 @@ export class JournalProjection {
 
     return {
       fiscalYear,
-      count: matching.length,
+      count,
       offset,
       limit,
       entries: page.map((entry) => this.serialize(entry, authors)),

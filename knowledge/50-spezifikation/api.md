@@ -4,7 +4,7 @@ Sprachneutral: Operationen, Eingaben, Invarianten, Fehlercodes. Jede Runtime-Imp
 
 ## Zwei Lesarten dieser API
 
-Die Abschnitte unten sind nach **Bounded Context** gegliedert (Ledger, Tax, Assets, Costing) — die Struktur für Implementierer. Quer dazu ist jede Operation **eine Politiksorte** (NF-5.3): **Substrat** (`post`, `correct`, Journal/Saldo), **Expansion** (`expandTax`, `postVoucher`, `settle`/`settleVoucher`, `runDepreciation`, `acquireAsset`-GWG, `disposeAsset`, `reverse`), **Projektion** (eigener Abschnitt unten) oder **Constraint** (siehe „Constraints/Invarianten" bei der Prüfreihenfolge). Der vollständige Politiksorten-Zensus steht in `40-domaenenmodell/jurisdiction-profil.md` — diese Spec wiederholt ihn nicht, sondern verweist, damit es eine einzige Quelle gibt. Der **Pack-Resolver** (unten) liegt **vor** dieser Achse: Er ist keine Politiksorte, sondern die Auflösungsschicht, die das **Pack** (Träger der Constraint-/Projektions-/Expansions-*Daten*) aus Modulen zusammensetzt — die Politiksorten-Mechanik selbst bleibt Kern und unverändert (`jurisdiction-profil.md` § Komponierbare Packs).
+Die Abschnitte unten sind nach **Bounded Context** gegliedert (Ledger, Tax, Assets, Costing) — die Struktur für Implementierer. Quer dazu ist jede Operation **eine Politiksorte** (NF-5.3): **Substrat** (`post`, `correct`, Journal/Saldo), **Expansion** (`expandTax`, `postVoucher`, `settle`, `runDepreciation`, `acquireAsset`-GWG, `disposeAsset`, `reverse`), **Projektion** (eigener Abschnitt unten) oder **Constraint** (siehe „Constraints/Invarianten" bei der Prüfreihenfolge). Der vollständige Politiksorten-Zensus steht in `40-domaenenmodell/jurisdiction-profil.md` — diese Spec wiederholt ihn nicht, sondern verweist, damit es eine einzige Quelle gibt. Der **Pack-Resolver** (unten) liegt **vor** dieser Achse: Er ist keine Politiksorte, sondern die Auflösungsschicht, die das **Pack** (Träger der Constraint-/Projektions-/Expansions-*Daten*) aus Modulen zusammensetzt — die Politiksorten-Mechanik selbst bleibt Kern und unverändert (`jurisdiction-profil.md` § Komponierbare Packs).
 
 ## Konventionen
 
@@ -110,7 +110,7 @@ Alle: Zeitraum/Stichtag + Optionen rein → strukturierte Daten raus. Kein Zusta
 
 `settle`-Zuordnungen: `{ openItemId, money, difference?: { money, kind: "discount" | "bad_debt" | "minor" } }`. `money` = ausgeglichener OP-Betrag *einschließlich* Differenz; die Differenz selbst MUSS als Buchungszeile(n) in der ausgleichenden Buchung enthalten sein (Erlösschmälerung/Aufwand + USt-Korrektur per Steuerschlüssel, § 17 UStG) — sichtbar, belegt, GoBD-konform. Ungültige Differenz (`kind` unbekannt, Betrag ≤ 0 oder > Restbetrag) → `E_SETTLEMENT_DIFFERENCE_INVALID`.
 
-**Komposition `settleVoucher`** (Pendant zu `postVoucher`, Teil der Spec): Zahlungsdaten + OP-Zuordnungen + optionale Differenzart rein → Zahlungsbuchung inkl. Differenz- und Steuerkorrektur-Zeilen + `settle` in einem Aufruf.
+**Zahlung und Ausgleich** sind zwei Aufrufe: `postVoucher` mit fertigen `lines` (inkl. Differenz- und Steuerkorrektur-Zeilen), dann `settle`. Eine Komposition `settleVoucher` stand hier bis 2026-12-24 als „Teil der Spec“; gebaut war sie nie, und sie kann nichts, was die beiden nicht können. Wer beides nur zusammen will, klammert es (`tenant.atomically`).
 
 Mischbelege: `expandTax` akzeptiert den Steuercode **je Position** (`netLines[].taxCode`, globaler `taxCode` als Default); Rundung weiterhin pro Beleg *je Steuersatz*.
 

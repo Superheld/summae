@@ -182,7 +182,7 @@ final readonly class SettlementService
         };
 
         // Already claimed against this entry by an earlier settle call.
-        foreach ($this->openItems->all() as $item) {
+        foreach ($this->openItems->settledBy($entry->id) as $item) {
             foreach ($item->settlements() as $settlement) {
                 if ($settlement->entryId->value === $entry->id->value) {
                     $addClaim($item, $settlement->money);

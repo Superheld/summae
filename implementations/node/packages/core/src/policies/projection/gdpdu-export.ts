@@ -199,7 +199,7 @@ export class GdpduExportProjection {
   }
 
   private tables(fiscalYear: number | null): TableSpec[] {
-    const entries = fiscalYear === null ? this.journal.all() : this.journal.forFiscalYear(fiscalYear);
+    const entries = [...(fiscalYear === null ? this.journal.all() : this.journal.forFiscalYear(fiscalYear))];
     const accountNames = new Map<string, string>();
     for (const account of this.accounts.all()) {
       const data = account.toJSON();
@@ -314,7 +314,7 @@ export class GdpduExportProjection {
           { name: 'kind', description: 'Belegart', type: ALPHA },
           { name: 'partnerId', description: 'Geschäftspartner, falls zugeordnet', type: ALPHA },
         ],
-        rows: this.vouchers.all().map((voucher) => {
+        rows: Array.from(this.vouchers.all(), (voucher) => {
           const data = voucher.toJSON();
           return [
             text(data.id),
@@ -362,7 +362,7 @@ export class GdpduExportProjection {
         { name: 'previousRecordHash', description: 'SHA-256 des Vorgängersatzes (Hash-Kette)', type: ALPHA },
         { name: 'recordHash', description: 'SHA-256 dieses Satzes', type: ALPHA },
       ],
-      rows: this.audit.all().map((record) => {
+      rows: Array.from(this.audit.all(), (record) => {
         const data = record.toJSON();
         return [
           text(data.id),

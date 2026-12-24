@@ -56,7 +56,7 @@ export class TenantOperations {
     validateOperationInput(op, input);
 
     try {
-      return this.tenant.atomically(() => this.dispatchOperation(op, input));
+      return this.tenant.atomically(() => this.tenant.accounts.during(() => this.dispatchOperation(op, input)));
     } catch (error) {
       throw asInputError(error, op);
     }
@@ -201,7 +201,7 @@ export class TenantOperations {
     validateProjectionParams(name, params);
 
     try {
-      return this.computeProjection(name, params);
+      return this.tenant.accounts.during(() => this.computeProjection(name, params));
     } catch (error) {
       throw asInputError(error, name);
     }

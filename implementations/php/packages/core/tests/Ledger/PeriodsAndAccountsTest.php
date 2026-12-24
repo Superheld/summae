@@ -93,7 +93,7 @@ final class PeriodsAndAccountsTest extends LedgerTestCase
 
         self::assertSame('locked', $account->status()->value);
 
-        $records = $this->tenant->audit->all();
+        $records = [...$this->tenant->audit->all()];
         $last = $records[count($records) - 1];
         self::assertSame('locked', $last->action);
         self::assertSame('account', $last->objectType);

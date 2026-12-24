@@ -38,7 +38,7 @@ export class AuditTrailIntegrityProjection {
   constructor(private readonly audit: AuditTrail) {}
 
   run(): Record<string, unknown> {
-    const records = this.audit.all();
+    let records = 0;
     const breaks: Array<Record<string, unknown>> = [];
     let chained = 0;
     let unchained = 0;
@@ -46,7 +46,8 @@ export class AuditTrailIntegrityProjection {
     let previousHash: string | null = null;
     let seenChained = false;
 
-    for (const record of records) {
+    for (const record of this.audit.all()) {
+      records += 1;
       if (record.recordHash === null) {
         unchained += 1;
         if (seenChained) {
@@ -88,7 +89,7 @@ export class AuditTrailIntegrityProjection {
     }
 
     return {
-      records: records.length,
+      records,
       chained,
       unchained,
       redacted,
