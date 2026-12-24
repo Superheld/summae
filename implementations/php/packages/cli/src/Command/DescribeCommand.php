@@ -6,6 +6,7 @@ namespace Summae\Cli\Command;
 
 use Summae\Cli\ApiDescription;
 use Summae\Cli\ErrorOutput;
+use Summae\Cli\JsonLine;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -35,7 +36,7 @@ final class DescribeCommand extends Command
             return ErrorOutput::report($output, $e);
         }
 
-        $output->writeln(json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        JsonLine::write($output, $result);
 
         return Command::SUCCESS;
     }

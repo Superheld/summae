@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Summae\Cli;
 
+use Summae\Cli\Command\BackupCommand;
+use Summae\Cli\Command\BatchCommand;
 use Summae\Cli\Command\DescribeCommand;
 use Summae\Cli\Command\InitCommand;
 use Summae\Cli\Command\ListCommand;
@@ -79,6 +81,8 @@ final class Cli
         $application->add(new OpCommand());
         $application->add(new ReportCommand());
         $application->add(new PackCommand());
+        $application->add(new BatchCommand());
+        $application->add(new BackupCommand());
         // `list` answers in JSON like every other command. Symfony's own, a table for people, stays what
         // `summae` without a command prints.
         $application->add((new SymfonyListCommand())->setName('overview')->setHidden());

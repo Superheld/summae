@@ -480,6 +480,34 @@ starts with `$` in an example stands for an id that an earlier call returned. In
 come from `listApi()` and `describeApi(name)`, in PHP from `ApiDescription::list()` and
 `ApiDescription::describe($name)`.
 
+**Ask first, book later.** `--dry-run` runs an operation for real, answers with its result under `result`
+and takes everything back. A refusal is the same as without it, exit code included. Ids and sequence
+numbers in such an answer belong to nothing.
+
+```bash
+summae op postVoucher --input @invoice.json --dry-run     # { "dryRun": true, "result": { … } }
+```
+
+**Several operations, all or none.** `summae batch` runs a list of steps in one transaction. If one is
+refused, none is booked, and the error names it (`details.step`, counted from 1). A step can be given a
+name with `as`; `$name.path` in a later step stands for that part of its answer. `--dry-run` works here too.
+
+```json
+// summae batch --input @january.json
+{ "steps": [
+  { "op": "postVoucher", "input": { … }, "as": "invoice" },
+  { "op": "finalize", "input": { "entryId": "$invoice.entry.id" } } ] }
+```
+
+**Reports to read.** `summae report trialBalance --params '{"fiscalYear":2026}' --format table` prints text
+tables instead of JSON. The layout may change between versions; programs read the JSON.
+
+**Backup.** `summae backup --to ./backups/2026-12-24` writes a copy that is a workspace itself, and is
+correct while somebody is posting, which copying `summae.sqlite` is not. It refuses a directory that holds
+a workspace already. When to back up, where the copies go and how long they are kept is up to you.
+
+In code: `tenant.dryRun(work)` beside `tenant.atomically(work)` in both languages.
+
 ### Node: in-memory or Knex adapter
 
 **In-memory** needs no configuration — the only things you control are the

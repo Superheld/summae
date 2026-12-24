@@ -1,4 +1,4 @@
-import { existsSync, renameSync, rmSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   DomainError,
@@ -172,6 +172,27 @@ export class Workspace {
     } finally {
       (db as SyncDb | null)?.close();
     }
+  }
+
+  /**
+   * A copy in `target`, complete in itself. SQLite makes it, so it is right even while somebody posts;
+   * copying the file is not. The workspace file comes last: without it a broken copy opens nothing.
+   */
+  backup(target: string): { backup: string; files: string[] } {
+    this.config(); // a workspace that is not there, or not readable, is said to be so first
+    const copy = Workspace.in(target);
+    if (existsSync(copy.configPath()) || existsSync(copy.dbPath())) {
+      throw new DomainError('E_INPUT_INVALID', `backup: there is a workspace in ${target} already`, { to: target });
+    }
+    mkdirSync(target, { recursive: true });
+    const db = new SyncDb(this.dbPath(), undefined, true);
+    try {
+      db.copyTo(copy.dbPath());
+    } finally {
+      db.close();
+    }
+    copyFileSync(this.configPath(), copy.configPath());
+    return { backup: target, files: [CONFIG_FILE, DB_FILE] };
   }
 
   /** The connection is asked for last: a workspace file that is wrong is said to be wrong first. */

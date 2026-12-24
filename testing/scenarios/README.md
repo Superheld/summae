@@ -8,6 +8,7 @@ these very files, so a difference between the languages turns one of them red.
 testing/scenarios/
   walkthrough/   the user documentation in executable form — one per shipped configuration
   regression/    fixed defects, pinned so they cannot come back
+  table/         what `report --format table` prints for a given answer; no scenario, read by the CLI tests
 ```
 
 | | `walkthrough/` | `regression/` |

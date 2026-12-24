@@ -20,6 +20,25 @@ versioning per SemVer (0.x: minor may break).
 - **`tenantConfiguration` lists the tax codes** with their rates and since when they hold.
 - PHP: `summae list` used to print Symfony's overview for people. `summae` without a command still does.
 
+### Less typing in the CLI
+
+- **`--dry-run`** for `op`: the answer or refusal of the real call, and nothing is booked. In code:
+  `tenant.dryRun(work)`.
+- **`summae batch`**: several operations in one transaction, later steps can use answers of earlier ones.
+- **`summae report … --format table`**: text tables for people.
+- **`summae backup --to <dir>`**: a consistent copy that is a workspace itself.
+
+### Both implementations give the same answers (IMPL-080, IMPL-081)
+
+- **PHP CLI: text that looks like console markup lost characters.** `<info>x</info>` in a posting text was
+  stored correctly and printed as `x`, in reports and in `journalExport` too, whose checksums then did not
+  match the content. Repeat exports made with the PHP CLI if your books contain text like that.
+- PHP: `vatReturn.keys` and `assetRegister`'s `depreciationSchedule` are `{}` when empty, not `[]`. In PHP
+  code the empty value is an `ArrayObject` now; reading by key, `count()` and `foreach` work as before,
+  `is_array()` and `=== []` do not.
+- `systemDescription` lists operations and reports in alphabetical order. The two implementations had
+  different ones.
+
 ### AI assistants can read the books
 
 **`@superheld/summae-mcp`**, a new Node package: an MCP server over stdio for CLI workspaces. Eleven common

@@ -186,6 +186,29 @@ final class Workspace
         return $config;
     }
 
+    /**
+     * A copy in `$target`, complete in itself. SQLite makes it, so it is right even while somebody posts;
+     * copying the file is not. The workspace file comes last: without it a broken copy opens nothing.
+     *
+     * @return array{backup: string, files: list<string>}
+     */
+    public function backup(string $target): array
+    {
+        $this->config(); // a workspace that is not there, or not readable, is said to be so first
+        $copy = self::in($target);
+        $database = $copy->directory . '/' . self::DB_FILE;
+        if (is_file($copy->configPath()) || is_file($database)) {
+            throw new DomainError('E_INPUT_INVALID', sprintf('backup: there is a workspace in %s already', $target), ['to' => $target]);
+        }
+        if (!is_dir($target) && !@mkdir($target, recursive: true) && !is_dir($target)) {
+            throw new DomainError('E_INPUT_INVALID', sprintf('backup: %s cannot be created', $target), ['to' => $target]);
+        }
+        $this->connection()->statement('VACUUM INTO ?', [$database]);
+        copy($this->configPath(), $copy->configPath());
+
+        return ['backup' => $target, 'files' => [self::CONFIG_FILE, self::DB_FILE]];
+    }
+
     public function tenant(): Tenant
     {
         $config = $this->config();

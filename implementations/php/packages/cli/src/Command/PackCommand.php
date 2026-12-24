@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Summae\Cli\Command;
 
 use Summae\Cli\ErrorOutput;
+use Summae\Cli\JsonLine;
 use Summae\Cli\PackLibrary;
 use Summae\Cli\PackUpgrade;
 use Summae\Core\DomainError;
@@ -51,10 +52,7 @@ final class PackCommand extends Command
                 is_string($library) ? $library : PackLibrary::defaultDir(),
                 is_string($to) ? $to : null,
             );
-            $output->writeln(json_encode(
-                $action === 'show' ? $upgrade->show() : $upgrade->upgrade(),
-                JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
-            ));
+            JsonLine::write($output, $action === 'show' ? $upgrade->show() : $upgrade->upgrade());
 
             return Command::SUCCESS;
         } catch (\Throwable $e) {

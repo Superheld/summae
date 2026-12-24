@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Summae\Cli\Command;
 
-use Summae\Core\DomainError;
 use Summae\Cli\ErrorOutput;
+use Summae\Cli\JsonLine;
 use Summae\Cli\PackLibrary;
 use Summae\Cli\Workspace;
+use Summae\Core\DomainError;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -157,12 +158,12 @@ final class InitCommand extends Command
             throw $e;
         }
 
-        $output->writeln(json_encode([
+        JsonLine::write($output, [
             'initialized' => true,
             'tenant' => $name,
             'baseCurrency' => $currency,
             'created' => $created,
-        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        ]);
 
         return Command::SUCCESS;
     }

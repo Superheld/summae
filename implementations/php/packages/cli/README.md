@@ -11,6 +11,10 @@ composer require superheld/summae-cli
 summae init   --name "Example Ltd" --currency EUR --rules rules.json --dir ./accounting
 summae op     postVoucher --dir ./accounting --input @voucher.json
 summae report trialBalance --dir ./accounting --params '{"fiscalYear":2026,"throughPeriod":12}'
+summae op postVoucher --input @voucher.json --dry-run --dir ./accounting   # only say what would happen
+summae batch --input @january.json --dir ./accounting                  # several operations, all or none
+summae report trialBalance --params '{"fiscalYear":2026}' --format table --dir ./accounting
+summae backup --to ./backups/2026-12-24 --dir ./accounting             # a copy that is a workspace too
 summae pack upgrade         --dir ./accounting   # move the books to the newest pack version
 summae list                                      # every operation and report
 summae describe postVoucher                      # its fields and an example

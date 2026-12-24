@@ -1,9 +1,11 @@
 import { DomainError, TenantOperations } from '@superheld/summae-core';
 import { Command } from 'commander';
 import { describeApi, listApi } from './api-description.js';
+import { runBatch } from './batch.js';
 import { exitCodeFor } from './exit-codes.js';
 import { readJsonArgument } from './json-argument.js';
 import { defaultPackLibraryDir, packToRules } from './pack-library.js';
+import { asTable } from './table.js';
 import { CLI_VERSION } from './version.js';
 import { showPack, upgradePack } from './pack-upgrade.js';
 import { Workspace } from './workspace.js';
@@ -89,8 +91,9 @@ export function buildProgram(): Command {
     .description('Run write operation (post, postVoucher, settle, …)')
     .argument('<operation>', 'Operation name per api.md')
     .option('--input <json>', 'Input as JSON or @file', '{}')
+    .option('--dry-run', 'Only say what would happen')
     .option('--dir <dir>', 'Working directory', '.')
-    .action((operation: string, opts: CommonOptions & { input: string }) => {
+    .action((operation: string, opts: CommonOptions & { input: string; dryRun?: true }) => {
       try {
         const payload = readJsonArgument(opts.input, 'input');
         const workspace = Workspace.in(opts.dir);
@@ -98,7 +101,39 @@ export function buildProgram(): Command {
         // used to carry a write-back for `importMapping` alone — the one of the five configuration
         // operations whose disappearance somebody had noticed. The other four returned success and
         // changed nothing that outlived the process.
-        emit(new TenantOperations(workspace.tenant()).execute(operation, payload));
+        const tenant = workspace.tenant();
+        const execute = () => new TenantOperations(tenant).execute(operation, payload);
+        emit(opts.dryRun === true ? { dryRun: true, result: tenant.dryRun(execute) } : execute());
+      } catch (error) {
+        reportError(error);
+      }
+    });
+
+  program
+    .command('batch')
+    .description('Run several write operations, all of them or none')
+    .requiredOption('--input <json>', '{"steps": [{"op", "input", "as"}]} as JSON or @file')
+    .option('--dry-run', 'Only say what would happen')
+    .option('--dir <dir>', 'Working directory', '.')
+    .action((opts: CommonOptions & { input: string; dryRun?: true }) => {
+      try {
+        const payload = readJsonArgument(opts.input, 'input');
+        const tenant = Workspace.in(opts.dir).tenant();
+        const execute = () => runBatch(new TenantOperations(tenant), payload);
+        emit(opts.dryRun === true ? { dryRun: true, ...tenant.dryRun(execute) } : tenant.atomically(execute));
+      } catch (error) {
+        reportError(error);
+      }
+    });
+
+  program
+    .command('backup')
+    .description('Copy the workspace; the copy is a workspace too')
+    .requiredOption('--to <dir>', 'Directory for the copy, created if it is missing')
+    .option('--dir <dir>', 'Working directory', '.')
+    .action((opts: CommonOptions & { to: string }) => {
+      try {
+        emit(Workspace.in(opts.dir).backup(opts.to));
       } catch (error) {
         reportError(error);
       }
@@ -109,11 +144,17 @@ export function buildProgram(): Command {
     .description('Compute projection (trialBalance, cashBasisReport, vatReturn, …)')
     .argument('<projection>', 'Projection name per api.md')
     .option('--params <json>', 'Parameters as JSON or @file', '{}')
+    .option('--format <format>', 'json, or table for reading', 'json')
     .option('--dir <dir>', 'Working directory', '.')
-    .action((projection: string, opts: CommonOptions & { params: string }) => {
+    .action((projection: string, opts: CommonOptions & { params: string; format: string }) => {
       try {
         const params = readJsonArgument(opts.params, 'params');
-        emit(new TenantOperations(Workspace.in(opts.dir).tenant()).project(projection, params));
+        if (opts.format !== 'json' && opts.format !== 'table') {
+          throw new DomainError('E_INPUT_INVALID', `report: unknown format "${opts.format}" — json or table`, { format: opts.format });
+        }
+        const answer = new TenantOperations(Workspace.in(opts.dir).tenant()).project(projection, params);
+        if (opts.format === 'table') console.log(asTable(answer));
+        else emit(answer);
       } catch (error) {
         reportError(error);
       }
