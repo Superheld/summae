@@ -1,7 +1,7 @@
 # Manifest — `de` (Deutschland)
 
 ```
-pack: de · version: 2026.17 · formatVersion: 0.9
+pack: de · version: 2026.18 · formatVersion: 0.9
 Datei: pack-library/de-pack/de.json · 14 Module · frühere Fassungen in versions/
 ```
 
@@ -25,7 +25,7 @@ Widerspruch: sie **addieren** sich, anders als `policy`, von dem es genau eines 
 | `kind` | `id` | Version |
 |---|---|---|
 | `accounts` | `de-konten` | 2026.9 |
-| `tax` | `de-ust` | 2026.4 |
+| `tax` | `de-ust` | 2026.5 |
 | `mapping` | `de-bilanz` | 2026.5 |
 | `mapping` | `de-guv` | 2026.3 |
 | `mapping` | `de-euer` | 2026.7 |
@@ -48,7 +48,7 @@ Was jedes Modul enthält, steht in seinem eigenen Dokument (`modul-1` … `modul
 
 ## Steuerschlüssel
 
-`USt19` · `USt7` · `VSt19` · `VSt7` · `RC13b` · `igL` · `USt19WA` · `IGE19` · `IGE7` · `AUSFUHR`
+`USt19` · `USt7` · `VSt19` · `VSt7` · `RC13b` · `igL` · `USt19WA` · `IGE19` · `IGE7` · `AUSFUHR` · `RC13b2` · `EUSt` · `USt14c`
 
 Die Liste im Manifest ist die **Auswahl**: das Modul `de-ust` darf mehr Schlüssel mitbringen, im
 Mandanten landen genau diese. Ein hier genannter Schlüssel, den kein `tax`-Modul liefert, ist

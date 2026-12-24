@@ -24,8 +24,15 @@ final class IntraCommunitySupplyMechanism implements TaxMechanism
         return null;
     }
 
-    public function contribute(TaxCodeVersion $version, Money $tax, string $outputSide, \Closure $tag, Money $zero): array
-    {
+    public function contribute(
+        TaxCodeVersion $version,
+        Money $tax,
+        string $outputSide,
+        \Closure $tag,
+        Money $zero,
+        bool $reduction,
+        bool $deductible,
+    ): array {
         return [
             'taxLines' => [],
             'baseTag' => $tag($version->reportingKey),

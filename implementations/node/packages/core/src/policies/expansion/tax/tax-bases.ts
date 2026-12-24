@@ -22,7 +22,7 @@ export interface BaseSplit {
  * pack could not reach it. Every tax system that quotes prices with the tax already inside was
  * therefore inexpressible, and that is most of them.
  *
- * **The two kinds, and what separates them.**
+ * **The kinds, and what separates them.**
  *
  * - `net` — the amount handed in is the base. `tax = amount × rate / 100`. What summae has always
  *   done, and the default when a tax code says nothing, so no shipped pack changes behaviour.
@@ -31,6 +31,10 @@ export interface BaseSplit {
  *   the tax, and the base is derived by subtraction — the other order lets base and tax fail to add
  *   up to the amount the caller actually posted, which is the one property an inclusive régime
  *   cannot give up: the gross is a fact, the split is arithmetic.
+ * - `none` — there is no base; the amount handed in **is** the tax. `rate` says nothing here. Tax that
+ *   somebody else assessed (import VAT, on the customs notice) or that is owed only because an
+ *   invoice shows it. Neither is computed from anything in the books, so a code that insists on a
+ *   base forced the caller to post past the code, and the amount never reached its reporting key.
  *
  * **What this seam deliberately does not reach**, because a socket's limits are part of its
  * contract. A *compound* base (Canadian PST computed on a GST-inclusive amount) needs the result of
@@ -41,9 +45,9 @@ export interface BaseSplit {
  * (`core/src/CLAUDE.md`, "what would reopen it") is *not* settled by this change, because a
  * mechanism still is not describable as pure data.
  */
-export type TaxBaseKind = 'net' | 'inclusive';
+export type TaxBaseKind = 'net' | 'inclusive' | 'none';
 
-const KINDS: readonly TaxBaseKind[] = ['net', 'inclusive'];
+const KINDS: readonly TaxBaseKind[] = ['net', 'inclusive', 'none'];
 
 export function isTaxBaseKind(value: unknown): value is TaxBaseKind {
   return typeof value === 'string' && (KINDS as readonly string[]).includes(value);
@@ -55,6 +59,8 @@ export function allTaxBaseKinds(): readonly TaxBaseKind[] {
 }
 
 export function splitByBase(kind: TaxBaseKind, amount: Money, rate: string, currency: Currency): BaseSplit {
+  if (kind === 'none') return { base: Money.zero(currency), tax: amount };
+
   if (kind === 'net') {
     return {
       base: amount,

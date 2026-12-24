@@ -56,7 +56,7 @@ status, so scanning the list no longer suggests open work that is long done. Res
 keep their original text under the resolution note: why a decision was made is worth more than
 a short file.
 
-**Highest number issued: `IMPL-066`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
+**Highest number issued: `IMPL-072`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
 reused, so this table lists open findings too — as one line with a pointer, never with their text,
 which stays in `FINDINGS-OPEN.md` until the finding is closed.
 
@@ -132,6 +132,12 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-044 the language-neutral API spec was held against nothing | ✅ **RESOLVED 2026-08-29** — `knowledge/50-spezifikation/api.md` calls its projection list *"the vollständige"* and was ten projections and sixteen operations behind, with two names (`writeDown`, `writeUp`) that no implementation ever carried and one (`systemDocumentation`) that was renamed before it shipped; the policy-kind census in `jurisdiction-profil.md` was fourteen expansions short and had **no bucket at all** for the nineteen master-data operations, which is how it could feel complete while proving nothing. Both documents completed and now held against `api-parameters.json` — the same contract the dispatcher validates against — by `ApiSpecDocTest`/`api-spec-doc.test.ts` in both languages. Same shape as IMPL-037 one folder over: the derived artefacts were guarded, the normative prose was not |
 | IMPL-045 the personal-data inventory stops at the exchange format | ✅ **RESOLVED 2026-08-29** — three fields on stored aggregates (`asset.name`, `provision.reason`, `deferral.reason`) were in neither §1 of the GDPR census nor `personalDataDescription`, because both lists had silently inherited the boundary of the *exchange* format. Added to both, once IMPL-046 made them declarable; the fixture that pinned the complete list is superseded by `personal-data-description-claims` on the same reading as `system-description-claims`, and the two lists now hold **each other** — the GDPR doc test compares the document's inventory with what the projection publishes, in both languages. Two neighbours stay open on purpose: whether an account name belongs in the inventory (§7 row 7) and the two columnar stores (IMPL-047) |
 | IMPL-046 five persisted record kinds are a shared format no oracle covers | ✅ **RESOLVED 2026-08-29, format 0.10** — six `$defs` (`asset`, `assetState`, `costingRun`, `provision`, `deferral`, `inventoryValuation`), a `## v0.10` section, and two new guards: the cross-test now compares **the stored documents themselves** between the two engines and validates each against the schema (358 documents), and `PersistedDocumentContractTest`/`persisted-document-contract.test.ts` hold every table the adapter creates against a declared document type. **The first run found a real defect** — PHP encoded an empty map as `[]`, Node as `{}`, so two engines on one database wrote two different documents; same idiom as `auditRecord.changes`, same fix. Two columnar tables stay declared-by-exception (IMPL-047) |
+| IMPL-067 a small business owed reverse-charge tax and none was booked | ✅ **RESOLVED 2026-12-24** — the exemption switched off every tax line. It covers a business's own turnover, not the tax it owes as a recipient. The owed half is booked, and since it cannot be deducted it becomes part of the cost; fixture `small-business-tax-owed` |
+| IMPL-068 a reduction under reverse charge raised the tax | ✅ **RESOLVED 2026-12-24** — `reduction: true` turned the net lines round and left both tax halves on their sides; fixture `reverse-charge-reduction` |
+| IMPL-069 a published pack version was missing from the library | ✅ **RESOLVED 2026-12-24** — `de` 2026.16, shipped with 0.18.0, was overwritten instead of being kept, so whoever had pinned it could not open their books with 0.19.0. Restored from the tag; both `PackVersionIdentityTest`s refuse a hole in the sequence |
+| IMPL-070 the DATEV batch credited expenses | ✅ **RESOLVED 2026-12-24** — an entry with two debits and one credit was exported with one of the debits on the credit side, and reverse charge added both tax halves to the amount. The rows of an entry move every account by exactly what the entry did; fixture `datev-compound-entries` |
+| IMPL-071 an error code thrown and not catalogued | ✅ **RESOLVED 2026-12-24** — `E_TAXCODE_INVALID` stood in neither the catalogue nor the exit codes, and the guard compared only those two. It reads the sources now |
+| IMPL-072 a pack asking for banker's rounding got half-up | ✅ **RESOLVED 2026-12-24** — `halfEven` was accepted and never read. It is refused (`E_POLICY_INVALID`), and so is a manifest without a policy, on which Node crashed with a `TypeError` |
 | IMPL-047 two persisted stores are columnar and undeclared | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
 | IMPL-048 the adapters agree on row order and stored bytes by coincidence | ✅ **RESOLVED 2026-08-30** — the order of a repository read is a contract now, stated on the ports in both languages and established in application code after hydration, never by `ORDER BY`. Nine Node reads ordered by `rowid`; three PHP reads ordered by nothing; `open_items.all()` and `assets.all()` were sorted in **neither** language's application code and agreed only because UUIDv7 is time-ordered. `RepositoryOrderContractTest` / `repository-order-contract.test.ts` make the store adversarial — every `summae_*` table emptied and re-inserted backwards, so SQLite's scan order is the exact opposite of the documented one — and thirteen reads plus the audit chain have to come back unchanged. The document columns are pinned to `text` (MySQL's native `JSON` is binary and reorders keys), guarded by recording the schema builder itself, since SQLite maps both spellings to the same column and cannot answer the question. **Pinning the type found a live Postgres defect the memo had not predicted:** the audit filter reads into the payload with `->>`, which needs a json value, so nine fixtures crashed on Postgres the moment the column stopped being one — `AuditSql` casts per row now, in the predicate, where it is visible |
 | IMPL-049 a posting is several statements and no transaction | ✅ **RESOLVED 2026-12-24** — and it did not need the crash the entry assumed: any *refused* `postVoucher` left its voucher in the books, and the corrected retry then read as a duplicate. A `UnitOfWork` port, required by `Tenant`, and `Tenant.atomically` around every dispatched operation; undo log in memory, transaction in the adapters. Proven by breaking all state-changing operations at every id they draw |
@@ -3151,3 +3157,72 @@ thing the tax office compares. No fixture reversed an intra-community supply.
 
 **How it was closed.** `Policies\Projection\TaxDates` / `policies/projection/tax-dates.ts` holds the rule,
 and both projections ask it.
+
+## IMPL-067 — a small business owed reverse-charge tax and none was booked
+
+**Found and closed 2026-12-24**, while adding tax codes to the `de` pack.
+
+`TaxService` returned early for a small business: no tax lines, no tags. That is right for its own
+turnover. It is wrong for tax it owes as the recipient of a service, and for tax it showed on an
+invoice without being allowed to. Both belong in its return, and the guide to the official form says so
+in as many words. The books showed nothing and `gapWarnings` had nothing to name.
+
+**How it was closed.** Under a reverse-charge mechanism the owed half is booked. The other half cannot
+be deducted, so an extra line per net line adds it to the cost, split by largest remainder. A code with
+`taxBase: none` posts as usual on the output side and is refused on the input side. What the embedding
+has to know: the VAT return of a small business is no longer always empty.
+
+## IMPL-068 — a reduction under reverse charge raised the tax
+
+**Found and closed 2026-12-24.** `reduction: true` (F-TAX-014) mirrors a posting: net, tax and counter
+line change sides. The reverse-charge mechanism chose the sides of its two tax lines itself and was not
+told. A credit note from a foreign supplier therefore reduced the cost and booked the tax a second
+time. The tags carried the right sign, so the return was right while the tax accounts were not.
+
+## IMPL-069 — a published pack version was missing from the library
+
+**Found and closed 2026-12-24**, by comparing every file of every released tag with the library.
+
+A `(id, version)` names one bundle for good, and `versions/` holds the superseded ones so that a pin
+keeps resolving. `de` 2026.16 went out with 0.18.0; the bump to 2026.17 overwrote it. Books pinned to it
+failed with `E_PACK_UNRESOLVED_REF` under 0.19.0. The version is back, taken from the tag. Versions up
+to 0.10.1 predate the rule: their content had been changed under the same number, and they cannot be
+offered under it a second time.
+
+**The guard** cannot see history either, but a sequence with a hole is visible: `2026.15`, `2026.17`.
+
+## IMPL-070 — the DATEV batch credited expenses
+
+**Found and closed 2026-12-24**, because a new tax code had no DATEV key and the question was what the
+batch does then.
+
+A batch row knows two accounts, one amount and one key. The export took the first line without a tax
+tag as the one account and put every other line against it, *whatever side it was on*:
+
+- two debits and one credit: the second expense was exported as a credit. Any entry with more than one
+  line on the side of its first line was wrong.
+- one tax code on several lines: each of them got the whole tax of the code.
+- reverse charge: both halves were added to the amount, 1380.00 instead of 1000.00.
+- an entry of nothing but tax and its counterpart was left out.
+
+The only fixture had one line on each side, which is the one shape that worked. Whoever has handed over
+a batch containing entries like these should export it again.
+
+**How it was closed.** Tax goes back into its line only where a key recreates it on the other side; what
+is left is matched, debits against credits. The property is testable without knowing DATEV: *the rows
+of an entry move every account by exactly what the entry did*.
+
+## IMPL-071 — an error code thrown and not catalogued
+
+**Found and closed 2026-12-24.** IMPL-018 made the catalogue and the exit codes agree, in both
+directions. `E_TAXCODE_INVALID` had been thrown since 0.15.1 and stood in neither, so the two agreed and
+the CLI answered with exit 1, "unknown error". Both `ExitCodesTest`s now read the sources as the third
+list. It was the only code missing.
+
+## IMPL-072 — a pack asking for banker's rounding got half-up
+
+**Found and closed 2026-12-24.** The format declared `roundingMode: halfEven`, the resolver accepted it,
+and nothing ever read the field. A pack that promised one rounding was calculated with the other. The
+core has one way of rounding, on purpose, so the value is refused; it is gone from the schema as well.
+No shipped pack and no fixture used it. The same reading found that a manifest without `packPolicy`
+crashed the Node resolver, where PHP refused it.

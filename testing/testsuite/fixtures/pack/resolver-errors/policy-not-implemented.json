@@ -1,0 +1,93 @@
+{
+  "fixture": "resolver-policy-not-implemented",
+  "description": "A pack is refused when its policy is missing (the manifest's copy is required) and when it asks for a rounding the engine does not have. `halfEven` used to be accepted and ignored: the pack promised banker's rounding and its books were rounded half-up.",
+  "covers": [
+    "F-PACK-RESOLVE",
+    "F-PACK-POLICY-001"
+  ],
+  "setup": {
+    "modules": [
+      {
+        "formatVersion": "0.6",
+        "kind": "accounts",
+        "id": "mini-coa",
+        "version": "1.0",
+        "name": "mini",
+        "contributes": [
+          "accounts"
+        ],
+        "dependsOn": [],
+        "data": {
+          "accounts": [
+            {
+              "number": "120",
+              "name": "Bank",
+              "type": "asset",
+              "subtype": "bank"
+            }
+          ]
+        }
+      }
+    ],
+    "manifests": [
+      {
+        "formatVersion": "0.6",
+        "id": "no-policy",
+        "name": "no-policy",
+        "version": "1.0",
+        "modules": [
+          {
+            "kind": "accounts",
+            "id": "mini-coa",
+            "version": "1.0"
+          }
+        ]
+      },
+      {
+        "formatVersion": "0.6",
+        "id": "half-even",
+        "name": "half-even",
+        "version": "1.0",
+        "modules": [
+          {
+            "kind": "accounts",
+            "id": "mini-coa",
+            "version": "1.0"
+          }
+        ],
+        "packPolicy": {
+          "roundingMode": "halfEven",
+          "taxRoundingGranularity": "perVoucher",
+          "currencyScale": 2
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "op": "resolvePack",
+      "input": {
+        "manifest": {
+          "id": "no-policy",
+          "version": "1.0"
+        }
+      },
+      "expect": {
+        "error": "E_POLICY_INVALID"
+      }
+    },
+    {
+      "op": "resolvePack",
+      "input": {
+        "manifest": {
+          "id": "half-even",
+          "version": "1.0"
+        }
+      },
+      "expect": {
+        "error": "E_POLICY_INVALID"
+      }
+    }
+  ],
+  "projections": []
+}

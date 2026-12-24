@@ -2,7 +2,7 @@
   "formatVersion": "0.6",
   "id": "de",
   "name": "Deutschland — vollständiges Pack (neutraler Rahmen + DE-Zusatzkonten + USt + Mappings + AfA)",
-  "version": "2026.17",
+  "version": "2026.18",
   "modules": [
     {
       "kind": "accounts",
@@ -12,7 +12,7 @@
     {
       "kind": "tax",
       "id": "de-ust",
-      "version": "2026.4"
+      "version": "2026.5"
     },
     {
       "kind": "mapping",
@@ -106,7 +106,10 @@
     "USt19WA",
     "IGE19",
     "IGE7",
-    "AUSFUHR"
+    "AUSFUHR",
+    "RC13b2",
+    "EUSt",
+    "USt14c"
   ],
   "defaults": {
     "taxationMethod": "cash",

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -53,6 +53,30 @@ describe('exit codes', () => {
     const uncataloged = allExitCodes().filter((code) => !cataloged.has(code));
 
     expect(uncataloged, 'these codes have an exit code but no catalogue row').toEqual([]);
+  });
+
+  /**
+   * And the third list, which is the one that counts: what the code really throws. Two lists that
+   * agree with each other say nothing about a code missing from both. `E_TAXCODE_INVALID` was thrown
+   * from 0.15.1 on and stood in neither, so a script saw exit 1, "unknown error" (IMPL-071).
+   */
+  it('catalogues every code the sources name', () => {
+    const packages = join(here, '..', '..');
+    const named = new Set(
+      readdirSync(packages).flatMap((name) =>
+        readdirSync(join(packages, name, 'src'), { recursive: true, encoding: 'utf8' })
+          .filter((file) => file.endsWith('.ts'))
+          .flatMap((file) =>
+            [...readFileSync(join(packages, name, 'src', file), 'utf8').matchAll(/['"](E_[A-Z_]+)['"]/g)].map((m) => m[1]!),
+          ),
+      ),
+    );
+    // The CLI's own word for a failure that is no domain error, which is why it has no number.
+    named.delete('E_UNEXPECTED');
+    const cataloged = new Set(catalogCodes());
+
+    expect(named.size).toBeGreaterThan(30);
+    expect([...named].filter((code) => !cataloged.has(code))).toEqual([]);
   });
 
   it('gives no two error codes the same exit code', () => {

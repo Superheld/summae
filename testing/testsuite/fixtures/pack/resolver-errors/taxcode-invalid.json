@@ -1,0 +1,267 @@
+{
+  "fixture": "taxcode-invalid",
+  "description": "A pack whose tax code cannot mean anything is refused when a tenant is created from it (E_TAXCODE_INVALID), not when the first voucher is posted: an unknown `taxBase`, and `taxBase: none` without a tax account or with a mechanism other than `standard`.",
+  "covers": [
+    "F-TAX-010",
+    "F-PACK-RESOLVE"
+  ],
+  "setup": {
+    "modules": [
+      {
+        "formatVersion": "0.6",
+        "kind": "accounts",
+        "id": "mini-coa",
+        "version": "1.0",
+        "name": "mini",
+        "contributes": [
+          "accounts"
+        ],
+        "dependsOn": [],
+        "data": {
+          "accounts": [
+            {
+              "number": "120",
+              "name": "Bank",
+              "type": "asset",
+              "subtype": "bank"
+            },
+            {
+              "number": "150",
+              "name": "Tax in",
+              "type": "asset",
+              "subtype": "tax_in"
+            },
+            {
+              "number": "177",
+              "name": "Tax out",
+              "type": "liability",
+              "subtype": "tax_out"
+            }
+          ]
+        }
+      },
+      {
+        "formatVersion": "0.6",
+        "kind": "tax",
+        "id": "tax-base-unknown",
+        "version": "1.0",
+        "name": "tax-base-unknown",
+        "contributes": [
+          "taxCodes"
+        ],
+        "dependsOn": [
+          {
+            "kind": "accounts",
+            "id": "mini-coa"
+          }
+        ],
+        "data": {
+          "taxCodes": [
+            {
+              "code": "X",
+              "versions": [
+                {
+                  "validFrom": "2020-01-01",
+                  "validTo": null,
+                  "rate": "19.00",
+                  "reportingKey": "69",
+                  "taxAccount": "177",
+                  "taxBase": "netto"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "formatVersion": "0.6",
+        "kind": "tax",
+        "id": "tax-none-without-account",
+        "version": "1.0",
+        "name": "tax-none-without-account",
+        "contributes": [
+          "taxCodes"
+        ],
+        "dependsOn": [
+          {
+            "kind": "accounts",
+            "id": "mini-coa"
+          }
+        ],
+        "data": {
+          "taxCodes": [
+            {
+              "code": "X",
+              "versions": [
+                {
+                  "validFrom": "2020-01-01",
+                  "validTo": null,
+                  "rate": "19.00",
+                  "reportingKey": "69",
+                  "taxBase": "none"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "formatVersion": "0.6",
+        "kind": "tax",
+        "id": "tax-none-reverse-charge",
+        "version": "1.0",
+        "name": "tax-none-reverse-charge",
+        "contributes": [
+          "taxCodes"
+        ],
+        "dependsOn": [
+          {
+            "kind": "accounts",
+            "id": "mini-coa"
+          }
+        ],
+        "data": {
+          "taxCodes": [
+            {
+              "code": "X",
+              "versions": [
+                {
+                  "validFrom": "2020-01-01",
+                  "validTo": null,
+                  "rate": "19.00",
+                  "reportingKey": "69",
+                  "taxAccount": "177",
+                  "inputTaxAccount": "150",
+                  "mechanism": "reverse_charge",
+                  "taxBase": "none"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "manifests": [
+      {
+        "formatVersion": "0.6",
+        "id": "base-unknown",
+        "name": "base-unknown",
+        "version": "1.0",
+        "modules": [
+          {
+            "kind": "accounts",
+            "id": "mini-coa",
+            "version": "1.0"
+          },
+          {
+            "kind": "tax",
+            "id": "tax-base-unknown",
+            "version": "1.0"
+          }
+        ],
+        "taxCodes": [
+          "X"
+        ],
+        "packPolicy": {
+          "roundingMode": "halfUpAwayFromZero",
+          "taxRoundingGranularity": "perVoucher",
+          "currencyScale": 2
+        }
+      },
+      {
+        "formatVersion": "0.6",
+        "id": "none-without-account",
+        "name": "none-without-account",
+        "version": "1.0",
+        "modules": [
+          {
+            "kind": "accounts",
+            "id": "mini-coa",
+            "version": "1.0"
+          },
+          {
+            "kind": "tax",
+            "id": "tax-none-without-account",
+            "version": "1.0"
+          }
+        ],
+        "taxCodes": [
+          "X"
+        ],
+        "packPolicy": {
+          "roundingMode": "halfUpAwayFromZero",
+          "taxRoundingGranularity": "perVoucher",
+          "currencyScale": 2
+        }
+      },
+      {
+        "formatVersion": "0.6",
+        "id": "none-reverse-charge",
+        "name": "none-reverse-charge",
+        "version": "1.0",
+        "modules": [
+          {
+            "kind": "accounts",
+            "id": "mini-coa",
+            "version": "1.0"
+          },
+          {
+            "kind": "tax",
+            "id": "tax-none-reverse-charge",
+            "version": "1.0"
+          }
+        ],
+        "taxCodes": [
+          "X"
+        ],
+        "packPolicy": {
+          "roundingMode": "halfUpAwayFromZero",
+          "taxRoundingGranularity": "perVoucher",
+          "currencyScale": 2
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "op": "createTenant",
+      "input": {
+        "name": "X",
+        "baseCurrency": "EUR",
+        "pack": "base-unknown",
+        "firstFiscalYear": 2026
+      },
+      "expect": {
+        "comment": "A misspelled base would otherwise fall back to `net`: a wrong amount in the books instead of a refused pack.",
+        "error": "E_TAXCODE_INVALID"
+      }
+    },
+    {
+      "op": "createTenant",
+      "input": {
+        "name": "X",
+        "baseCurrency": "EUR",
+        "pack": "none-without-account",
+        "firstFiscalYear": 2026
+      },
+      "expect": {
+        "comment": "With `none` the amount is the tax. Without an account it has nowhere to go.",
+        "error": "E_TAXCODE_INVALID"
+      }
+    },
+    {
+      "op": "createTenant",
+      "input": {
+        "name": "X",
+        "baseCurrency": "EUR",
+        "pack": "none-reverse-charge",
+        "firstFiscalYear": 2026
+      },
+      "expect": {
+        "comment": "Reverse charge would book the same tax twice, `exempt` would drop it: `none` goes with `standard` only.",
+        "error": "E_TAXCODE_INVALID"
+      }
+    }
+  ],
+  "projections": []
+}

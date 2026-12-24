@@ -42,8 +42,8 @@ Aufgetaucht bei der Verifikation der beiden 2026-06-09-Steuer-Fixtures gegen die
 Aktuelle Lesart/Implementierung: eine Stornobuchung (`reverse`) wird dem VA-Zeitraum ihres **eigenen Buchungsdatums** zugeordnet (§ 17 Abs. 1 S. 7 UStG: Korrektur im Zeitraum, in dem die Änderung eintritt), nicht der Original-Leistungsperiode.
 Zu klären:
 - Trägt diese **pauschale** Regel auch dann, wenn das Storno eine **reine Fehlbuchung** rückgängig macht (Geschäft gab es nie / Rechnung war von Anfang an falsch)? Strenge Lesart: dann wäre die *ursprüngliche* (falsche) Voranmeldung der Original-Periode zu **berichtigen**, nicht eine Korrektur in der Folgeperiode.
-- Rolle von **§ 14c UStG** (unrichtiger / unberechtigter Steuerausweis) — eigener Korrekturzeitpunkt/-mechanismus?
-- Konsequenz fürs Datenmodell: Muss `reverse` den **Anlass** unterscheiden (echte Rückabwicklung vs. Fehlerberichtigung), oder ist eine einheitliche Behandlung vertretbar (ggf. mit dokumentierter Vereinfachung)? Was ist gängige Praxis (DATEV/Standardsoftware)?
+- Rolle von **§ 14c UStG** (unrichtiger / unberechtigter Steuerausweis) — eigener Korrekturzeitpunkt/-mechanismus? → Seit 2026-12-24 eigener Schlüssel ohne Bemessungsgrundlage (`USt14c`, Kz 69), Berichtigung über `reduction` im Zeitraum der Berichtigung.
+- Konsequenz fürs Datenmodell: Muss `reverse` den **Anlass** unterscheiden (echte Rückabwicklung vs. Fehlerberichtigung), oder ist eine einheitliche Behandlung vertretbar (ggf. mit dokumentierter Vereinfachung)? → `reverse` unterscheidet ihn seit 2026-12-24 (`taxPeriod`). Was ist gängige Praxis (DATEV/Standardsoftware)?
 
 **RQ-2 — Euro-Abrundung der Bemessungsgrundlage in der VA.** (Quelle: SPEC-010, `determinismus.md` Z. 40, Fixture `vat-return-cash-basis-rounding`.)
 Aktuelle Lesart/Implementierung: Bemessungsgrundlagen je Kennzahl auf **volle Euro abgerundet** (amtliche Konvention), Steuer centgenau.

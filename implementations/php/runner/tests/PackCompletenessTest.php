@@ -138,7 +138,10 @@ final class PackCompletenessTest extends TestCase
                     foreach (is_array($code['versions'] ?? null) ? $code['versions'] : [] as $version) {
                         if (
                             is_array($version)
+                            // `none`: there is no gross to fold the tax into, so the batch
+                            // posts it as it is.
                             && ($version['mechanism'] ?? 'standard') === 'standard'
+                            && ($version['taxBase'] ?? 'net') !== 'none'
                             && is_string($version['taxAccount'] ?? null)
                         ) {
                             $standardWithTax = true;

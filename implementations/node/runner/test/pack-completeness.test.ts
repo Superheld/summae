@@ -183,7 +183,11 @@ describe('pack completeness', () => {
           const versions = Array.isArray(code.versions) ? code.versions : [];
           const booksTax = versions.some(
             (version) =>
-              isRecord(version) && (version.mechanism ?? 'standard') === 'standard' && typeof version.taxAccount === 'string',
+              // `none`: there is no gross to fold the tax into, so the batch posts it as it is.
+              isRecord(version) &&
+              (version.mechanism ?? 'standard') === 'standard' &&
+              version.taxBase !== 'none' &&
+              typeof version.taxAccount === 'string',
           );
           if (booksTax && typeof code.datevBu !== 'string') {
             violations.push(`${name}: tax code "${typeof code.code === 'string' ? code.code : '?'}" books tax but carries no datevBu`);

@@ -1,0 +1,546 @@
+{
+  "fixture": "datev-compound-entries",
+  "description": "A DATEV row knows two accounts, one amount and one key, an entry any number of lines. What has to hold: the rows of an entry move every account by exactly what the entry moved it. The export put the first untagged line against every other whatever side they were on, so an entry with two debits credited one of them; it added the whole tax of a code to each line that carried it; under reverse charge it added both halves to the amount; and an entry of nothing but tax and its counterpart was left out.",
+  "covers": [
+    "F-IO-005"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "Fixture GmbH",
+      "baseCurrency": "EUR",
+      "taxProfile": {
+        "taxationMethod": "accrual"
+      }
+    },
+    "accounts": [
+      {
+        "number": "1200",
+        "name": "1200",
+        "type": "asset",
+        "subtype": "bank"
+      },
+      {
+        "number": "1600",
+        "name": "1600",
+        "type": "liability",
+        "subtype": "ap"
+      },
+      {
+        "number": "1400",
+        "name": "1400",
+        "type": "asset",
+        "subtype": "tax_in"
+      },
+      {
+        "number": "1776",
+        "name": "1776",
+        "type": "liability",
+        "subtype": "tax_out"
+      },
+      {
+        "number": "4900",
+        "name": "4900",
+        "type": "expense"
+      },
+      {
+        "number": "4950",
+        "name": "4950",
+        "type": "expense"
+      },
+      {
+        "number": "8400",
+        "name": "8400",
+        "type": "revenue"
+      },
+      {
+        "number": "8410",
+        "name": "8410",
+        "type": "revenue"
+      },
+      {
+        "number": "3500",
+        "name": "3500",
+        "type": "liability"
+      }
+    ],
+    "fiscalYears": [
+      {
+        "year": 2026,
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      }
+    ],
+    "vouchers": [],
+    "taxCodes": [
+      {
+        "code": "OUT",
+        "datevBu": "3",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "taxAccount": "1776",
+            "reportingKey": "81"
+          }
+        ]
+      },
+      {
+        "code": "RC",
+        "datevBu": "94",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "mechanism": "reverse_charge",
+            "taxAccount": "1776",
+            "reportingKey": "47",
+            "inputTaxAccount": "1400",
+            "inputReportingKey": "67",
+            "baseReportingKey": "46"
+          }
+        ]
+      },
+      {
+        "code": "RCNOKEY",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "mechanism": "reverse_charge",
+            "taxAccount": "1776",
+            "reportingKey": "85",
+            "inputTaxAccount": "1400",
+            "inputReportingKey": "67",
+            "baseReportingKey": "84"
+          }
+        ]
+      },
+      {
+        "code": "SHOWN",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "0.00",
+            "taxBase": "none",
+            "taxAccount": "1776",
+            "reportingKey": "69"
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "1",
+          "voucherDate": "2026-03-01"
+        },
+        "entryDate": "2026-03-01",
+        "text": "two debits, one credit",
+        "lines": [
+          {
+            "account": "4900",
+            "side": "debit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "4950",
+            "side": "debit",
+            "money": {
+              "amount": "50.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1200",
+            "side": "credit",
+            "money": {
+              "amount": "150.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "sequenceNumber": 1
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "2",
+          "voucherDate": "2026-03-02"
+        },
+        "entryDate": "2026-03-02",
+        "text": "two against two",
+        "lines": [
+          {
+            "account": "4900",
+            "side": "debit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "4950",
+            "side": "debit",
+            "money": {
+              "amount": "50.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "3500",
+            "side": "credit",
+            "money": {
+              "amount": "30.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1200",
+            "side": "credit",
+            "money": {
+              "amount": "120.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "sequenceNumber": 2
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "3",
+          "voucherDate": "2026-03-03"
+        },
+        "entryDate": "2026-03-03",
+        "text": "one code on two lines",
+        "taxCode": "OUT",
+        "direction": "output",
+        "counterAccount": "1200",
+        "netLines": [
+          {
+            "account": "8400",
+            "money": {
+              "amount": "66.67",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8410",
+            "money": {
+              "amount": "33.33",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "sequenceNumber": 3
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "4",
+          "voucherDate": "2026-03-04"
+        },
+        "entryDate": "2026-03-04",
+        "text": "reverse charge with a key",
+        "taxCode": "RC",
+        "direction": "input",
+        "counterAccount": "1600",
+        "netLines": [
+          {
+            "account": "4900",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "sequenceNumber": 4
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "5",
+          "voucherDate": "2026-03-05"
+        },
+        "entryDate": "2026-03-05",
+        "text": "reverse charge without one",
+        "taxCode": "RCNOKEY",
+        "direction": "input",
+        "counterAccount": "1600",
+        "netLines": [
+          {
+            "account": "4900",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "sequenceNumber": 5
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "6",
+          "voucherDate": "2026-03-06"
+        },
+        "entryDate": "2026-03-06",
+        "text": "tax without a base",
+        "taxCode": "SHOWN",
+        "direction": "output",
+        "counterAccount": "4900",
+        "netLines": [
+          {
+            "money": {
+              "amount": "112.15",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "sequenceNumber": 6
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "7",
+          "voucherDate": "2026-03-07"
+        },
+        "entryDate": "2026-03-07",
+        "text": "discount beside the payment",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "4900",
+            "side": "debit",
+            "money": {
+              "amount": "19.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8400",
+            "side": "credit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "OUT",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "100.00",
+                "currency": "EUR"
+              }
+            }
+          },
+          {
+            "account": "1776",
+            "side": "credit",
+            "money": {
+              "amount": "19.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "OUT",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "100.00",
+                "currency": "EUR"
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "sequenceNumber": 7
+          }
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "datevExport",
+      "params": {
+        "fiscalYear": 2026
+      },
+      "expect": {
+        "rows": [
+          {
+            "documentField1": "1",
+            "amount": "100.00",
+            "debitCredit": "S",
+            "account": "4900",
+            "contraAccount": "1200",
+            "buKey": null
+          },
+          {
+            "documentField1": "1",
+            "amount": "50.00",
+            "debitCredit": "S",
+            "account": "4950",
+            "contraAccount": "1200",
+            "buKey": null
+          },
+          {
+            "documentField1": "2",
+            "amount": "30.00",
+            "debitCredit": "S",
+            "account": "4900",
+            "contraAccount": "3500",
+            "buKey": null
+          },
+          {
+            "documentField1": "2",
+            "amount": "70.00",
+            "debitCredit": "S",
+            "account": "4900",
+            "contraAccount": "1200",
+            "buKey": null
+          },
+          {
+            "documentField1": "2",
+            "amount": "50.00",
+            "debitCredit": "S",
+            "account": "4950",
+            "contraAccount": "1200",
+            "buKey": null
+          },
+          {
+            "documentField1": "3",
+            "amount": "79.34",
+            "debitCredit": "S",
+            "account": "1200",
+            "contraAccount": "8400",
+            "buKey": "3"
+          },
+          {
+            "documentField1": "3",
+            "amount": "39.66",
+            "debitCredit": "S",
+            "account": "1200",
+            "contraAccount": "8410",
+            "buKey": "3"
+          },
+          {
+            "documentField1": "4",
+            "amount": "1000.00",
+            "debitCredit": "H",
+            "account": "1600",
+            "contraAccount": "4900",
+            "buKey": "94"
+          },
+          {
+            "documentField1": "5",
+            "amount": "1000.00",
+            "debitCredit": "H",
+            "account": "1600",
+            "contraAccount": "4900",
+            "buKey": null
+          },
+          {
+            "documentField1": "5",
+            "amount": "190.00",
+            "debitCredit": "H",
+            "account": "1776",
+            "contraAccount": "1400",
+            "buKey": null
+          },
+          {
+            "documentField1": "6",
+            "amount": "112.15",
+            "debitCredit": "S",
+            "account": "4900",
+            "contraAccount": "1776",
+            "buKey": null
+          },
+          {
+            "documentField1": "7",
+            "amount": "100.00",
+            "debitCredit": "S",
+            "account": "1200",
+            "contraAccount": "8400",
+            "buKey": "3"
+          },
+          {
+            "documentField1": "7",
+            "amount": "19.00",
+            "debitCredit": "S",
+            "account": "4900",
+            "contraAccount": "8400",
+            "buKey": "3"
+          }
+        ]
+      }
+    }
+  ]
+}

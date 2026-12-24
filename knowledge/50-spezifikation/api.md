@@ -112,6 +112,8 @@ Alle: Zeitraum/Stichtag + Optionen rein → strukturierte Daten raus. Kein Zusta
 
 Mischbelege: `expandTax` akzeptiert den Steuercode **je Position** (`netLines[].taxCode`, globaler `taxCode` als Default); Rundung weiterhin pro Beleg *je Steuersatz*.
 
+Schlüssel **ohne Bemessungsgrundlage** (`taxBase: none`): der Betrag der Position *ist* die Steuer. `account` darf fehlen (es steht im Schlüssel); ein anderes Konto ist `E_INPUT_INVALID`. **Kleinunternehmer:** keine Steuerzeilen auf eigene Umsätze; Steuer, die er selbst schuldet (Reverse Charge, `none` mit `direction: output`), wird gebucht, bei Reverse Charge mit Zusatzzeile je Position, weil sie nicht abziehbar ist. `none` mit `direction: input` ist für ihn `E_INPUT_INVALID`.
+
 ### v0.4-Ergänzungen (Buchhalter- + StB-Review)
 
 - **`expandTax` wählt die Regelversion nach dem Leistungsdatum** (`serviceDate`, Fallback voucherDate) — § 27 UStG. `vatReturn` ordnet bei Soll-Versteuerung nach Leistungsdatum zu.
@@ -127,7 +129,7 @@ Mischbelege: `expandTax` akzeptiert den Steuercode **je Position** (`netLines[].
 
 | Operation | Eingabe → Ergebnis | Fehler |
 |---|---|---|
-| `expandTax` | Belegdaten + taxCode + Datum + TaxProfile → vollständige Positionserweiterung | `E_TAXCODE_UNKNOWN`, `E_TAXCODE_NO_VALID_VERSION` |
+| `expandTax` | Belegdaten + taxCode + Datum + TaxProfile → vollständige Positionserweiterung | `E_TAXCODE_UNKNOWN`, `E_TAXCODE_NO_VALID_VERSION`, `E_INPUT_INVALID` |
 | `setTaxProfile` | Versteuerungsart/KU-Status mit `validFrom` → TaxProfile | `E_PROFILE_RETROACTIVE_CONFLICT` |
 | `adjustInputTax` | `originalInputTax` + `originalSharePercent` + `currentSharePercent` + `assetKind` + `reason` + `date` → gebuchte Vorsteuerkorrektur `{due, amount, correctionYears, sharePointsChanged, reportingKey, entryId}` (§ 15a UStG). **Expansion, keine Projektion:** sie liest kein Journal — jede Eingabe kommt von außen — und bucht die Korrektur, statt eine Zahl zurückzugeben | `E_PACK_INCOHERENT` (das Pack kennt diese `assetKind` nicht — nie ein Default, fünf Jahre statt zehn halbieren jede Korrektur), `E_ACCOUNT_UNKNOWN`, `E_INPUT_INVALID` |
 

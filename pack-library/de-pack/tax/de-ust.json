@@ -2,8 +2,8 @@
   "formatVersion": "0.6",
   "id": "de-ust",
   "kind": "tax",
-  "version": "2026.4",
-  "name": "Umsatzsteuer Deutschland (Regelsatz 19 %, ermäßigt 7 %, §13b, ig. Lieferung, ig. Erwerb, Ausfuhr, Wertabgabe)",
+  "version": "2026.5",
+  "name": "Umsatzsteuer Deutschland (Regelsatz 19 %, ermäßigt 7 %, §13b, ig. Lieferung, ig. Erwerb, Ausfuhr, Wertabgabe, Einfuhrumsatzsteuer, § 14c)",
   "contributes": [
     "taxCodes"
   ],
@@ -152,6 +152,50 @@
             "rate": "0.00",
             "mechanism": "exempt",
             "reportingKey": "43"
+          }
+        ]
+      },
+      {
+        "code": "RC13b2",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "mechanism": "reverse_charge",
+            "taxAccount": "3100",
+            "reportingKey": "85",
+            "inputTaxAccount": "1500",
+            "inputReportingKey": "67",
+            "baseReportingKey": "84"
+          }
+        ]
+      },
+      {
+        "code": "EUSt",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "0.00",
+            "taxBase": "none",
+            "mechanism": "standard",
+            "taxAccount": "1500",
+            "reportingKey": "62"
+          }
+        ]
+      },
+      {
+        "code": "USt14c",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "0.00",
+            "taxBase": "none",
+            "mechanism": "standard",
+            "taxAccount": "3100",
+            "reportingKey": "69"
           }
         ]
       }

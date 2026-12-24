@@ -138,6 +138,7 @@ nicht obendrauf — deshalb bleiben Skonto- und Forderungsverlustfälle gültig.
 |---|---|---|
 | `E_TAXCODE_UNKNOWN` | Steuerschlüssel nicht definiert | tax-expansion |
 | `E_TAXCODE_NO_VALID_VERSION` | keine Regelversion zum Belegdatum gültig | tax-expansion |
+| `E_TAXCODE_INVALID` | Steuerschlüssel eines Packs ist in sich unmöglich: unbekannte `taxBase`; `taxBase: none` ohne Steuerkonto oder mit einem anderen Mechanismus als `standard`; `inclusive` mit Satz -100. Geworfen seit 0.15.1, im Katalog seit 0.20 (IMPL-071) | taxcode-invalid |
 | `E_PROFILE_RETROACTIVE_CONFLICT` | Profiländerung in festgeschriebenen Zeitraum | small-business-switch |
 | `E_PROFILE_UNKNOWN` | Mandanten-Profil nicht vorhanden (createTenant) | create-tenant-profile |
 

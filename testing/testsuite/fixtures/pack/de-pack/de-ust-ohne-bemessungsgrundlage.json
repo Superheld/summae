@@ -1,0 +1,198 @@
+{
+  "fixture": "de-ust-ohne-bemessungsgrundlage",
+  "description": "The `de` pack's tax without a base, and the second reverse-charge line of the return. `USt14c` (§ 14c UStG, Kz 69): an invoice shows 190.00 where 77.85 was owed (gross 1190.00 at 7 %); the excess of 112.15 is owed because it was shown, and is cost. `EUSt` (Kz 62): import VAT from the customs notice. `RC13b2` (§ 13b Abs. 2 UStG, Kz 84/85): services of a supplier outside the EU, which the return keeps apart from those of an EU supplier (Kz 46/47). Paid at once, so the pack default (cash method) declares them in the same quarter. Keys as in the official form USt 1 A 2026.",
+  "covers": [
+    "F-TAX-005",
+    "F-TAX-006",
+    "F-TAX-010"
+  ],
+  "setup": {},
+  "steps": [
+    {
+      "op": "createTenant",
+      "input": {
+        "name": "Import GmbH",
+        "baseCurrency": "EUR",
+        "pack": "de",
+        "firstFiscalYear": 2026
+      },
+      "expect": {
+        "result": {
+          "id": "$T1",
+          "pack": {
+            "id": "de"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "AR-1",
+          "voucherDate": "2026-04-10"
+        },
+        "entryDate": "2026-04-10",
+        "text": "AR-1",
+        "taxCode": "USt7",
+        "direction": "output",
+        "counterAccount": "1200",
+        "netLines": [
+          {
+            "account": "4010",
+            "money": {
+              "amount": "1112.15",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "1190.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "AR-1-14c",
+          "voucherDate": "2026-04-10"
+        },
+        "entryDate": "2026-04-10",
+        "text": "AR-1-14c",
+        "taxCode": "USt14c",
+        "direction": "output",
+        "counterAccount": "6000",
+        "netLines": [
+          {
+            "money": {
+              "amount": "112.15",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "112.15",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "ZOLL-1",
+          "voucherDate": "2026-05-04"
+        },
+        "entryDate": "2026-05-04",
+        "text": "ZOLL-1",
+        "taxCode": "EUSt",
+        "direction": "input",
+        "counterAccount": "1200",
+        "netLines": [
+          {
+            "money": {
+              "amount": "380.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "380.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "ER-US-1",
+          "voucherDate": "2026-05-20"
+        },
+        "entryDate": "2026-05-20",
+        "text": "ER-US-1",
+        "taxCode": "RC13b2",
+        "direction": "input",
+        "counterAccount": "1200",
+        "netLines": [
+          {
+            "account": "6000",
+            "money": {
+              "amount": "200.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "200.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "vatReturn",
+      "params": {
+        "tenant": "$T1",
+        "year": 2026,
+        "quarter": 2
+      },
+      "expect": {
+        "keys": {
+          "62": {
+            "base": "0.00",
+            "tax": "380.00"
+          },
+          "67": {
+            "base": "200.00",
+            "tax": "38.00"
+          },
+          "69": {
+            "base": "0.00",
+            "tax": "112.15"
+          },
+          "84": {
+            "base": "200.00",
+            "tax": "0.00"
+          },
+          "85": {
+            "base": "200.00",
+            "tax": "38.00"
+          },
+          "86": {
+            "base": "1112.00",
+            "tax": "77.85"
+          }
+        },
+        "payload": {
+          "amount": "-190.00",
+          "currency": "EUR"
+        },
+        "gapWarnings": []
+      }
+    }
+  ]
+}

@@ -229,3 +229,10 @@ gdpdu-dimensions
 reversal-tax-period
 reversal-tax-period-cash-basis
 reversal-tax-period-ec-sales-list
+tax-without-base
+reverse-charge-reduction
+small-business-tax-owed
+datev-compound-entries
+de-ust-ohne-bemessungsgrundlage
+taxcode-invalid
+resolver-policy-not-implemented

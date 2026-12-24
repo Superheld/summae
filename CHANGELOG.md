@@ -39,8 +39,26 @@ of the reversed entry, which is right when that entry was a mistake and the retu
 to be corrected. Exported as `journalEntry.taxPeriod`, and as a column of the Z3 carrier's
 `journal.csv` when a line has it.
 
+### Tax that has no base, and tax a small business owes
+
+- **`taxBase: "none"`**: the amount handed in *is* the tax. The `de` pack (2026.18) uses it for two new
+  codes: **`USt14c`**, tax shown on an invoice and not owed otherwise (Kz 69), and **`EUSt`**, import VAT
+  (Kz 62). A third one, **`RC13b2`**, declares services of suppliers outside the EU under Kz 84/85;
+  `RC13b` is for EU suppliers (Kz 46/47). Existing books get them with `summae pack upgrade`.
+- **A small business books the tax it owes itself** (IMPL-067): under reverse charge it was missing
+  altogether. It counts as cost, because it cannot be deducted.
+
 ### Fixed
 
+- **The DATEV batch put lines on the wrong side** (IMPL-070). An entry with two debits and one credit was
+  exported with one of the debits as a credit, reverse charge with both tax halves in the amount, and a
+  tax code on several lines with the whole tax on each. **Export batches with such entries again.** One
+  entry can become more rows than before.
+- **`reduction` under reverse charge** booked the tax a second time instead of taking it back (IMPL-068).
+- **Pack `de` 2026.16 is back** (IMPL-069). 0.19.0 did not contain it, and books pinned to it could not be
+  opened.
+- **`E_TAXCODE_INVALID`** has a catalogue entry and an exit code (IMPL-071).
+- **`roundingMode: "halfEven"` is refused** (IMPL-072). It was accepted and ignored.
 - **Laravel: `php artisan migrate` now updates existing installations** (IMPL-065). The package had a
   single migration, so tables and columns added since 0.9 never reached a database that existed
   already. Run it after updating.

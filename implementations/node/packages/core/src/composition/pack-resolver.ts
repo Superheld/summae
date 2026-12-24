@@ -31,7 +31,8 @@ const ASSET_ACCOUNT_KEYS = [
   'disposalProceedsAccount',
   'disposalLossAccount',
 ] as const;
-const ROUNDING_MODES = ['halfUpAwayFromZero', 'halfEven'];
+/** One entry, because the core has one way of rounding. A mode nobody implements is refused, not ignored. */
+const ROUNDING_MODES = ['halfUpAwayFromZero'];
 const TAX_GRANULARITIES = ['perVoucher', 'perLine'];
 
 export interface ModuleRef {
@@ -174,12 +175,14 @@ function contentDigest(resolvedPack: Omit<ResolvedPack, 'contentDigest'>): strin
  */
 export function resolvePack(manifest: PackManifest, moduleSource: PackModule[]): ResolvedPack {
   // 1. Effective module list: apply overrides (remove/replace) in array order.
-  const effective: ModuleRef[] = manifest.modules.map((m) => ({ ...m }));
+  // The types describe a well-formed pack; what arrives is whatever stood in somebody's file.
+  const effective: ModuleRef[] = (Array.isArray(manifest.modules) ? manifest.modules : []).map((m) => ({ ...m }));
   for (const ov of manifest.overrides ?? []) {
-    const idx = effective.findIndex((m) => m.kind === ov.ref.kind && m.id === ov.ref.id);
+    const target: Partial<ModuleRef> = isRecord(ov.ref) ? ov.ref : {};
+    const idx = effective.findIndex((m) => m.kind === target.kind && m.id === target.id);
     if (idx < 0) {
       // Override targets nothing (also: a second remove/replace on the same ref).
-      throw new DomainError('E_PACK_INCOHERENT', `Override does not match: ${refKey(ov.ref.kind, ov.ref.id)}`);
+      throw new DomainError('E_PACK_INCOHERENT', `Override does not match: ${refKey(target.kind ?? '', target.id ?? '')}`);
     }
     if (ov.op === 'remove') {
       effective.splice(idx, 1);
@@ -201,7 +204,8 @@ export function resolvePack(manifest: PackManifest, moduleSource: PackModule[]):
       throw new DomainError('E_PACK_UNRESOLVED_REF', `Module not found: ${refKey(ref.kind, ref.id)}`);
     }
     candidates.sort((a, b) => byVersion(a.version, b.version));
-    resolved.push(candidates[candidates.length - 1]!);
+    const chosen = candidates[candidates.length - 1]!;
+    resolved.push(isRecord(chosen.data) ? chosen : { ...chosen, data: {} });
   }
 
   // unknown kind → INCOHERENT
@@ -459,9 +463,10 @@ export function resolvePack(manifest: PackManifest, moduleSource: PackModule[]):
   }
 
   // 6. packPolicy: manifest copy == resolved policy module + value ranges.
-  const effectivePolicy = packPolicyModule ?? manifest.packPolicy;
+  const manifestPolicy = isRecord(manifest.packPolicy) ? manifest.packPolicy : {};
+  const effectivePolicy = packPolicyModule ?? manifestPolicy;
   validatePolicyValues(effectivePolicy);
-  if (packPolicyModule !== null && !samePolicy(manifest.packPolicy, packPolicyModule)) {
+  if (packPolicyModule !== null && !samePolicy(manifestPolicy, packPolicyModule)) {
     throw new DomainError('E_POLICY_INVALID', 'Manifest packPolicy deviates from the policy module');
   }
 

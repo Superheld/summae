@@ -162,7 +162,7 @@ stiller Effekt.
 
 | Feld | Typ | Default (= DE) | Bedeutung |
 |---|---|---|---|
-| `roundingMode` | Enum `halfUpAwayFromZero` \| `halfEven` | `halfUpAwayFromZero` | Modus **jeder** Rundung auf Währungsskala (`expandTax`, `allocate`-Teilrundung *vor* Largest-Remainder, anteilige Steuer, AfA-Raten, Projektions-Endwerte). Wirkt **nicht** auf ungerundete Zwischenwerte (≥ 6 Stellen) noch auf die DE-VA-Volle-Euro-Abrundung (Mapping-Konvention). |
+| `roundingMode` | Enum `halfUpAwayFromZero` (bis 0.10 stand hier auch `halfEven`; keine Engine hat es je gerechnet, ein Pack bekam still kaufmännische Rundung. Seit 0.11 → `E_POLICY_INVALID`, IMPL-072) | `halfUpAwayFromZero` | Modus **jeder** Rundung auf Währungsskala (`expandTax`, `allocate`-Teilrundung *vor* Largest-Remainder, anteilige Steuer, AfA-Raten, Projektions-Endwerte). Wirkt **nicht** auf ungerundete Zwischenwerte (≥ 6 Stellen) noch auf die DE-VA-Volle-Euro-Abrundung (Mapping-Konvention). |
 | `taxRoundingGranularity` | Enum `perVoucher` \| `perLine` | `perVoucher` | Nur `expandTax`: `perVoucher` = eine Steuerzeile je Steuersatz, `baseMoney` = Satz-Summe; `perLine` = eine Steuerzeile je Basisposition. Projektionen lesen `taxTag`, rechnen nicht neu — Granularität für sie irrelevant. |
 | `currencyScale` | Integer 0–4 | `2` (EUR) | Exakte Stellenzahl aller `money.amount` + Zielskala jeder Endwert-Rundung. Für ISO-Währungen MUSS der Wert dem ISO-4217-Exponenten entsprechen; für nicht-ISO-Codes (Test-Pack) ist die Deklaration die einzige Quelle. |
 
@@ -378,6 +378,8 @@ Struktur, nur in den Modul-Umschlag gelegt — keine erfundenen Felder):**
   die Steuer; die Basis entsteht durch Subtraktion, weil in einem Brutto-Regime der Brutto die
   Tatsache ist und die Aufteilung die Rechnung. Bei mehreren Zeilen eines Codes wird die
   Gruppenbasis per **Largest Remainder** auf die Zeilen verteilt statt je Zeile neu gerechnet.
+  Seit 0.11 auch `none`: der übergebene Betrag **ist** die Steuer, eine Basis gibt es nicht (Tag:
+  `baseMoney` 0). Verlangt `taxAccount` und `mechanism: standard`, sonst `E_TAXCODE_INVALID`.
   Anders als `mechanism` ist `taxBase` ein **geschlossenes Enum**: ein unbekannter Wert wird mit
   `E_TAXCODE_INVALID` abgelehnt, nicht auf `net` zurückgefallen — eine verschriebene Basis wäre eine
   falsche Zahl in den Büchern, kein fehlendes Feature.

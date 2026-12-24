@@ -114,6 +114,7 @@ const CODES: readonly string[] = [
   // repeating the same call unchanged is the right answer — which a script must be able to tell from
   // all the others, where it never is.
   'E_WRITE_CONFLICT',
+  'E_TAXCODE_INVALID',
 ];
 
 export function exitCodeFor(errorCode: string): number {

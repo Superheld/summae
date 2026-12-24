@@ -32,7 +32,8 @@ final class PackResolver
         'disposalProceedsAccount',
         'disposalLossAccount',
     ];
-    private const array ROUNDING_MODES = ['halfUpAwayFromZero', 'halfEven'];
+    /** One entry, because the core has one way of rounding. A mode nobody implements is refused, not ignored. */
+    private const array ROUNDING_MODES = ['halfUpAwayFromZero'];
     private const array TAX_GRANULARITIES = ['perVoucher', 'perLine'];
 
     /**
