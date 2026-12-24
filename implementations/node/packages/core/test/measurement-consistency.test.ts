@@ -41,6 +41,7 @@ function costingRun(year: number, period: number, status: string, components: Co
     components === null
       ? null
       : { total: '0.00', components: components.map((component) => ({ ...component, amount: '0.00' })) },
+    null,
   );
 }
 

@@ -15,6 +15,7 @@ Das zentrale Aggregat — die KLR arbeitet periodenweise, und die Konsistenz ein
 ### 2. `ReconciliationRule`-Satz (Abgrenzungsregeln — der ACL)
 
 - Regeln je Fibu-Konto: übernehmen / nicht übernehmen (neutraler Aufwand) / ersetzen (Anders-Kosten: kalk. AfA statt Bilanz-AfA) / hinzufügen (Zusatzkosten: kalk. Unternehmerlohn, kalk. Zinsen, kalk. Miete, Wagnisse).
+- **Gebaut 2026-12-24** als `setReconciliationRules` + `reconciliationBridge`: `exclude`, `replace`, `add`; übernehmen ist der Fall ohne Regel. Ein Rechnungskreis: die Regeln gehören zum Lauf, nicht zu einem zweiten Journal (`docs/proposals/open-decisions.md` §4).
 - **Invariante:** Überleitung ist beidseitig abstimmbar — Ergebnis Fibu ↔ Betriebsergebnis als explizite Rechnung (die klassische Abstimmbrücke). Genau das macht den ACL prüfbar.
 
 ### 3. `AllocationScheme` (Umlageschema)
@@ -29,7 +30,7 @@ Das zentrale Aggregat — die KLR arbeitet periodenweise, und die Konsistenz ein
 ## Projektionen
 
 - **BAB** (Betriebsabrechnungsbogen): Matrix Kostenarten × Kostenstellen eines released Laufs.
-- **Kostenträgerrechnung / Kalkulation:** Zuschlagskalkulation über die Kalkulationssätze des Laufs; Deckungsbeitragsrechnung (variabel/fix aus CostType).
+- **Kostenträgerrechnung / Kalkulation** (gestrichen 2026-12-24, gehört in die App: sie braucht Mengen und Produkte): Zuschlagskalkulation über die Kalkulationssätze des Laufs; Deckungsbeitragsrechnung (variabel/fix aus CostType).
 - **Abstimmbrücke:** Fibu-Ergebnis → Betriebsergebnis (der ACL als Bericht).
 
 ## Domain Events

@@ -67,7 +67,8 @@ freigegebene Lauf gerechnet wurde und wo sie wechselt — **meldet**, verweigert
 Vorschrift die begründete Abweichung erlaubt) · `openItems` (OP-Liste) ·
 `overheadRates` (Kalkulationssätze) · `partners` (Geschäftspartner mit Stammdaten) · `personalData` (alles über eine Person, Art. 15 DSGVO) · `receivablesValuation` (wie die Forderungen bewertet wurden) · `personalDataDescription` (wo vom Betreiber gelieferter
 Freitext sitzt, inkl. der tatsächlich belegten `address`-Schlüssel — Art. 30 DSGVO) ·
-`productionCost` (Herstellungskosten) · `provisionRegister` (welche Rückstellungen bestehen, wofür,
+`productionCost` (Herstellungskosten) · `reconciliationBridge` (Abstimmbrücke: vom Ergebnis der Bücher zum Betriebsergebnis) ·
+`provisionRegister` (welche Rückstellungen bestehen, wofür,
 und was mit ihnen geschah — die Bewegungsliste, die ein saldiertes Konto nicht zeigen kann) ·
 `systemDescription` (technische Systembeschreibung) · `tenantConfiguration` (womit dieser Mandant
 aufgesetzt ist) · `trialBalance` (SuSa) ·
@@ -307,15 +308,24 @@ im Manifest.
 
 ## Costing
 
-`setAllocationScheme` · `runCosting(period)` → Version (draft) · `releaseCosting(runId)` ·
+`setAllocationScheme` · `setReconciliationRules` · `runCosting(period)` → Version (draft) · `releaseCosting(runId)` ·
 Projektionen: `costingRuns` (welche Läufe es gibt — der Weg zu einer `runId`), `costAllocationSheet`
 (BAB), `overheadRates` (Zuschlagssätze), `productionCost` (Herstellungskosten § 255 Abs. 2 HGB).
 
-> **Noch nicht gebaut, hier als Zielzustand:** `setReconciliationRules` und die Projektionen
-> `reconciliationBridge` (Abstimmbrücke, F-KLR-002) und `costObjectReport`. Sie standen bis
-> 2026-08-24 ohne Kennzeichnung in dieser Zeile, während die drei tatsächlich gebauten Projektionen
-> fehlten — eine Spec, die vorhandene Fähigkeiten verschweigt und abwesende nennt, ist in beide
-> Richtungen unbrauchbar.
+`setReconciliationRules` (Abgrenzungsrechnung, F-KLR-002/F-KLR-005): `rules` ersetzt den ganzen Satz.
+Ohne Regel ist Aufwand gleich Kosten (übernehmen). `exclude` nimmt neutrale Konten heraus, `replace` zählt
+einen anderen Betrag als den gebuchten (Anderskosten), `add` zählt einen, den die Bücher nicht haben
+(Zusatzkosten). Beträge gelten je Periode und Kostenstelle und kommen vom Aufrufer; der Kern rechnet keine
+kalkulatorischen Zinsen aus. `validFrom`/`validTo` einschließlich, maßgeblich ist der erste Tag der Periode.
+Die Regeln wirken beim `runCosting` und frieren mit dem Lauf ein; ins Journal kommt nichts, und die
+Herstellungskosten werden aus den gebuchten Beträgen gerechnet, nötigenfalls mit einer eigenen Umlage.
+→ `E_RECONCILIATION_RULE_INVALID`, `E_ACCOUNT_UNKNOWN`. `reconciliationBridge(runId)` ist die
+Abstimmbrücke: Ergebnis der Bücher, je Regel ein Posten mit `effect`, Betriebsergebnis; beide Enden kommen
+unabhängig voneinander aus den Buchungen.
+
+> `costObjectReport` stand hier bis 2026-12-24 als Zielzustand und ist gestrichen: eine
+> Kostenträgerrechnung braucht Mengen und Produkte, und die hat die einbettende App
+> (`docs/proposals/library-boundary.md`). Die Zuschlagssätze dafür liefert `overheadRates`.
 
 ## Anwendungsschicht-Komposition (Teil der Spec!)
 

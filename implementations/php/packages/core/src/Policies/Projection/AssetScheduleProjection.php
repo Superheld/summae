@@ -104,7 +104,8 @@ final readonly class AssetScheduleProjection
             }
         }
 
-        $accounts = array_keys($byAccount);
+        // A string again: "1500" is an int as soon as it is an array key.
+        $accounts = array_map(strval(...), array_keys($byAccount));
         usort($accounts, StringOrder::compare(...));
 
         $groups = [];

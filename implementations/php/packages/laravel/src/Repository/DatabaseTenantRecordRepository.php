@@ -49,6 +49,7 @@ final readonly class DatabaseTenantRecordRepository implements TenantRecordRepos
                 'dimensionTypes' => self::typeList($config['dimensionTypes'] ?? null),
                 'dimensionValues' => self::valueList($config['dimensionValues'] ?? null),
                 'allocationScheme' => self::block($config['allocationScheme'] ?? null),
+                'reconciliationRules' => is_array($config['reconciliationRules'] ?? null) ? array_values($config['reconciliationRules']) : [],
                 'mappings' => self::mappingList($config['mappings'] ?? null),
                 'entityProfile' => self::entityProfile($config['entityProfile'] ?? null),
             ],

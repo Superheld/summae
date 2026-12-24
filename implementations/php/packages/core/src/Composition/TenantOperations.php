@@ -152,6 +152,7 @@ final readonly class TenantOperations
             'bookSpecialDepreciation' => $tenant->assetService->bookSpecialDepreciation($input),
             'reportAssetUsage' => $tenant->assetService->reportAssetUsage($input),
             'allocate' => $this->allocate($input),
+            'setReconciliationRules' => $tenant->costing->setReconciliationRules($input),
             'setAllocationScheme' => $tenant->costing->setAllocationScheme($input),
             'runCosting' => [
                 'runId' => ($run = $tenant->costing->run($input))->id->value,
@@ -278,6 +279,7 @@ final readonly class TenantOperations
                 $tenant->tax->profile()->jsonSerialize(),
                 $tenant->ledger->dimensionRegistry(),
                 $tenant->costing->allocationScheme(),
+                $tenant->costing->reconciliationRules(),
                 $tenant->mappings,
                 $tenant->resultAppropriation->offeredTargets(),
                 $tenant->legalForms->declared(),
@@ -295,6 +297,7 @@ final readonly class TenantOperations
                 $tenant->assetService->leavesAccountOn(...),
             ))->compute($params),
             'costingRuns' => (new CostingRunsProjection($tenant->costingRuns))->compute($params),
+            'reconciliationBridge' => $tenant->costing->reconciliationBridge($params),
             'costAllocationSheet' => $tenant->costing->costAllocationSheet($params),
             'overheadRates' => $tenant->costing->overheadRates($params),
             'productionCost' => $tenant->costing->productionCost($params),

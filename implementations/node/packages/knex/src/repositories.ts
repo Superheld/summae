@@ -15,6 +15,7 @@ import {
   compareStrings,
   CostingRun,
   type CostingRunRepository,
+  type Reconciliation,
   InventoryValuation,
   ReceivablesValuation,
   type AllowanceRow,
@@ -598,6 +599,7 @@ export class DatabaseCostingRunRepository implements CostingRunRepository {
       Array.isArray(data.rates) ? (data.rates as OverheadRate[]) : [],
       Array.isArray(data.rateWarnings) ? (data.rateWarnings as RateWarning[]) : [],
       H.isRecord(data.productionCost) ? (data.productionCost as unknown as ProductionCostResult) : null,
+      H.isRecord(data.reconciliation) ? (data.reconciliation as unknown as Reconciliation) : null,
     );
   }
 
@@ -1305,6 +1307,7 @@ export class DatabaseTenantRecordRepository implements TenantRecordRepository {
           ? (config.dimensionValues.filter(H.isRecord) as Array<{ typeCode: string; code: string }>)
           : [],
         allocationScheme: H.isRecord(config.allocationScheme) ? config.allocationScheme : null,
+        reconciliationRules: Array.isArray(config.reconciliationRules) ? config.reconciliationRules : [],
         mappings: Array.isArray(config.mappings) ? config.mappings.filter(H.isRecord) : [],
         // Read leniently on purpose (F-CORE-039): the books outlive a pack version, so a form the
         // current pack no longer declares comes back as it was stored and simply stops resolving to

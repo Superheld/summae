@@ -642,6 +642,12 @@ Schätzungsänderung.
 Steuer in den Meldezeitraum der stornierten Buchung gehört. Fehlt das Feld, gilt wie bisher das
 Datum der Stornobuchung. Gespeichert in der neuen Spalte `tax_period` von `summae_journal_entries`.
 
+**`tenantConfiguration.reconciliationRules`** (optional): die Abstimmregeln, wie `setReconciliationRules` sie
+annimmt. **`costingRun.reconciliation`** (optional, sonst `null`): was sie in diesem Lauf bewirkt haben —
+`financial` und `costing` als die beiden Enden, je Regel ein Eintrag in `adjustments`, `costCenters` mit dem
+Anteil aus den Büchern und dem kalkulatorischen. Eingefroren wie `rates` und `productionCost`. Ein Lauf von
+vorher hat das Feld nicht, und `reconciliationBridge` verlangt dann einen neuen.
+
 **`assetState.transfers`** (optional): Umgliederungen auf ein anderes Anlagekonto (F-CORE-058), je mit
 `date`, `from`, `to`, `entryId` (`null`, wenn kein Buchwert mehr zu buchen war) und
 `depreciationsBefore`: so viele Abschreibungen lagen davor und stehen damit noch auf dem alten Konto.

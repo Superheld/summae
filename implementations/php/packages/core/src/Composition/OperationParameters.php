@@ -584,6 +584,33 @@ final class OperationParameters
             'voucherId' => [ 'type' => 'string' ],
             'actor' => [ 'type' => 'string' ],
         ],
+        'setReconciliationRules' => [
+            'rules' => [
+                'type' => 'array',
+                'required' => true,
+                'element' => [
+                    'type' => 'object',
+                    'fields' => [
+                        'kind' => [ 'type' => 'string', 'required' => true ],
+                        'costType' => [ 'type' => 'string', 'required' => true ],
+                        'accounts' => [ 'type' => 'array', 'element' => [ 'type' => 'string' ] ],
+                        'amounts' => [
+                            'type' => 'array',
+                            'element' => [
+                                'type' => 'object',
+                                'fields' => [
+                                    'costCenter' => [ 'type' => 'string', 'required' => true ],
+                                    'money' => [ 'type' => 'money', 'required' => true ],
+                                ],
+                            ],
+                        ],
+                        'validFrom' => [ 'type' => 'date' ],
+                        'validTo' => [ 'type' => 'date' ],
+                    ],
+                ],
+            ],
+            'actor' => [ 'type' => 'string' ],
+        ],
         'setAllocationScheme' => [
             'method' => [ 'type' => 'string' ],
             'steps' => [

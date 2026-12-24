@@ -20,6 +20,7 @@ namespace Summae\Core\Composition;
  *   dimensionTypes: list<array{code: string}>,
  *   dimensionValues: list<array{typeCode: string, code: string}>,
  *   allocationScheme: array<string, mixed>|null,
+ *   reconciliationRules: list<mixed>,
  *   mappings: list<array<string, mixed>>,
  *   entityProfile: array{legalForm: string, sizeClass: string|null}|null,
  * }
@@ -51,6 +52,7 @@ final class TenantRecord
             'dimensionTypes' => [],
             'dimensionValues' => [],
             'allocationScheme' => null,
+            'reconciliationRules' => [],
             'mappings' => [],
             'entityProfile' => null,
         ];

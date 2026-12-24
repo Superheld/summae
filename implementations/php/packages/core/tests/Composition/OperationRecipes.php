@@ -186,6 +186,7 @@ trait OperationRecipes
         yield 'setTaxProfile' => ['setTaxProfile', 'taxProfile', 'changed'];
         yield 'setEntityProfile' => ['setEntityProfile', 'entityProfile', 'changed'];
         yield 'importMapping' => ['importMapping', 'mapping', 'imported'];
+        yield 'setReconciliationRules' => ['setReconciliationRules', 'reconciliationRules', 'changed'];
         yield 'setAllocationScheme' => ['setAllocationScheme', 'allocationScheme', 'changed'];
         // --- partners --------------------------------------------------------
         yield 'createPartner' => ['createPartner', 'partner', 'created'];
@@ -400,6 +401,15 @@ trait OperationRecipes
                 ]]);
 
                 return;
+            case 'setReconciliationRules':
+                $ops->execute('setReconciliationRules', ['rules' => [[
+                    'kind' => 'add',
+                    'costType' => 'ownerSalary',
+                    'amounts' => [['costCenter' => 'K1', 'money' => ['amount' => '100.00', 'currency' => 'EUR']]],
+                ]]]);
+
+                return;
+
             case 'setAllocationScheme':
                 $ops->execute('setAllocationScheme', [
                     'method' => 'step_ladder',

@@ -115,6 +115,7 @@ const CODES: readonly string[] = [
   // all the others, where it never is.
   'E_WRITE_CONFLICT',
   'E_TAXCODE_INVALID',
+  'E_RECONCILIATION_RULE_INVALID',
 ];
 
 export function exitCodeFor(errorCode: string): number {

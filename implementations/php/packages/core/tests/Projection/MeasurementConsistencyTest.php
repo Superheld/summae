@@ -53,6 +53,7 @@ final class MeasurementConsistencyTest extends TestCase
             [],
             [],
             $productionCost,
+            null,
         );
     }
 

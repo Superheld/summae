@@ -39,14 +39,16 @@ import type { Uuid } from '../../substrate/uuid.js';
  */
 export const API_OPERATIONS = [
   'acquireAsset', 'adjustInputTax', 'allocate', 'appropriateResult', 'bookSpecialDepreciation',
-  'closeFiscalYear', 'closePeriod', 'correct', 'createAccount', 'createFiscalYear', 'createPartner',
-  'createVoucher', 'deactivatePartner', 'defineDimensionType', 'defineDimensionValue', 'disposeAsset',
-  'erasePartner', 'expandTax', 'finalize', 'importChartOfAccounts', 'importMapping', 'lockAccount', 'post',
-  'postVoucher', 'reactivatePartner', 'reclassifyAsset', 'recognizeDeferral', 'recognizeProvision',
-  'releaseCosting', 'releaseProvision', 'remeasureProvision', 'reopenPeriod', 'reportAssetUsage', 'reverse',
-  'runCosting', 'runDeferralRelease', 'runDepreciation', 'setAllocationScheme', 'setEntityProfile',
-  'setTaxProfile', 'settle', 'unlockAccount', 'updatePartner', 'useProvision', 'valuateInventory',
-  'valuateReceivables', 'writeDownAsset', 'writeUpAsset',
+  'closeFiscalYear', 'closePeriod', 'correct', 'createAccount', 'createFiscalYear',
+  'createPartner', 'createVoucher', 'deactivatePartner', 'defineDimensionType',
+  'defineDimensionValue', 'disposeAsset', 'erasePartner', 'expandTax', 'finalize',
+  'importChartOfAccounts', 'importMapping', 'lockAccount', 'post', 'postVoucher',
+  'reactivatePartner', 'reclassifyAsset', 'recognizeDeferral', 'recognizeProvision',
+  'releaseCosting', 'releaseProvision', 'remeasureProvision', 'reopenPeriod', 'reportAssetUsage',
+  'reverse', 'runCosting', 'runDeferralRelease', 'runDepreciation', 'setAllocationScheme',
+  'setEntityProfile', 'setReconciliationRules', 'setTaxProfile', 'settle', 'unlockAccount',
+  'updatePartner', 'useProvision', 'valuateInventory', 'valuateReceivables', 'writeDownAsset',
+  'writeUpAsset',
 ] as const;
 
 export const API_PROJECTIONS = [
@@ -56,8 +58,8 @@ export const API_PROJECTIONS = [
   'fiscalYears', 'gdpduExport', 'incomeStatement', 'inventoryValuation', 'journal',
   'journalExport', 'measurementConsistency', 'openItems', 'overheadRates', 'partners',
   'personalData', 'personalDataDescription', 'productionCost', 'provisionRegister',
-  'receivablesValuation', 'systemDescription', 'tenantConfiguration', 'trialBalance',
-  'unappropriatedResult', 'unfinalizedEntries', 'vatReturn',
+  'receivablesValuation', 'reconciliationBridge', 'systemDescription', 'tenantConfiguration',
+  'trialBalance', 'unappropriatedResult', 'unfinalizedEntries', 'vatReturn',
 ] as const;
 
 /**
@@ -143,6 +145,7 @@ export const AUDITED_EVENTS: ReadonlyArray<{ objectType: string; actions: readon
   { objectType: 'entityProfile', actions: ['changed'] },
   { objectType: 'mapping', actions: ['imported'] },
   { objectType: 'allocationScheme', actions: ['changed'] },
+  { objectType: 'reconciliationRules', actions: ['changed'] },
   { objectType: 'pack', actions: ['changed'] },
   { objectType: 'asset', actions: ['acquired', 'disposed', 'usageReported', 'specialDepreciationBooked', 'writtenDown', 'writtenUp', 'reclassified'] },
   { objectType: 'dimensionType', actions: ['created'] },

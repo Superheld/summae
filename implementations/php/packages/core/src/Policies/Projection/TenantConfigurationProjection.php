@@ -47,11 +47,13 @@ final readonly class TenantConfigurationProjection
     /**
      * @param array<string, mixed> $taxProfile
      * @param array<string, mixed>|null $allocationScheme raw as `setAllocationScheme` accepts it
+     * @param list<mixed> $reconciliationRules raw as `setReconciliationRules` accepts them
      */
     public function __construct(
         private array $taxProfile,
         private DimensionRegistry $dimensions,
         private ?array $allocationScheme,
+        private array $reconciliationRules,
         private MappingRegistry $mappings,
         /**
          * Which appropriation targets the pack offers. Same reason as `dimensionRules`: it is the
@@ -108,6 +110,7 @@ final readonly class TenantConfigurationProjection
             // because the alternative is inferring it from postings that go through.
             'accountUsageRules' => ($this->combinations ?? AccountCombinationRegistry::empty())->usageRulesInForce(),
             'allocationScheme' => $this->allocationScheme,
+            'reconciliationRules' => $this->reconciliationRules,
             'mappings' => $this->mappings->summaries(),
             'appropriationTargets' => $this->appropriationTargets,
             'entityProfile' => $this->entityProfile,

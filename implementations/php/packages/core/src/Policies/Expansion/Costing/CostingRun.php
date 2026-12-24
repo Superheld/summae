@@ -15,6 +15,8 @@ use Summae\Core\Substrate\Uuid;
  * repetition creates a new version. draft -> released.
  * Invariants: the allocation total is preserved, auxiliary centers after
  * allocation = 0 (ensured by the service during computation).
+ *
+ * @phpstan-import-type Reconciliation from PeriodReconciliation
  */
 final class CostingRun
 {
@@ -26,6 +28,7 @@ final class CostingRun
      * @param list<array{costCenter: string, label: string, overhead: string, base: string, rate: string|null}> $rates
      * @param list<array{costCenter: string, reason: string}> $rateWarnings
      * @param array{total: string, components: list<array{id: string, amount: string, treatment: string, included: bool}>}|null $productionCost
+     * @param Reconciliation|null $reconciliation
      */
     public function __construct(
         public readonly Uuid $id,
@@ -43,6 +46,8 @@ final class CostingRun
         public readonly array $rates = [],
         public readonly array $rateWarnings = [],
         public readonly ?array $productionCost = null,
+        // Null for a run made before there were rules (0.20).
+        public readonly ?array $reconciliation = null,
     ) {
     }
 
@@ -88,6 +93,7 @@ final class CostingRun
             'rates' => $this->rates,
             'rateWarnings' => $this->rateWarnings,
             'productionCost' => $this->productionCost,
+            'reconciliation' => $this->reconciliation,
         ];
     }
 
@@ -99,6 +105,7 @@ final class CostingRun
      * @param list<array{costCenter: string, label: string, overhead: string, base: string, rate: string|null}> $rates
      * @param list<array{costCenter: string, reason: string}> $rateWarnings
      * @param array{total: string, components: list<array{id: string, amount: string, treatment: string, included: bool}>}|null $productionCost
+     * @param Reconciliation|null $reconciliation
      */
     public static function restore(
         Uuid $id,
@@ -112,15 +119,16 @@ final class CostingRun
         array $rates,
         array $rateWarnings,
         ?array $productionCost,
+        ?array $reconciliation,
     ): self {
-        $run = new self($id, $period, $version, $primary, $afterAllocation, $grandTotal, $method, $rates, $rateWarnings, $productionCost);
+        $run = new self($id, $period, $version, $primary, $afterAllocation, $grandTotal, $method, $rates, $rateWarnings, $productionCost, $reconciliation);
         $run->status = $status;
 
         return $run;
     }
 
     /**
-     * Cost-centre totals as an object, keys sorted by code point.
+     * Cost-centre totals as an object, keys in a fixed order.
      *
      * A JSON object preserves insertion order, so writing the map as it happens to be iterated
      * would make the stored bytes depend on the order the postings arrived in — and the export has
@@ -128,13 +136,24 @@ final class CostingRun
      *
      * @param array<string, Money> $totals
      *
-     * @return array<string, mixed>
+     * @return array<array-key, mixed>|\stdClass
      */
     private static function totalsToJson(array $totals): array|\stdClass
     {
         $codes = array_keys($totals);
-        usort($codes, StringOrder::compare(...));
+        // The order Node writes, which is not ours to choose there: a JavaScript object puts keys that
+        // spell an array index first and in numeric order, whatever order they were added in (IMPL-084).
+        usort($codes, static function (int|string $a, int|string $b): int {
+            $first = [self::isArrayIndex($a), self::isArrayIndex($b)];
 
+            return match ($first) {
+                [true, true] => $a <=> $b,
+                [false, false] => StringOrder::compare((string) $a, (string) $b),
+                default => $first[0] ? -1 : 1,
+            };
+        });
+
+        /** @var array<array-key, mixed> $out a digits-only code is an int here, whatever `$totals` is declared as */
         $out = [];
         foreach ($codes as $code) {
             $out[$code] = $totals[$code]->jsonSerialize();
@@ -146,6 +165,12 @@ final class CostingRun
         // byte-identical, on a shared database, with every gate green. Nothing crossed that line
         // until the cross-test started comparing the stored aggregates (IMPL-046) — it found this on
         // its first run, in one fixture out of 126.
-        return $out === [] ? new \stdClass() : $out;
+        // The same for a single cost centre "0", whose array is a list too.
+        return array_is_list($out) ? (object) $out : $out;
+    }
+
+    private static function isArrayIndex(int|string $key): bool
+    {
+        return preg_match('/^(0|[1-9][0-9]{0,9})$/D', (string) $key) === 1 && (int) $key < 4294967295;
     }
 }

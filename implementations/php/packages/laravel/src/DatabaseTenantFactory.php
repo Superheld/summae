@@ -149,6 +149,7 @@ final readonly class DatabaseTenantFactory
                 'dimensionTypes' => $dimensionSeed['types'],
                 'dimensionValues' => $dimensionSeed['values'],
                 'allocationScheme' => null,
+                'reconciliationRules' => [],
                 'mappings' => [],
                 'entityProfile' => null,
             ],
@@ -252,6 +253,7 @@ final readonly class DatabaseTenantFactory
             $baseCurrency,
             $accounts,
             $journal,
+            $fiscalYears,
             $costingRuns,
             $ids,
             $tenantId,
@@ -325,6 +327,7 @@ final readonly class DatabaseTenantFactory
         if ($config['allocationScheme'] !== null) {
             $costing->restoreAllocationScheme($config['allocationScheme']);
         }
+        $costing->restoreReconciliationRules($config['reconciliationRules']);
         // Same idea, and lenient on purpose (F-CORE-039): the catalogue itself arrives with the pack
         // on every open, so what the record holds is only WHICH form was declared. A pack that has
         // since dropped that form makes the rule stop applying, never the tenant stop opening.

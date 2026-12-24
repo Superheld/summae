@@ -143,14 +143,16 @@ chart) would make the second circle the *normal* case rather than an option, and
 single-circle first would then be a rewrite. If no such pack is coming, the single-circle model with
 a documented limitation on imputed costs is cheaper and honest.
 
-**What this unblocks:** F-KLR-002, in scope and unbuilt until now (IMPL-041).
+**What this unblocked:** F-KLR-002 (IMPL-041), built the same day as `setReconciliationRules` and
+`reconciliationBridge`.
 
 ---
 
 ## 5. The findings that were decisions
 
 - **IMPL-043** — what `F-KLR-005` promises. It is answered by §4: imputed costs are built as part of
-  the reconciliation, and the requirement gets a fixture about its own subject.
+  the reconciliation, and the requirement gets a fixture about its own subject. **Built 2026-12-24**
+  (`costing/reconciliation-bridge`).
 - **IMPL-047** — what a stored `allocationScheme` may keep. **Decided 2026-12-24:** not the `actor`.
   Closed with format 0.11.
 

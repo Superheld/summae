@@ -84,7 +84,7 @@ Each policy kind is a **socket** (the law-free mechanism in the core) fed by a
   `trialBalance`, `balanceSheet`, `incomeStatement`, `cashBasisReport`/EÜR,
   `vatReturn`, `ecSalesList`/ZM, `openItems`, `assetRegister`, `assetSchedule`,
   `provisionRegister`, `deferralRegister`, `inventoryValuation`, `receivablesValuation`, `partners`, `personalData`,
-  `measurementConsistency`, `auditLog`, `costAllocationSheet`/BAB,
+  `measurementConsistency`, `auditLog`, `costAllocationSheet`/BAB, `reconciliationBridge`,
   `journalExport`/Z3, `gdpduExport`, `datevExport`. Mechanism in the core,
   **mapping** (plug) from the pack.
 - **Expansion** — intent → balanced postings, *for example* `expandTax`,

@@ -384,6 +384,21 @@ export const AUDITED: readonly Case[] = [
     },
   },
   {
+    op: 'setReconciliationRules',
+    objectType: 'reconciliationRules',
+    action: 'changed',
+    run: (ops) =>
+      void ops.execute('setReconciliationRules', {
+        rules: [
+          {
+            kind: 'add',
+            costType: 'ownerSalary',
+            amounts: [{ costCenter: 'K1', money: { amount: '100.00', currency: 'EUR' } }],
+          },
+        ],
+      }),
+  },
+  {
     op: 'setAllocationScheme',
     objectType: 'allocationScheme',
     action: 'changed',

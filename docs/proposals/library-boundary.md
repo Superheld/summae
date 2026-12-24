@@ -172,17 +172,12 @@ reversed without noticing it was written down.
 What changes is the honesty of the label and the order of the work:
 
 - The capability is a **cost-centre accounting** with a balance-sheet outlet, not a KLR. There is no
-  cost-object stage and no activity side (no revenue, no output). `api.md` should stop listing
-  `costObjectReport` as an intended target state.
-- **F-KLR-002 (Abgrenzungsrechnung) remains in scope and unbuilt** — the intake stage the built
-  stages stand on. Today primary costs are expense lines at book value, so *cost equals expense* and
-  the anticorruption layer the context map describes does not happen.
-- Before it is built, one question has no answer in any document: **single-circle or two-circle
-  system?** Whether the costing circle is a computation with configuration, or a second ledger on
-  the same substrate where an allocation is literally a posting and "auxiliary centre ends at zero"
-  is an account balance. The second is attractive and is the classical German answer (GKR/IKR class
-  9), and it doubles period logic, finalization, audit and persistence. It hangs on whether the
-  municipal pack is still coming, which is not written anywhere.
+  cost-object stage and no activity side (no revenue, no output). `api.md` stopped listing
+  `costObjectReport` as an intended target state on 2026-12-24.
+- **F-KLR-002 (Abgrenzungsrechnung) is built** (2026-12-24, `setReconciliationRules` and
+  `reconciliationBridge`), in a **single circle**: the rules belong to the costing run. The reasoning is in
+  [`open-decisions.md`](open-decisions.md) §4. Until then primary costs were expense lines at book value, so
+  *cost equals expense*.
 
 ## 8. The seed
 

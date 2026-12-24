@@ -2026,6 +2026,70 @@
               "type": "null"
             }
           ]
+        },
+        "reconciliation": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["financial", "adjustments", "costing", "costCenters"],
+              "properties": {
+                "financial": {
+                  "type": "object",
+                  "required": ["revenue", "expense", "result"],
+                  "properties": {
+                    "revenue": { "type": "string", "pattern": "^-?\\d+(\\.\\d+)?$" },
+                    "expense": { "type": "string", "pattern": "^-?\\d+(\\.\\d+)?$" },
+                    "result": { "type": "string", "pattern": "^-?\\d+(\\.\\d+)?$" }
+                  },
+                  "additionalProperties": false
+                },
+                "adjustments": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["kind", "costType", "accounts", "financial", "imputed", "effect"],
+                    "properties": {
+                      "kind": { "enum": ["exclude", "replace", "add"] },
+                      "costType": { "type": "string", "minLength": 1 },
+                      "accounts": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+                      "financial": { "type": "string", "pattern": "^-?\\d+(\\.\\d+)?$" },
+                      "imputed": { "type": "string", "pattern": "^-?\\d+(\\.\\d+)?$" },
+                      "effect": { "type": "string", "pattern": "^-?\\d+(\\.\\d+)?$" }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "costing": {
+                  "type": "object",
+                  "required": ["revenue", "costs", "result"],
+                  "properties": {
+                    "revenue": { "type": "string", "pattern": "^-?\\d+(\\.\\d+)?$" },
+                    "costs": { "type": "string", "pattern": "^-?\\d+(\\.\\d+)?$" },
+                    "result": { "type": "string", "pattern": "^-?\\d+(\\.\\d+)?$" }
+                  },
+                  "additionalProperties": false
+                },
+                "costCenters": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["costCenter", "financial", "imputed"],
+                    "properties": {
+                      "costCenter": { "type": "string", "minLength": 1 },
+                      "financial": { "type": "string", "pattern": "^-?\\d+(\\.\\d+)?$" },
+                      "imputed": { "type": "string", "pattern": "^-?\\d+(\\.\\d+)?$" }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Vom Ergebnis der Bücher zum Betriebsergebnis (v0.11): beide Enden aus den Buchungen, dazwischen je Regel ein Posten. Mit dem Lauf eingefroren wie rates und productionCost. Fehlt bei Läufen, die vor 0.11 abgelegt wurden."
         }
       },
       "additionalProperties": false,
@@ -2844,6 +2908,34 @@
               "type": "null"
             }
           ]
+        },
+        "reconciliationRules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["kind", "costType"],
+            "properties": {
+              "kind": { "enum": ["exclude", "replace", "add"] },
+              "costType": { "type": "string", "minLength": 1 },
+              "accounts": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+              "amounts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["costCenter", "money"],
+                  "properties": {
+                    "costCenter": { "type": "string", "minLength": 1 },
+                    "money": { "$ref": "#/$defs/money" }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "validFrom": { "$ref": "#/$defs/date" },
+              "validTo": { "$ref": "#/$defs/date" }
+            },
+            "additionalProperties": false
+          },
+          "description": "Abstimmregeln (v0.11), so wie setReconciliationRules sie annimmt. Fehlt in Konfigurationen, die vor 0.11 abgelegt wurden."
         },
         "mappings": {
           "type": "array",

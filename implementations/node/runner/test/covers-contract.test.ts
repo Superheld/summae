@@ -21,9 +21,8 @@ import { supersededFixtures } from '../src/fixture-loader.js';
  * place where a gap hides.
  *
  * **What this cannot check, and it matters:** that the fixture behind an ID actually PROVES the
- * requirement. `F-KLR-005` is declared, cited by three fixtures, and those three are about
- * production cost — the one case that requirement excludes (IMPL-043). A guard over IDs reads green
- * there. Do not let it read as "every requirement is proven".
+ * requirement. `F-KLR-005` was declared and cited for months by three fixtures about production
+ * cost, the one case that requirement excludes (IMPL-043). A guard over IDs read green there. Do not let it read as "every requirement is proven".
  *
  * The SAME checks live in the PHP CoversContractTest.
  */
@@ -89,12 +88,6 @@ const NOT_FIXTURE_BACKED: Record<string, { reason: string; fixtures: string[] }>
   },
   'F-IO-013': {
     reason: 'the MCP server, Node only — proven by packages/mcp/test/server.test.ts, through a real MCP client',
-    fixtures: [],
-  },
-  'F-KLR-002': {
-    reason:
-      'Abgrenzungsrechnung: not built. Decided 2026-08-28 to be IN scope and unbuilt (IMPL-041), not descoped ' +
-      '— so this entry is a gap on record, not an excuse',
     fixtures: [],
   },
   'NF-4': {

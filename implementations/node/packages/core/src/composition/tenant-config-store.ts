@@ -8,8 +8,8 @@ type TenantConfig = TenantRecordData['config'];
 /**
  * Keeps a tenant's configuration where the books already live (SPEC-015).
  *
- * Six operations change configuration — `setTaxProfile`, `defineDimensionType`,
- * `defineDimensionValue`, `setAllocationScheme`, `importMapping` and `setEntityProfile` — and until
+ * Seven operations change configuration — `setTaxProfile`, `defineDimensionType`,
+ * `defineDimensionValue`, `setAllocationScheme`, `setReconciliationRules`, `importMapping` and `setEntityProfile` — and until
  * this existed each of them changed a live object and nothing else. They audited the change durably all the same, which
  * is the part that made it a defect rather than a limitation: the trail stated something the books
  * stopped carrying at the next restart.
@@ -18,7 +18,7 @@ type TenantConfig = TenantRecordData['config'];
  * succeeded, never before, so a rejected operation stores nothing — the same discipline the CLI's
  * `rememberMapping` had to invent for one of the five.
  *
- * **Only what changed is changed** (IMPL-062). The six blocks share one stored record, and this
+ * **Only what changed is changed** (IMPL-062). The seven blocks share one stored record, and this
  * process may have opened it hours ago: writing back the copy it holds would undo whatever another
  * process configured since. So the record is read again first, inside the operation's unit of work,
  * which is what keeps it from moving in between.
@@ -57,6 +57,10 @@ export class TenantConfigStore {
 
   rememberAllocationScheme(scheme: Record<string, unknown>): void {
     this.change(() => ({ allocationScheme: scheme }));
+  }
+
+  rememberReconciliationRules(rules: readonly unknown[]): void {
+    this.change(() => ({ reconciliationRules: rules }));
   }
 
   /**
@@ -157,6 +161,7 @@ export function emptyTenantConfig(): TenantRecordData['config'] {
     dimensionTypes: [],
     dimensionValues: [],
     allocationScheme: null,
+    reconciliationRules: [],
     mappings: [],
     entityProfile: null,
   };

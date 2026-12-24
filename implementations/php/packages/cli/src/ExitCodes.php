@@ -126,6 +126,7 @@ final class ExitCodes
         // all the others, where it never is.
         'E_WRITE_CONFLICT',
         'E_TAXCODE_INVALID',
+        'E_RECONCILIATION_RULE_INVALID',
     ];
 
     private function __construct()

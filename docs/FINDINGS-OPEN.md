@@ -38,42 +38,8 @@ They are open in the strongest sense — shipped code runs on an unconfirmed rea
 they are questions for a human with the statute, not defects, and copying them here is exactly the
 duplication this register was split to avoid.
 
-**One finding is open, and it closes by building:** IMPL-043 is a requirement about imputed costs
-that three fixtures about something else cite, and the answer is the reconciliation between
-financial and cost accounting itself. Decisions that wait on a person rather than on work are
-collected in [`proposals/open-decisions.md`](proposals/open-decisions.md).
-
-## IMPL-043 — F-KLR-005 is covered by three fixtures about the one case it excludes
-
-**Found 2026-08-28** while deciding IMPL-041.
-
-`F-KLR-005` requires kalkulatorische Kosten to be carried as their own entries in the costing
-circle, never in the financial-accounting journal. Three fixtures name it in `covers`:
-`costing/production-cost`, `pack/de-pack/de-herstellungskosten` and
-`pack/us-pack/us-inventory-costing`. All three are about **production cost** — and production cost
-per § 255 Abs. 2 HGB is built from *Aufwendungen*, so kalkulatorische Kosten are the one thing that
-may **not** be counted into it. The fixtures are correct about their own subject; they simply prove
-the opposite case to the one the requirement states.
-
-**What is actually true today:** summae has no kalkulatorische Kosten at all — see IMPL-041, where
-the same gap shows from the other side (`Kosten == Aufwand`, because the Abgrenzungsrechnung that
-would introduce them is not built). F-KLR-005's "never in the Fibu journal" is therefore satisfied
-**vacuously**: nothing is in the journal because nothing exists. A requirement satisfied by the
-absence of its own subject is not covered, it is unfalsifiable.
-
-**Why this is its own entry and not part of IMPL-041.** It is a different defect. IMPL-041 is a
-capability that was never built; this is a `covers` claim that does not hold, in a fixture that is
-otherwise right. And it is the concrete demonstration of what the IMPL-039 guard **cannot** do:
-that guard checks an ID is *declared*, which `F-KLR-005` is. Whether the fixture behind an ID proves
-the requirement is not mechanically checkable, and pretending otherwise would be the more dangerous
-outcome — a green guard reading as "every requirement is proven".
-
-**What would close it.** Either F-KLR-005 loses the citations and joins F-KLR-002 as an
-explicitly unbuilt requirement (the honest reading of the evidence), or its "never in the Fibu
-journal" half is restated as what it really guards — that `runCosting` writes no journal entry —
-and a fixture proves *that*, which is checkable today. **Built in the meantime: nothing**, and
-deliberately: it is a decision about what the requirement means, and the same pass has already
-decided two of those.
+**Nothing is open.** Decisions that waited on a person are collected, with their answers, in
+[`proposals/open-decisions.md`](proposals/open-decisions.md).
 
 ## What is closed, and the pattern in it
 
@@ -110,9 +76,9 @@ times the estimate; IMPL-040 was sitting on a live bug that stopped a scale-3 te
 books; IMPL-042's blocker was in the shipped pack data all along. A finding is a lead, not a
 verdict.
 
-**IMPL-043 is what that pass could not close by building.** It is a claim about *meaning* —
-whether a fixture proves what its `covers` says — and that is the exact thing the guard built for
-IMPL-039 cannot check. It is here rather than folded into a green check on purpose.
+**IMPL-043 was what that pass could not close by building**: a claim about *meaning*, whether a fixture
+proves what its `covers` says, and no guard can check that. It closed on 2026-12-24 when imputed costs were
+built and got a fixture of their own.
 
 **IMPL-045 and IMPL-046 came out of the doc review on 2026-08-29 and were closed the same day, in
 format 0.10 — and the closing found the defect the finding only predicted: PHP wrote an empty map as
