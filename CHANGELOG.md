@@ -53,6 +53,15 @@ versioning per SemVer (0.x: minor may break).
   correct total. The stored run is complete; this version shows it.
 - `assetSchedule.byAccount[].account` was a number instead of a string for accounts without a leading zero.
 
+### Packs that contradict themselves or the books
+
+- **A pack with two modules of a kind that does not add up is refused** (`E_PACK_INCOHERENT`, IMPL-085), for
+  example two `depreciation` modules. The later one used to win silently. Only packs of your own can be
+  affected.
+- **Books with postings do not open with another `currencyScale`** (`E_POLICY_INVALID`, IMPL-086). Reading
+  refused already, writing did not.
+- The handbook said `allocate` takes `weights` as numbers. It takes decimal strings.
+
 ### Moving an asset to another account
 
 - **`reclassifyAsset`** moves the book value and lets the depreciation run on. `assetSchedule` shows it under

@@ -1,0 +1,262 @@
+{
+  "fixture": "resolver-duplicate-contributions",
+  "description": "Two modules that contribute the same thing contradict each other, and the order of the list must not decide (invariants I6 and I7). An account number, a tax code and a mapping id exist once in a pack. Of the kinds that do not add up, a pack has one module at most. That was checked for `policy` only: with two `depreciation` modules, or two of nine other kinds, the later one won silently.",
+  "covers": ["F-PACK-RESOLVE"],
+  "setup": {
+    "modules": [
+      {
+        "formatVersion": "0.11",
+        "kind": "accounts",
+        "id": "coa",
+        "version": "1.0",
+        "name": "coa",
+        "contributes": ["accounts"],
+        "dependsOn": [],
+        "data": {
+          "accounts": [
+            { "number": "1200", "name": "Bank", "type": "asset", "subtype": "bank" },
+            { "number": "1776", "name": "VAT", "type": "liability", "subtype": "tax_out" }
+          ]
+        }
+      },
+      {
+        "formatVersion": "0.11",
+        "kind": "accounts",
+        "id": "coa-more",
+        "version": "1.0",
+        "name": "coa-more",
+        "contributes": ["accounts"],
+        "dependsOn": [],
+        "data": { "accounts": [{"number": "1200", "name": "Another bank", "type": "asset", "subtype": "bank"}] }
+      },
+      {
+        "formatVersion": "0.11",
+        "kind": "tax",
+        "id": "tax-a",
+        "version": "1.0",
+        "name": "tax-a",
+        "contributes": ["tax"],
+        "dependsOn": [{"kind": "accounts", "id": "coa"}],
+        "data": {
+          "taxCodes": [
+            {
+              "code": "OUT10",
+              "versions": [{"validFrom": "2020-01-01", "validTo": null, "rate": "10.00", "taxAccount": "1776", "reportingKey": "A", "mechanism": "standard"}]
+            }
+          ]
+        }
+      },
+      {
+        "formatVersion": "0.11",
+        "kind": "tax",
+        "id": "tax-b",
+        "version": "1.0",
+        "name": "tax-b",
+        "contributes": ["tax"],
+        "dependsOn": [{"kind": "accounts", "id": "coa"}],
+        "data": {
+          "taxCodes": [
+            {
+              "code": "OUT10",
+              "versions": [{"validFrom": "2020-01-01", "validTo": null, "rate": "10.00", "taxAccount": "1776", "reportingKey": "A", "mechanism": "standard"}]
+            }
+          ]
+        }
+      },
+      {
+        "formatVersion": "0.11",
+        "kind": "mapping",
+        "id": "map-a",
+        "version": "1.0",
+        "name": "map-a",
+        "contributes": ["mapping"],
+        "dependsOn": [{"kind": "accounts", "id": "coa"}],
+        "data": {
+          "mapping": {
+            "id": "sheet",
+            "kind": "balance-sheet",
+            "version": "1.0",
+            "positions": [
+              { "key": "A", "label": "Assets", "side": "assets", "accounts": ["1200"] },
+              { "key": "P", "label": "Liabilities", "side": "liabilitiesAndEquity", "accounts": ["1776"] }
+            ]
+          }
+        }
+      },
+      {
+        "formatVersion": "0.11",
+        "kind": "mapping",
+        "id": "map-b",
+        "version": "1.0",
+        "name": "map-b",
+        "contributes": ["mapping"],
+        "dependsOn": [{"kind": "accounts", "id": "coa"}],
+        "data": {
+          "mapping": {
+            "id": "sheet",
+            "kind": "balance-sheet",
+            "version": "1.0",
+            "positions": [
+              { "key": "A", "label": "Assets", "side": "assets", "accounts": ["1200"] },
+              { "key": "P", "label": "Liabilities", "side": "liabilitiesAndEquity", "accounts": ["1776"] }
+            ]
+          }
+        }
+      },
+      {
+        "formatVersion": "0.11",
+        "kind": "depreciation",
+        "id": "life-a",
+        "version": "1.0",
+        "name": "life-a",
+        "contributes": ["depreciation"],
+        "dependsOn": [],
+        "data": { "usefulLife": [{"assetClass": "machinery", "months": 60}] }
+      },
+      {
+        "formatVersion": "0.11",
+        "kind": "depreciation",
+        "id": "life-b",
+        "version": "1.0",
+        "name": "life-b",
+        "contributes": ["depreciation"],
+        "dependsOn": [],
+        "data": { "usefulLife": [{"assetClass": "machinery", "months": 120}] }
+      },
+      {
+        "formatVersion": "0.11",
+        "kind": "policy",
+        "id": "pol",
+        "version": "1.0",
+        "name": "pol",
+        "contributes": ["policy"],
+        "dependsOn": [],
+        "data": { "packPolicy": {"roundingMode": "halfUpAwayFromZero", "taxRoundingGranularity": "perVoucher", "currencyScale": 2} }
+      },
+      {
+        "formatVersion": "0.11",
+        "kind": "policy",
+        "id": "pol-again",
+        "version": "1.0",
+        "name": "pol-again",
+        "contributes": ["policy"],
+        "dependsOn": [],
+        "data": { "packPolicy": {"roundingMode": "halfUpAwayFromZero", "taxRoundingGranularity": "perVoucher", "currencyScale": 2} }
+      }
+    ],
+    "manifests": [
+      {
+        "formatVersion": "0.11",
+        "id": "two-charts",
+        "name": "two-charts",
+        "version": "1.0",
+        "modules": [
+          { "kind": "accounts", "id": "coa", "version": "1.0" },
+          { "kind": "policy", "id": "pol", "version": "1.0" },
+          { "kind": "accounts", "id": "coa-more", "version": "1.0" }
+        ],
+        "overrides": [],
+        "packPolicy": { "roundingMode": "halfUpAwayFromZero", "taxRoundingGranularity": "perVoucher", "currencyScale": 2 }
+      },
+      {
+        "formatVersion": "0.11",
+        "id": "two-tax",
+        "name": "two-tax",
+        "version": "1.0",
+        "modules": [
+          { "kind": "accounts", "id": "coa", "version": "1.0" },
+          { "kind": "policy", "id": "pol", "version": "1.0" },
+          { "kind": "tax", "id": "tax-a", "version": "1.0" },
+          { "kind": "tax", "id": "tax-b", "version": "1.0" }
+        ],
+        "overrides": [],
+        "packPolicy": { "roundingMode": "halfUpAwayFromZero", "taxRoundingGranularity": "perVoucher", "currencyScale": 2 }
+      },
+      {
+        "formatVersion": "0.11",
+        "id": "two-mappings",
+        "name": "two-mappings",
+        "version": "1.0",
+        "modules": [
+          { "kind": "accounts", "id": "coa", "version": "1.0" },
+          { "kind": "policy", "id": "pol", "version": "1.0" },
+          { "kind": "mapping", "id": "map-a", "version": "1.0" },
+          { "kind": "mapping", "id": "map-b", "version": "1.0" }
+        ],
+        "overrides": [],
+        "packPolicy": { "roundingMode": "halfUpAwayFromZero", "taxRoundingGranularity": "perVoucher", "currencyScale": 2 }
+      },
+      {
+        "formatVersion": "0.11",
+        "id": "two-policies",
+        "name": "two-policies",
+        "version": "1.0",
+        "modules": [
+          { "kind": "accounts", "id": "coa", "version": "1.0" },
+          { "kind": "policy", "id": "pol", "version": "1.0" },
+          { "kind": "policy", "id": "pol-again", "version": "1.0" }
+        ],
+        "overrides": [],
+        "packPolicy": { "roundingMode": "halfUpAwayFromZero", "taxRoundingGranularity": "perVoucher", "currencyScale": 2 }
+      },
+      {
+        "formatVersion": "0.11",
+        "id": "two-lives",
+        "name": "two-lives",
+        "version": "1.0",
+        "modules": [
+          { "kind": "accounts", "id": "coa", "version": "1.0" },
+          { "kind": "policy", "id": "pol", "version": "1.0" },
+          { "kind": "depreciation", "id": "life-a", "version": "1.0" },
+          { "kind": "depreciation", "id": "life-b", "version": "1.0" }
+        ],
+        "overrides": [],
+        "packPolicy": { "roundingMode": "halfUpAwayFromZero", "taxRoundingGranularity": "perVoucher", "currencyScale": 2 }
+      },
+      {
+        "formatVersion": "0.11",
+        "id": "one-of-each",
+        "name": "one-of-each",
+        "version": "1.0",
+        "modules": [
+          { "kind": "accounts", "id": "coa", "version": "1.0" },
+          { "kind": "policy", "id": "pol", "version": "1.0" },
+          { "kind": "tax", "id": "tax-a", "version": "1.0" },
+          { "kind": "mapping", "id": "map-a", "version": "1.0" },
+          { "kind": "depreciation", "id": "life-a", "version": "1.0" }
+        ],
+        "overrides": [],
+        "packPolicy": { "roundingMode": "halfUpAwayFromZero", "taxRoundingGranularity": "perVoucher", "currencyScale": 2 }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "op": "resolvePack",
+      "input": { "manifest": {"id": "two-charts", "version": "1.0"} },
+      "expect": { "comment": "I6: account 1200 from two modules", "error": "E_PACK_INCOHERENT" }
+    },
+    {
+      "op": "resolvePack",
+      "input": { "manifest": {"id": "two-tax", "version": "1.0"} },
+      "expect": { "comment": "I7: tax code OUT10 from two modules", "error": "E_PACK_INCOHERENT" }
+    },
+    {
+      "op": "resolvePack",
+      "input": { "manifest": {"id": "two-mappings", "version": "1.0"} },
+      "expect": { "comment": "I7: mapping \"sheet\" from two modules", "error": "E_PACK_INCOHERENT" }
+    },
+    {
+      "op": "resolvePack",
+      "input": { "manifest": {"id": "two-policies", "version": "1.0"} },
+      "expect": { "comment": "I7: two policies, even if they say the same", "error": "E_PACK_INCOHERENT" }
+    },
+    {
+      "op": "resolvePack",
+      "input": { "manifest": {"id": "two-lives", "version": "1.0"} },
+      "expect": { "comment": "I7: 60 or 120 months? The later module used to win, without a word", "error": "E_PACK_INCOHERENT" }
+    },
+    { "op": "resolvePack", "input": {"manifest": {"id": "one-of-each", "version": "1.0"}}, "expect": {"result": {}} }
+  ],
+  "projections": []
+}

@@ -271,7 +271,7 @@ Auf dem gefalteten Stand (Schritt 5), jede als eigene Prüfung mit eigenem Code:
 | I4 | Jeder `taxCode`, den ein **Profil/Manifest** referenziert (`packManifest.taxCodes` → synthetisiertes Profil, reale `profile.taxCodes`-Form), wird von einem aufgelösten `tax`-Modul **bereitgestellt**. Mapping-frei: kein `vat-report`-Mapping, keine `reportingKey`→`taxCode`-Relation — die Kennzahl lebt an der `taxCodeVersion`. | `E_PACK_UNRESOLVED_REF` |
 | ~~I5~~ | **Zurückgestellt** (kommunal, nicht v1): `dimensionRules[].accounts` existieren im Kontenrahmen. Setzt die nicht-normierte `dimensionRules`-Feldform voraus — in Gate 0 nicht aktiv. | — |
 | I6 | Konto-`number` ist **eindeutig** über alle `accounts`-Module hinweg. | `E_PACK_INCOHERENT` |
-| I7 | `taxCode.code` eindeutig, `mapping.id` eindeutig, **höchstens ein** `policy`-Modul. | `E_PACK_INCOHERENT` |
+| I7 | `taxCode.code` eindeutig, `mapping.id` eindeutig, **höchstens ein** Modul je Sorte, die sich nicht addiert (alle außer `accounts`, `tax`, `mapping`, `constraint`; bis 0.19 nur für `policy` geprüft, IMPL-085). | `E_PACK_INCOHERENT` |
 | I8 | Mapping-intern: ein Konto fällt in **genau eine** Position. | `E_MAPPING_OVERLAP` (bestehend) |
 
 **Die Trennlinie der zwei Resolver-Codes** (der Knackpunkt der Komposition):
@@ -297,7 +297,7 @@ eigene Konten/Schlüssel legt die App **über** den aufgelösten Pack (F-CORE-00
 im Manifest.
 
 - **Kein stilles Überschreiben.** Zwei Module, die dieselbe Identität beitragen (gleiche
-  Konto-`number`, gleicher `taxCode.code`, zwei `policy`-Module), sind **kein** „letzter
+  Konto-`number`, gleicher `taxCode.code`, zwei `policy`- oder `depreciation`-Module), sind **kein** „letzter
   gewinnt", sondern `E_PACK_INCOHERENT` (I6/I7). Die Absicht zu ersetzen wird **explizit**
   über `overrides` ausgedrückt, nie implizit über die Listenreihenfolge — das macht
   Komposition reviewbar und deterministisch.

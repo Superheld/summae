@@ -52,6 +52,12 @@ Pack-Daten + `packPolicy`.
   explizites `settle`, kanonische 3-Stellen-Form durchgängig. Beweist: OP-Mechanik läuft
   auf Skala 3 byte-identisch.
 
+- **xx-14 — ohne Nachkommastellen** (2026-12-24): dieselbe Mechanik auf Skala 0 (`JPY`).
+
+**Normativ ist nur die komponierte Form.** Ein monolithisches XX-Profil gibt es nicht und soll es nicht
+geben: es wäre eine zweite Quelle für dieselben Daten. Dass Komposition und fertig gereichtes Bündel
+dasselbe ergeben, zeigt die Gruppe `de-composed-equals-de`.
+
 ## Grün-Kriterium (Konformitätsanspruch Punkt 2)
 
 Alle vier Fixtures laufen gegen die **unveränderte** Kern-Implementierung — kein Kern-Diff,

@@ -15,6 +15,7 @@ import {
   compareStrings,
   CostingRun,
   type CostingRunRepository,
+  DomainError,
   type Reconciliation,
   InventoryValuation,
   ReceivablesValuation,
@@ -260,6 +261,25 @@ export class DatabaseJournalRepository implements JournalRepository {
     private readonly tenantId: Uuid,
     private readonly currency: Currency,
   ) {}
+
+  /**
+   * Do the books use the decimal places this tenant is opened with? The scale is the pack's and arrives on
+   * every open; what is posted cannot follow it. One posting tells, since every other is on the same scale.
+   */
+  assertScaleOfTheBooks(): void {
+    const row = this.db.first(this.table().where('tenant_id', this.tenantId.value));
+    const money = row === null ? undefined : H.decodeList(row.lines)[0]?.money;
+    const amount = H.isRecord(money) ? money.amount : undefined;
+    if (typeof amount !== 'string') return;
+    const stored = amount.includes('.') ? amount.length - amount.indexOf('.') - 1 : 0;
+    if (stored !== this.currency.scale) {
+      throw new DomainError(
+        'E_POLICY_INVALID',
+        `The books are kept with ${stored} decimal places and cannot be opened with ${this.currency.scale}`,
+        { stored, currencyScale: this.currency.scale },
+      );
+    }
+  }
 
   append(entry: JournalEntry): void {
     this.db.run(

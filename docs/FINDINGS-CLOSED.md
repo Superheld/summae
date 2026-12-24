@@ -56,7 +56,7 @@ status, so scanning the list no longer suggests open work that is long done. Res
 keep their original text under the resolution note: why a decision was made is worth more than
 a short file.
 
-**Highest number issued: `IMPL-084`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
+**Highest number issued: `IMPL-086`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
 reused, so this table lists open findings too — as one line with a pointer, never with their text,
 which stays in `FINDINGS-OPEN.md` until the finding is closed.
 
@@ -150,6 +150,8 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-082 assets with a deviating or short fiscal year | ✅ **RESOLVED 2026-12-24** — depreciation of unopened years filed under the calendar year, usage and special depreciation dated 31 December, a pool shortened with its year, and a movement schedule that did not match its accounts |
 | IMPL-083 blank text made of other spaces | ✅ **RESOLVED 2026-12-24** — PHP trimmed ASCII spaces, Node all of them; a name of no-break spaces was refused by one and stored by the other |
 | IMPL-084 a code made of digits is an integer as soon as it is an array key | ✅ **RESOLVED 2026-12-24** — PHP lost every numbered cost centre when it read a costing run from the database; `assetSchedule` gave account numbers as numbers |
+| IMPL-085 the later of two modules won silently | ✅ **RESOLVED 2026-12-24** — only a second `policy` was refused; `depreciation`, `inventory`, `legalForms` and seven more kinds took the last one listed |
+| IMPL-086 a changed currency scale was found by the next report, not by the posting | ✅ **RESOLVED 2026-12-24** — opening books with postings at another scale is `E_POLICY_INVALID`, as the format spec said |
 | IMPL-047 two persisted stores are columnar and undeclared | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
 | IMPL-048 the adapters agree on row order and stored bytes by coincidence | ✅ **RESOLVED 2026-08-30** — the order of a repository read is a contract now, stated on the ports in both languages and established in application code after hydration, never by `ORDER BY`. Nine Node reads ordered by `rowid`; three PHP reads ordered by nothing; `open_items.all()` and `assets.all()` were sorted in **neither** language's application code and agreed only because UUIDv7 is time-ordered. `RepositoryOrderContractTest` / `repository-order-contract.test.ts` make the store adversarial — every `summae_*` table emptied and re-inserted backwards, so SQLite's scan order is the exact opposite of the documented one — and thirteen reads plus the audit chain have to come back unchanged. The document columns are pinned to `text` (MySQL's native `JSON` is binary and reorders keys), guarded by recording the schema builder itself, since SQLite maps both spellings to the same column and cannot answer the question. **Pinning the type found a live Postgres defect the memo had not predicted:** the audit filter reads into the payload with `->>`, which needs a json value, so nine fixtures crashed on Postgres the moment the column stopped being one — `AuditSql` casts per row now, in the predicate, where it is visible |
 | IMPL-049 a posting is several statements and no transaction | ✅ **RESOLVED 2026-12-24** — and it did not need the crash the entry assumed: any *refused* `postVoucher` left its voucher in the books, and the corrected retry then read as a duplicate. A `UnitOfWork` port, required by `Tenant`, and `Tenant.atomically` around every dispatched operation; undo log in memory, transaction in the adapters. Proven by breaking all state-changing operations at every id they draw |
@@ -3498,3 +3500,25 @@ PHP turns the array key `"4711"` into the integer 4711. Three places forgot:
 
 Nothing noticed, because every fixture gave cost centres letters and asset accounts a leading zero. Both are rare
 in practice. Fixtures `costing/numeric-cost-centres` and `assets/asset-schedule-account-numbers`.
+
+## IMPL-085 — the later of two modules won silently
+
+**Found and closed 2026-12-24**, while writing the fixtures for I6 and I7 that had been missing since June.
+
+`api.md` says that two modules contributing the same thing are `E_PACK_INCOHERENT` and never "the last one wins".
+The resolver checked accounts, tax codes, mappings and `policy`. Of the other ten kinds it took the last module in
+the list: two `depreciation` modules with 60 and 120 months for the same machine resolved, and the order decided
+over the depreciation. Shipped packs have one module of each kind.
+
+Fixture `pack/resolver-errors/duplicate-contributions`.
+
+## IMPL-086 — a changed currency scale was found by the next report, not by the posting
+
+**Found and closed 2026-12-24**, from the same list.
+
+`datenformat.md` promises `E_POLICY_INVALID` when a pack changes the decimal places of a tenant that exists.
+Nothing checked it. Reading such books refused (`E_AMOUNT_SCALE_MISMATCH`, IMPL-040), but `post` does not read
+amounts, so entries at the new scale went into the books beside the old ones.
+
+The adapters look at one posting when a tenant is opened. Books without postings may change. Guarded by
+`PackScaleChangeTest` and `pack-scale-change.test.ts`, because no fixture opens the same books twice.

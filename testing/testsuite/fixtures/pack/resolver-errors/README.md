@@ -56,9 +56,8 @@ isoliert eine Resolver-Regel, nicht ein Gemenge.
   außerhalb Bereich) und `E_AMOUNT_SCALE_MISMATCH` (Reader/Writer, Betrag-Stellenzahl)
   sind **eigene** Codes — gehören zur packPolicy-/Skala-Fixturegruppe (Test-Pack XX,
   `currencyScale 3`, `perLine`), nicht zu „Resolver-Fehler". Aufgabe: separate Gruppe.
-- I6 (Konto-`number`-Kollision aus zwei Kontenrahmen), I7 (doppelter `taxCode.code` /
-  zwei `policy`-Module), I8 (`E_MAPPING_OVERLAP`, bestehend) sind weitere Resolver-Fälle,
-  als Erweiterung der Gruppe vorgemerkt, hier nicht erzwungen.
+- I6 und I7 (Konto, Steuerschlüssel, Mapping oder Modulsorte doppelt) haben seit 2026-12-24 die
+  Fixture `duplicate-contributions.json`. `E_MAPPING_OVERLAP` gehört zum Mapping, nicht zum Resolver.
 - **I5 (`dimensionRules[].accounts`) ist zurückgestellt** (kommunal, nicht v1) — `kind:
   dimensionRules` ist nicht im aktiven Enum, die Feldform nicht verankert; daher in Gate 0
   bewusst **keine** I5-Fixture (siehe GATE1-LUECKEN.md / design § 1.2–1.3).

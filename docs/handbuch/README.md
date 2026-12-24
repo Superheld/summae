@@ -2276,7 +2276,7 @@ however many restarts lie in between. With a persistent adapter the runs live in
 
 #### allocate
 
-`total` (yes, Money), `weights` (yes, list of numbers or numeric strings).
+`total` (yes, Money), `weights` (yes, list of decimal strings; a JSON number is `E_INPUT_INVALID`).
 Output: `{ "parts": [Money…], "total": Money }`. **Writes nothing** — no
 journal entry, no state; it is the largest-remainder split of `Money.allocate`
 (§ 8) reachable through the same dispatcher as everything else, so a caller that
@@ -3709,8 +3709,9 @@ built), `E_PROFILE_RETROACTIVE_CONFLICT`.
 
 **Pack composition:** `E_PACK_UNRESOLVED_REF` (a manifest names a module that is
 not there), `E_PACK_INCOHERENT` (the resolved bundle contradicts itself, e.g. a
-tax code without its account), `E_POLICY_INVALID` (a policy value is wrong, or
-the manifest's `packPolicy` deviates from the policy module).
+tax code without its account, or two `depreciation` modules), `E_POLICY_INVALID` (a policy value is wrong, or
+the manifest's `packPolicy` deviates from the policy module; or books with postings
+are opened with another `currencyScale` than they are kept in — what is posted cannot follow).
 
 **Input:** `E_INPUT_INVALID` — a parameter that is not declared for this
 operation/projection, one of the wrong type, or a required field missing.

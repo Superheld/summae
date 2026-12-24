@@ -151,6 +151,9 @@ export class DatabaseTenantFactory {
         ? rules.currency(record.baseCurrency)
         : Currency.of(record.baseCurrency, options.baseCurrency?.scale);
 
+    const journal = new DatabaseJournalRepository(db, tenantId, baseCurrency);
+    journal.assertScaleOfTheBooks();
+
     const tenant = Tenant.fromPorts(
       tenantId,
       record.name,
@@ -159,7 +162,7 @@ export class DatabaseTenantFactory {
         accounts: new DatabaseAccountRepository(db, tenantId),
         fiscalYears: new DatabaseFiscalYearRepository(db, tenantId),
         vouchers: new DatabaseVoucherRepository(db, tenantId),
-        journal: new DatabaseJournalRepository(db, tenantId, baseCurrency),
+        journal,
         openItems: new DatabaseOpenItemRepository(db, tenantId, baseCurrency),
         assets: new DatabaseAssetRepository(db, tenantId, baseCurrency),
         partners: new DatabasePartnerRepository(db, tenantId),

@@ -514,7 +514,7 @@
       "summary": "Splits an amount without losing a cent. Posts nothing.",
       "fields": {
         "total": "The amount.",
-        "weights": "The weights, as numbers or decimal strings."
+        "weights": "The weights, as decimal strings."
       },
       "example": {"total": {"amount": "100.00", "currency": "EUR"}, "weights": ["1", "1", "1"]}
     }

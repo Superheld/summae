@@ -657,7 +657,7 @@
       "weights": {
         "type": "array",
         "required": true,
-        "$comment": "Whole numbers or decimal strings; the elements are values, not structures, so the element declaration is a type rather than a shape.",
+        "$comment": "Decimal strings; the elements are values, not structures, so the element declaration is a type rather than a shape.",
         "element": { "type": "string" }
       }
     }
