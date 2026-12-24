@@ -56,7 +56,7 @@ status, so scanning the list no longer suggests open work that is long done. Res
 keep their original text under the resolution note: why a decision was made is worth more than
 a short file.
 
-**Highest number issued: `IMPL-047`, `SPEC-022`, `SPEC-C01`** (2026-08-29). Numbers are never
+**Highest number issued: `IMPL-062`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
 reused, so this table lists open findings too — as one line with a pointer, never with their text,
 which stays in `FINDINGS-OPEN.md` until the finding is closed.
 
@@ -134,7 +134,8 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-046 five persisted record kinds are a shared format no oracle covers | ✅ **RESOLVED 2026-08-29, format 0.10** — six `$defs` (`asset`, `assetState`, `costingRun`, `provision`, `deferral`, `inventoryValuation`), a `## v0.10` section, and two new guards: the cross-test now compares **the stored documents themselves** between the two engines and validates each against the schema (358 documents), and `PersistedDocumentContractTest`/`persisted-document-contract.test.ts` hold every table the adapter creates against a declared document type. **The first run found a real defect** — PHP encoded an empty map as `[]`, Node as `{}`, so two engines on one database wrote two different documents; same idiom as `auditRecord.changes`, same fix. Two columnar tables stay declared-by-exception (IMPL-047) |
 | IMPL-047 two persisted stores are columnar and undeclared | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
 | IMPL-048 the adapters agree on row order and stored bytes by coincidence | ✅ **RESOLVED 2026-08-30** — the order of a repository read is a contract now, stated on the ports in both languages and established in application code after hydration, never by `ORDER BY`. Nine Node reads ordered by `rowid`; three PHP reads ordered by nothing; `open_items.all()` and `assets.all()` were sorted in **neither** language's application code and agreed only because UUIDv7 is time-ordered. `RepositoryOrderContractTest` / `repository-order-contract.test.ts` make the store adversarial — every `summae_*` table emptied and re-inserted backwards, so SQLite's scan order is the exact opposite of the documented one — and thirteen reads plus the audit chain have to come back unchanged. The document columns are pinned to `text` (MySQL's native `JSON` is binary and reorders keys), guarded by recording the schema builder itself, since SQLite maps both spellings to the same column and cannot answer the question. **Pinning the type found a live Postgres defect the memo had not predicted:** the audit filter reads into the payload with `->>`, which needs a json value, so nine fixtures crashed on Postgres the moment the column stopped being one — `AuditSql` casts per row now, in the predicate, where it is visible |
-| IMPL-049 a posting is several statements and no transaction | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
+| IMPL-049 a posting is several statements and no transaction | ✅ **RESOLVED 2026-12-24** — and it did not need the crash the entry assumed: any *refused* `postVoucher` left its voucher in the books, and the corrected retry then read as a duplicate. A `UnitOfWork` port, required by `Tenant`, and `Tenant.atomically` around every dispatched operation; undo log in memory, transaction in the adapters. Proven by breaking all state-changing operations at every id they draw |
+| IMPL-062 parallel writers fork the audit trail | ✅ **RESOLVED 2026-12-24** — 24 parallel CLI calls: 5 refused with `E_UNEXPECTED`, and `auditTrailIntegrity` reporting manipulation permanently. NF-6's own test was one thread. The unit of work takes the tenant's write lock before the first read; a lock not granted is `E_WRITE_CONFLICT`. The same reading found that configuration was written back whole from memory, so one process undid what another had set |
 | IMPL-050 the account subtype repertoire and the format disagreed | ✅ **RESOLVED 2026-08-30** — `AccountSubtype` carries a long note on why a closed list beats a free string, and `ACCOUNT_SUBTYPES` a docblock saying it is published because *"a claim nothing checks goes stale"*. Nothing checked either. Format 0.10 added `inventory` and `provision` to both engines and to both shipped packs, the CHANGELOG announced the growth *"from eleven to thirteen"*, and `format.schema.json` went on declaring **eleven** for two weeks with every gate green — 29 accounts in `de` and `us` carried a subtype the format did not know. Invisible because `$defs/module.data` is deliberately open (so pack modules are never held against `$defs/account`) and because the cross-test compares stored accounts between engines without validating them. Schema corrected and `AccountRepertoireTest`/`account-repertoire.test.ts` now hold both repertoires — **and their order**, which is reported to embeddings that build a select — against it in both languages. Found while working the app inbox's F-35, which asked for the smaller thing: `ACCOUNT_TYPES` is now exported beside `ACCOUNT_SUBTYPES` (PHP never had the gap — a native enum enumerates itself, which is why it went unnoticed on the side that erases) |
 | IMPL-051 no pack fixture has ever run against a database | ✅ **RESOLVED 2026-08-31** — `--subject=database` swaps the port set by handing `CoreSubject` a builder; the `setup` path honoured it and the pack path did not, because it went through `TenantFactory`, which called `Tenant::inMemory` itself. **Every pack fixture therefore ran in memory in both subjects**, and the entire pack layer — resolver, modules, all three policy kinds — had never once been executed against real persistence. `TenantFactory` takes the port set as an injected argument now, defaulted to `Tenant::inMemory` so no existing caller moves, and both runners pass their builder into it; the setup path additionally builds the `AccountCombinationRegistry` it never constructed. `PackPathPortSetTest`/`pack-path-port-set.test.ts` assert the builder is **called, with the pack data in it** — a green suite cannot show that, because a suite that never runs the code is green too. The acceptance criterion the finding named is met: `de-entgeltminderung-erzwungen-current` can now fail under `--subject=database` |
 | IMPL-053 the two languages sort strings differently above the BMP | ✅ **RESOLVED 2026-08-31** — PHP compared domain strings with `strcmp` (UTF-8 bytes = Unicode **code points**), Node with `<` (UTF-16 **code units**). Both docblocks were honest about which one they were; neither noticed the other was the other. They agree across the whole BMP and invert above it, because UTF-16 spells an astral character as a surrogate pair in `D800..DFFF` and therefore ahead of `E000..FFFF`. Account numbers accept every character but whitespace and control characters, partner names accept anything, and both feed `journalExport` streams whose bytes are hashed into the manifest. **The project had already solved this once and forgotten:** `CanonicalJson` carried a private `utf16SortKey`, written precisely because `strcmp` would answer differently from Node, used in one method while every other comparator kept the plain call — a rule with one user is a rule with one exception. One rule now (`Substrate\StringOrder` / `substrate/string-order.ts`), reached from ~40 sites across core, both adapters and both runners, with `StringOrderParityTest` greping the PHP trees (where the wrong comparison is what the language hands you) and a lighter Node twin forbidding `localeCompare` — which `assetSchedule` was using, and *that* one diverged on ordinary mixed-case account numbers with no astral character in sight. Pinned by `determinism/string-order-above-bmp`, which the cross-test runs |
@@ -2962,3 +2963,90 @@ tenant's `config` are columnar JSON, still undeclared, and `config` can carry an
 inside a stored `allocationScheme` — IMPL-047, with the exception list in both guards pointing at it.
 Whether an account name belongs in the personal-data inventory is a second open question, recorded in
 the GDPR census §7 rather than decided in passing.
+
+## IMPL-049 — a posting is several statements and no transaction — ✅ RESOLVED 2026-12-24
+
+**Found 2026-08-30**, same reading as IMPL-048.
+
+There is no transaction anywhere in the stack: a grep over both adapters, both runners and both cores
+finds no `beginTransaction`, no `transaction`, no `BEGIN`. A `postVoucher` is a voucher insert, a
+journal insert, *n* open-item inserts and an audit insert as separate statements. A crash between
+them leaves a voucher without its entry, or an entry without its audit record — in books whose whole
+claim is that the journal is append-only and the trail complete.
+
+**Why it has not bitten:** against a local SQLite file, in one process, the window is small. It is
+also the only setup that ships. Against a network database it is an ordinary Tuesday, which is why
+this surfaced while asking about Postgres rather than before.
+
+**What is already true:** the sequence-number `unique(tenant_id, fiscal_year, sequence_number)` is a
+real defence against the one concurrency failure NF-6 names, and the audit hash chain makes a *missing*
+record visible after the fact (`auditTrailIntegrity` reports the break). Neither prevents the torn
+write; both mean it would not pass unnoticed.
+
+**What would close it — and why it is not an adapter fix.** The ports have no unit of work, so there
+is no seam an embedder could wrap either. A Laravel user can put `DB::transaction()` around a call;
+a Node user has nothing. Closing it means a concept at the port layer, in both languages, and it
+belongs with the bulk-load shape sketched in `docs/proposals/language-neutral-core.md` §10 — the
+reads are already bulk, and an explicit commit is what a write buffer would give for free.
+
+### How it was closed
+
+**First, by reproducing it — and it was worse than written.** No crash is involved. `postVoucher`
+stores the voucher and then asks the ledger to post; a ledger that refuses (unknown account, lines
+that do not balance, closed period) leaves the voucher and its audit record behind. The caller does
+what the error asks, corrects the account and posts again, and now two vouchers carry one number and
+`duplicateVouchers` reports a duplicate nobody entered. The deferral, provision, inventory, asset and
+input-tax services write in the same order and had the same hole.
+
+**The port.** `UnitOfWork.run(work)`: all of the writes, or none; nested runs allowed; one writer per
+tenant. `Tenant` takes it as a **required** argument, because every optional collaborator that
+constructor ever had was at some time left off by a factory. `TenantOperations.execute` wraps each
+operation in `Tenant.atomically`, which is public so an embedding can bundle several operations into
+one act.
+
+**What a database rollback does not undo** is this process's memory: the tax profile, dimensions,
+mappings, the legal form, the allocation scheme. A refused `setTaxProfile` that stayed effective until
+the next restart would have been the worse half of a fix, so `atomically` puts those back too —
+generically (`StateCheckpoint` takes *every* field), because a hand-written list forgets the next one.
+
+**In memory** the repositories hand out the stored objects themselves, so a rollback needs their
+previous state. They are copied when handed out, not once per operation for the whole store: the
+cost follows what an operation touches, not the size of the books.
+
+**The proof is not the fixture.** `core/operation-all-or-nothing` pins the reported case.
+`AtomicityTest` / `atomicity-cases.ts` take every state-changing operation, break it at every id it
+draws, compare the complete store before and after, and then let it through — in memory and against
+real tables, in both languages. With the wrapper removed 77 of the 90 Node cases go red.
+
+**Existing books are not repaired.** Vouchers orphaned by earlier versions stay: the trail records
+them as created, and a library that quietly deletes what the trail names would be the larger defect.
+
+## IMPL-062 — parallel writers fork the audit trail — ✅ RESOLVED 2026-12-24
+
+**Found 2026-12-24** by running 24 CLI calls at once against one workspace. Five were refused with
+`E_UNEXPECTED` and the database's own message; the numbering stayed gapless, because the unique index
+does its work. The trail did not: `auditTrailIntegrity` answered `intact: false`, twice linked behind
+the same head. **That state is permanent** — an append-only chain cannot be repaired — and it reads
+as tampering, which is the one thing the chain exists to be believed about.
+
+**Why nothing noticed.** NF-6 had a dedicated test and the GoBD census cited it. The test posts a
+thousand entries from one thread, in memory. It proves the numbering; it could not have failed for
+this reason. NF-6.3 ("conflicts are detected and refused") was cited by nothing.
+
+### How it was closed
+
+Both readings — the next sequence number, the trail's head — happen inside an operation and are then
+built upon, so the lock has to stand before the *first* read. `BEGIN IMMEDIATE` on the Node side; on
+the PHP side the transaction's first statement writes the tenant's own row, which takes the right
+lock on SQLite, Postgres and MySQL alike. A second writer waits; one that waits too long gets
+`E_WRITE_CONFLICT`, the only code in the catalogue whose correct answer is to repeat the call.
+
+`ConcurrentWritersTest` / `concurrent-writers.test.ts` start six real processes. The PHP one also
+runs on Postgres.
+
+**One more, found while reading for the lock:** the six configuration blocks share one stored record,
+and each operation wrote the whole record back from the copy its process had opened. Two long-lived
+processes therefore undid each other's configuration in silence. The record is read again inside the
+unit of work now, and only the changed block is replaced. What is *not* solved, and is a property of
+holding configuration in memory at all: a process that is already open does not see another one's
+configuration until it opens the tenant again.

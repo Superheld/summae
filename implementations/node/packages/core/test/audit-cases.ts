@@ -5,6 +5,7 @@ import {
   Currency,
   DeterministicIdGenerator,
   FixedClock,
+  type IdGenerator,
   Tenant,
   TenantOperations,
 } from '../src/index.js';
@@ -39,18 +40,23 @@ import {
  * setup that counts.
  */
 
-/** How a binding builds the tenant under test. */
-export type TenantBuilder = (clock: FixedClock) => Tenant;
+/** How a binding builds the tenant under test. `ids` lets `atomicity-cases.ts` slip a fault in. */
+export type TenantBuilder = (clock: FixedClock, ids?: IdGenerator) => Tenant;
 
 const TENANT = { name: 'Audit GmbH', baseCurrency: 'EUR' };
 
-export function inMemoryTenant(clock: FixedClock): Tenant {
-  return Tenant.inMemory(TENANT.name, Currency.of(TENANT.baseCurrency), clock, new DeterministicIdGenerator(clock));
+export function inMemoryTenant(clock: FixedClock, ids: IdGenerator = new DeterministicIdGenerator(clock)): Tenant {
+  return Tenant.inMemory(TENANT.name, Currency.of(TENANT.baseCurrency), clock, ids);
 }
 
 function freshOps(buildTenant: TenantBuilder): TenantOperations {
+  return new TenantOperations(freshTenant(buildTenant));
+}
+
+/** The tenant every recipe below starts from, with the pack data its operations ask for. */
+export function freshTenant(buildTenant: TenantBuilder, ids?: (clock: FixedClock) => IdGenerator): Tenant {
   const clock = FixedClock.at('2026-06-07T12:00:00+02:00');
-  const tenant = buildTenant(clock);
+  const tenant = ids === undefined ? buildTenant(clock) : buildTenant(clock, ids(clock));
   // The asset operations need the pack data they would normally be composed with; without it
   // `acquireAsset` fails on the missing useful life instead of on the thing under test.
   tenant.assetService.setRuleModule({
@@ -116,7 +122,7 @@ function freshOps(buildTenant: TenantBuilder): TenantOperations {
   tenant.inventory.setRuleModule({
     inventory: { categories: [{ account: '1140', changeAccount: '5200' }] },
   });
-  return new TenantOperations(tenant);
+  return tenant;
 }
 
 /** Accounts, a fiscal year and a voucher — the ground state most operations need. */
@@ -187,14 +193,14 @@ function acquire(ops: TenantOperations, voucherId: string, extra: Record<string,
   return String(asset.id);
 }
 
-type Case = {
+export type Case = {
   readonly op: string;
   readonly objectType: string;
   readonly action: string;
   readonly run: (ops: TenantOperations) => void;
 };
 
-const AUDITED: readonly Case[] = [
+export const AUDITED: readonly Case[] = [
   // --- ledger -------------------------------------------------------------
   {
     op: 'createAccount',

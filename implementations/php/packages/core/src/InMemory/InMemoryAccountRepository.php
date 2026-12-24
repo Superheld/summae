@@ -17,6 +17,11 @@ final class InMemoryAccountRepository implements AccountRepository
     /** @var array<string, Account> id -> Account */
     private array $byId = [];
 
+    public function __construct(
+        private readonly InMemoryUnitOfWork $work = new InMemoryUnitOfWork(),
+    ) {
+    }
+
     public function add(Account $account): void
     {
         if (isset($this->byNumber[$account->number->value])) {
@@ -28,6 +33,9 @@ final class InMemoryAccountRepository implements AccountRepository
 
         $this->byNumber[$account->number->value] = $account;
         $this->byId[$account->id->value] = $account;
+        $this->work->note(function () use ($account): void {
+            unset($this->byNumber[$account->number->value], $this->byId[$account->id->value]);
+        });
     }
 
     public function save(Account $account): void
@@ -37,12 +45,12 @@ final class InMemoryAccountRepository implements AccountRepository
 
     public function byNumber(AccountNumber $number): ?Account
     {
-        return $this->byNumber[$number->value] ?? null;
+        return $this->work->lend($this->byNumber[$number->value] ?? null);
     }
 
     public function byId(Uuid $id): ?Account
     {
-        return $this->byId[$id->value] ?? null;
+        return $this->work->lend($this->byId[$id->value] ?? null);
     }
 
     public function all(): array
@@ -50,6 +58,6 @@ final class InMemoryAccountRepository implements AccountRepository
         $accounts = array_values($this->byNumber);
         usort($accounts, static fn (Account $a, Account $b): int => $a->number->compareTo($b->number));
 
-        return $accounts;
+        return $this->work->lendAll($accounts);
     }
 }

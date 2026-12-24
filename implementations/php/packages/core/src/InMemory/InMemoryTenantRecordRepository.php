@@ -19,6 +19,11 @@ final class InMemoryTenantRecordRepository implements TenantRecordRepository
 {
     private ?TenantRecord $stored = null;
 
+    public function __construct(
+        private readonly InMemoryUnitOfWork $work = new InMemoryUnitOfWork(),
+    ) {
+    }
+
     public function load(): ?TenantRecord
     {
         return $this->stored === null ? null : self::copy($this->stored);
@@ -26,6 +31,10 @@ final class InMemoryTenantRecordRepository implements TenantRecordRepository
 
     public function save(TenantRecord $record): void
     {
+        $previous = $this->stored;
+        $this->work->note(function () use ($previous): void {
+            $this->stored = $previous;
+        });
         $this->stored = self::copy($record);
     }
 

@@ -38,13 +38,10 @@ They are open in the strongest sense — shipped code runs on an unconfirmed rea
 they are questions for a human with the statute, not defects, and copying them here is exactly the
 duplication this register was split to avoid.
 
-**As of 2026-08-31 all three open findings are waiting on a decision, not on work**, and that is
-worth saying out loud because it changes what "pick one up" means here. IMPL-043 asks what a
-requirement promises; IMPL-047 asks what a stored configuration may keep, which is a privacy
-question before it is a format one; IMPL-049 asks for a unit of work at the port layer, and the
-shape it would take belongs with the bulk-load sketch in
-[`proposals/language-neutral-core.md`](proposals/language-neutral-core.md) §10. None of them is
-blocked on someone finding the time; each is blocked on someone answering. Decisions that wait on a
+**Both open findings are waiting on a decision, not on work**, and that is worth saying out loud
+because it changes what "pick one up" means here. IMPL-043 asks what a requirement promises;
+IMPL-047 asks what a stored configuration may keep, which is a privacy question before it is a
+format one. Neither is blocked on someone finding the time; each is blocked on someone answering. Decisions that wait on a
 person rather than on work are collected in
 [`proposals/open-decisions.md`](proposals/open-decisions.md).
 
@@ -108,31 +105,6 @@ the inventory row that follows from it.
 `fiscalYearPeriods` and `tenantConfiguration` in `$defs`, move both tables out of the exception list,
 and add whatever survives to `docs/gdpr-conformance.md` §1. **Built in the meantime: nothing** — the
 exceptions are named, guarded and pointed here.
-
-## IMPL-049 — a posting is several statements and no transaction
-
-**Found 2026-08-30**, same reading as IMPL-048.
-
-There is no transaction anywhere in the stack: a grep over both adapters, both runners and both cores
-finds no `beginTransaction`, no `transaction`, no `BEGIN`. A `postVoucher` is a voucher insert, a
-journal insert, *n* open-item inserts and an audit insert as separate statements. A crash between
-them leaves a voucher without its entry, or an entry without its audit record — in books whose whole
-claim is that the journal is append-only and the trail complete.
-
-**Why it has not bitten:** against a local SQLite file, in one process, the window is small. It is
-also the only setup that ships. Against a network database it is an ordinary Tuesday, which is why
-this surfaced while asking about Postgres rather than before.
-
-**What is already true:** the sequence-number `unique(tenant_id, fiscal_year, sequence_number)` is a
-real defence against the one concurrency failure NF-6 names, and the audit hash chain makes a *missing*
-record visible after the fact (`auditTrailIntegrity` reports the break). Neither prevents the torn
-write; both mean it would not pass unnoticed.
-
-**What would close it — and why it is not an adapter fix.** The ports have no unit of work, so there
-is no seam an embedder could wrap either. A Laravel user can put `DB::transaction()` around a call;
-a Node user has nothing. Closing it means a concept at the port layer, in both languages, and it
-belongs with the bulk-load shape sketched in `docs/proposals/language-neutral-core.md` §10 — the
-reads are already bulk, and an explicit commit is what a write buffer would give for free.
 
 ## What is closed, and the pattern in it
 
@@ -200,5 +172,10 @@ had ever put a character. The fix then turned up a second divergence nobody had 
 `assetSchedule` sorted with `localeCompare` in Node, which diverged on plain mixed-case account
 numbers and had been reachable from ordinary data all along. **A finding is a lead, not a verdict**
 holds in this direction too: picking one up is how you find the one beside it.
+
+**IMPL-049 and IMPL-062 closed on 2026-12-24, and the first one had been read too kindly.** The
+entry said a torn write needs a crash. It needed a typo: a posting refused for an unknown account
+left its voucher behind, on every setup, from the first release on. It had been on this register for
+four months as a decision about ports; one attempt to reproduce it would have moved it to the top.
 
 The next one goes here.

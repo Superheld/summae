@@ -2144,10 +2144,14 @@ chain and reports what it finds.
   hashes to its own value), `linkMismatch` (its link does not name the preceding record),
   `unchainedAfterChained` (an insertion).
 
-**Two things it cannot do, and you need both.** A chain never notices records dropped from the
-**end** — that is what `head` is for: keep it somewhere summae cannot reach and compare it later.
-And two concurrent appends can read the same head and both link to it; that fork is reported as a
-break, truthfully, because from the data alone a fork and a removal are the same picture.
+**What it cannot do:** a chain never notices records dropped from the **end** — that is what `head`
+is for: keep it somewhere summae cannot reach and compare it later.
+
+**A `linkMismatch` in books written before 0.19.0 need not be tampering.** Until then, two processes
+writing at the same moment could both link behind the same record. From the data alone that fork and
+a removal are the same picture, and the chain cannot be repaired afterwards — if it happened to you,
+the honest place for the explanation is your Verfahrensdokumentation. Since 0.19.0 writers queue
+([§ 10](#10-determinism--data-format)).
 
 This covers the **trail**, not the postings. A chain over the journal would need the reserved field
 `previousEntryHash`, which the data format forbids writers to populate while readers are instructed
@@ -3345,7 +3349,8 @@ Undeclared parameters are **rejected, never silently ignored**; a declared one o
 the wrong type is **rejected, never coerced** (see § 7).
 
 **Other:** `E_NOT_IMPLEMENTED` (operation/projection not wired in the
-dispatcher).
+dispatcher) · `E_WRITE_CONFLICT` (another process holds this tenant's books;
+nothing was written — the one error to answer by repeating the same call).
 
 The **CLI** maps this catalog onto exit codes: on errors it prints
 `{"error": "E_…", "message": …, "details": …}` and exits with an exit code ≥ 10.
@@ -3377,6 +3382,30 @@ reproducible, testable, and interchangeable between implementations.
   (`journalExport` / import), not through two live engines on the same live DB.
   Another implementation may **read** the same database; concurrent writing by
   two engines onto the same journal is deliberately to be avoided.
+
+**One operation is one act.** Everything an operation writes becomes visible together or not at all:
+a posting refused for an unknown account leaves no voucher behind. To bundle several operations into
+one act, wrap them:
+
+```ts
+tenant.atomically(() => {
+  const voucher = ops.execute('createVoucher', { voucher: { … } });
+  ops.execute('post', { voucherId: voucher.id, … });   // refused → the voucher is gone too
+});
+```
+
+`$tenant->atomically(function () use ($ops) { … })` in PHP. A refusal you catch *inside* costs only
+the inner operation. In PHP an outer `DB::transaction()` on the same connection works as well — what
+summae wrote is then final when your transaction is. **Work with the services directly**
+(`tenant.ledger.post(…)`) and nothing wraps it for you: use `atomically`.
+
+**Several processes may write to the same tenant.** They queue: each operation takes the tenant's
+write lock before it reads anything. A writer that does not get its turn in time — five seconds in
+Node (`new SyncDb(file, busyTimeoutMs)`), your connection's own setting in PHP — is refused with
+`E_WRITE_CONFLICT`. Nothing was written; it is the one error where repeating the same call unchanged
+is the right answer. What a process holds in memory — tax profile, dimensions, mappings, legal form,
+allocation scheme — is read when the tenant is opened: after another process changed one of them,
+open the tenant again.
 
 ---
 

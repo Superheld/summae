@@ -56,7 +56,7 @@ export class TenantOperations {
     validateOperationInput(op, input);
 
     try {
-      return this.dispatchOperation(op, input);
+      return this.tenant.atomically(() => this.dispatchOperation(op, input));
     } catch (error) {
       throw asInputError(error, op);
     }

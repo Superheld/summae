@@ -19,11 +19,26 @@ final class InMemoryJournalRepository implements JournalRepository
     /** @var array<int, int> fiscalYear -> letzte sequenceNumber */
     private array $sequences = [];
 
+    public function __construct(
+        private readonly InMemoryUnitOfWork $work = new InMemoryUnitOfWork(),
+    ) {
+    }
+
     public function append(JournalEntry $entry): void
     {
         $this->entries[] = $entry;
         $this->byId[$entry->id->value] = $entry;
+        $previous = $this->sequences[$entry->periodRef->fiscalYear] ?? null;
         $this->sequences[$entry->periodRef->fiscalYear] = $entry->sequenceNumber;
+        $this->work->note(function () use ($entry, $previous): void {
+            array_pop($this->entries);
+            unset($this->byId[$entry->id->value]);
+            if ($previous === null) {
+                unset($this->sequences[$entry->periodRef->fiscalYear]);
+            } else {
+                $this->sequences[$entry->periodRef->fiscalYear] = $previous;
+            }
+        });
     }
 
     public function save(JournalEntry $entry): void
@@ -32,7 +47,7 @@ final class InMemoryJournalRepository implements JournalRepository
 
     public function byId(Uuid $id): ?JournalEntry
     {
-        return $this->byId[$id->value] ?? null;
+        return $this->work->lend($this->byId[$id->value] ?? null);
     }
 
     public function nextSequenceNumber(int $fiscalYear): int
@@ -46,7 +61,7 @@ final class InMemoryJournalRepository implements JournalRepository
         usort($entries, static fn (JournalEntry $a, JournalEntry $b): int =>
             [$a->periodRef->fiscalYear, $a->sequenceNumber] <=> [$b->periodRef->fiscalYear, $b->sequenceNumber]);
 
-        return $entries;
+        return $this->work->lendAll($entries);
     }
 
     public function forFiscalYear(int $fiscalYear): array
@@ -57,6 +72,6 @@ final class InMemoryJournalRepository implements JournalRepository
         ));
         usort($entries, static fn (JournalEntry $a, JournalEntry $b): int => $a->sequenceNumber <=> $b->sequenceNumber);
 
-        return $entries;
+        return $this->work->lendAll($entries);
     }
 }

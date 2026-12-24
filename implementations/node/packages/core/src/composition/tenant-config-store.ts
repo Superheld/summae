@@ -1,4 +1,7 @@
+import { DimensionRegistry } from '../policies/constraint/dimension-registry.js';
 import type { TenantRecordData, TenantRecordRepository } from '../port.js';
+
+type TenantConfig = TenantRecordData['config'];
 
 /**
  * Keeps a tenant's configuration where the books already live (SPEC-015).
@@ -12,6 +15,11 @@ import type { TenantRecordData, TenantRecordRepository } from '../port.js';
  * The store is the one place that writes. Each `remember…` is called by the service that just
  * succeeded, never before, so a rejected operation stores nothing — the same discipline the CLI's
  * `rememberMapping` had to invent for one of the five.
+ *
+ * **Only what changed is changed** (IMPL-062). The six blocks share one stored record, and this
+ * process may have opened it hours ago: writing back the copy it holds would undo whatever another
+ * process configured since. So the record is read again first, inside the operation's unit of work,
+ * which is what keeps it from moving in between.
  */
 export class TenantConfigStore {
   constructor(
@@ -20,27 +28,33 @@ export class TenantConfigStore {
   ) {}
 
   rememberTaxProfile(profile: Record<string, unknown>): void {
-    this.record.config.taxProfile = profile;
-    this.flush();
+    this.change(() => ({ taxProfile: profile }));
   }
 
+  /**
+   * Added to what is stored rather than put in its place: types and values are only ever declared,
+   * never withdrawn, so the union is what both processes meant.
+   */
   rememberDimensions(
     types: Array<{ code: string }>,
     values: Array<{ typeCode: string; code: string }>,
   ): void {
-    this.record.config.dimensionTypes = types;
-    this.record.config.dimensionValues = values;
-    this.flush();
+    this.change((stored) => {
+      const all = DimensionRegistry.fromData(
+        [...stored.dimensionTypes, ...types],
+        [...stored.dimensionValues, ...values],
+        [],
+      ).toData();
+      return { dimensionTypes: all.types, dimensionValues: all.values };
+    });
   }
 
   rememberEntityProfile(profile: { legalForm: string; sizeClass: string | null }): void {
-    this.record.config.entityProfile = profile;
-    this.flush();
+    this.change(() => ({ entityProfile: profile }));
   }
 
   rememberAllocationScheme(scheme: Record<string, unknown>): void {
-    this.record.config.allocationScheme = scheme;
-    this.flush();
+    this.change(() => ({ allocationScheme: scheme }));
   }
 
   /**
@@ -50,12 +64,13 @@ export class TenantConfigStore {
    */
   rememberMapping(mapping: Record<string, unknown>): void {
     const id = typeof mapping.id === 'string' ? mapping.id : null;
-    const mappings = [...this.record.config.mappings];
-    const index = mappings.findIndex((m) => typeof m.id === 'string' && m.id === id);
-    if (index === -1) mappings.push(mapping);
-    else mappings[index] = mapping;
-    this.record.config.mappings = mappings;
-    this.flush();
+    this.change((stored) => {
+      const mappings = [...stored.mappings];
+      const index = mappings.findIndex((m) => typeof m.id === 'string' && m.id === id);
+      if (index === -1) mappings.push(mapping);
+      else mappings[index] = mapping;
+      return { mappings };
+    });
   }
 
   /** What is stored right now — the seed written at first open, or what the operations made of it. */
@@ -63,7 +78,15 @@ export class TenantConfigStore {
     return JSON.parse(JSON.stringify(this.record)) as TenantRecordData;
   }
 
-  private flush(): void {
+  /** The live record itself, for the rollback in `Tenant.atomically` — not a copy, see `snapshot`. */
+  held(): TenantRecordData {
+    return this.record;
+  }
+
+  private change(patch: (stored: TenantConfig) => Partial<TenantConfig>): void {
+    const stored = this.repository.load()?.config ?? this.record.config;
+    // A new block, never an edit of the old one: the rollback puts the previous one back.
+    this.record.config = { ...stored, ...patch(stored) };
     this.repository.save(this.record);
   }
 }

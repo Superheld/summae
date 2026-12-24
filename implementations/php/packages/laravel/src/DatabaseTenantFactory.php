@@ -122,23 +122,28 @@ final readonly class DatabaseTenantFactory
         // is passed on every open and never stored: a pack is versioned product data the embedding
         // pins, and a copy of it beside the books would make two answers out of one.
         $dimensionSeed = $dimensions->toData();
-        $configStore = TenantConfigStore::open(
-            new DatabaseTenantRecordRepository($this->connection, $tenantId),
-            new TenantRecord(
-                $tenantId->value,
-                $name ?? 'Tenant',
-                ($baseCurrency ?? Currency::of('EUR'))->code,
-                $packIdentity,
-                [
-                    'taxProfile' => $taxProfile->jsonSerialize(),
-                    'dimensionTypes' => $dimensionSeed['types'],
-                    'dimensionValues' => $dimensionSeed['values'],
-                    'allocationScheme' => null,
-                    'mappings' => [],
-                    'entityProfile' => null,
-                ],
-            ),
+        $records = new DatabaseTenantRecordRepository($this->connection, $tenantId);
+        $seed = new TenantRecord(
+            $tenantId->value,
+            $name ?? 'Tenant',
+            ($baseCurrency ?? Currency::of('EUR'))->code,
+            $packIdentity,
+            [
+                'taxProfile' => $taxProfile->jsonSerialize(),
+                'dimensionTypes' => $dimensionSeed['types'],
+                'dimensionValues' => $dimensionSeed['values'],
+                'allocationScheme' => null,
+                'mappings' => [],
+                'entityProfile' => null,
+            ],
         );
+        $unitOfWork = new DatabaseUnitOfWork($this->connection, $tenantId);
+        // In a unit of work because the first open writes: two processes opening a new tenant at the
+        // same moment would otherwise both find nothing and both seed it. An existing tenant is only
+        // read, and opening one must not queue behind whoever is posting.
+        $configStore = $records->load() === null
+            ? $unitOfWork->run(static fn (): TenantConfigStore => TenantConfigStore::open($records, $seed))
+            : TenantConfigStore::open($records, $seed);
 
         $record = $configStore->record();
         $config = $record->config;
@@ -301,6 +306,7 @@ final readonly class DatabaseTenantFactory
             $assets,
             $costingRuns,
             $audit,
+            $unitOfWork,
             $ledger,
             $tax,
             $partnerService,

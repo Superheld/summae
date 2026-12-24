@@ -12,6 +12,38 @@ versioning per SemVer (0.x: minor may break).
 
 ## Unreleased
 
+### An operation is all or nothing (IMPL-049, F-CORE-057)
+
+**Every version up to 0.18.0 keeps half of a refused posting.** `postVoucher` stores the voucher and
+then posts; if the posting is refused — unknown account, lines that do not balance, closed period —
+the voucher and its audit record stayed. The corrected retry then left two vouchers with one number,
+and `duplicateVouchers` reported a duplicate nobody had entered. Provisions, deferrals, inventory,
+assets and the input-tax adjustment write in the same order and were affected in the same way.
+
+Every operation now runs in a unit of work: all of its writes, or none, including the configuration
+the process holds in memory. `tenant.atomically(…)` bundles several operations into one act.
+
+**Books that already contain such vouchers are left as they are** — the audit trail names them, and
+deleting what the trail names would be the larger defect.
+
+**Breaking for custom adapters:** `Tenant.fromPorts` (Node) and the `Tenant` constructor (PHP) take a
+`UnitOfWork`, and it is required. The in-memory and database adapters shipped here pass it already.
+
+### Parallel writers queue instead of breaking the audit trail (IMPL-062)
+
+Two processes writing at the same moment could link two audit records behind the same predecessor.
+`auditTrailIntegrity` then reports `linkMismatch` — for good, because an append-only chain cannot be
+repaired — and some calls failed with `E_UNEXPECTED`. Each operation now takes the tenant's write lock
+before it reads anything. A writer that does not get its turn in time is refused with the new
+`E_WRITE_CONFLICT`: nothing was written, and repeating the same call is the right answer. Verified with
+real processes on SQLite in both languages and on Postgres in PHP.
+
+If you posted in parallel before this version, run `auditTrailIntegrity` and document a break it
+reports; the handbook says how to read one.
+
+Configuration operations no longer write back the whole record from memory, which let one long-lived
+process undo what another had configured.
+
 ### The pack layer runs against a database now, for the first time (IMPL-051)
 
 `--subject=database` swaps the conformance runner's port set by handing `CoreSubject` a builder. The

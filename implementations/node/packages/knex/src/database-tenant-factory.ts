@@ -106,7 +106,13 @@ export class DatabaseTenantFactory {
       },
     };
 
-    const { record, store } = openTenantConfiguration(records, seed);
+    // In a transaction because the first open writes: two processes opening a new tenant at the same
+    // moment would otherwise both find nothing and both seed it. An existing tenant is only read,
+    // and opening one must not queue behind whoever is posting.
+    const { record, store } =
+      records.load() === null
+        ? db.transaction(() => openTenantConfiguration(records, seed))
+        : openTenantConfiguration(records, seed);
     const config = record.config;
 
     // The pack's rules, the tenant's master data — see `withMasterData`.
@@ -144,6 +150,7 @@ export class DatabaseTenantFactory {
         provisions: new DatabaseProvisionRepository(db, tenantId, baseCurrency),
         deferrals: new DatabaseDeferralRepository(db, tenantId, baseCurrency),
         audit: new DatabaseAuditTrail(db, tenantId),
+        unitOfWork: { run: (work) => db.transaction(work) },
       },
       clock,
       ids,

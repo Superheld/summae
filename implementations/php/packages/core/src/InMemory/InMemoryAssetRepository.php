@@ -16,10 +16,19 @@ final class InMemoryAssetRepository implements AssetRepository
     /** @var array<string, Asset> */
     private array $byId = [];
 
+    public function __construct(
+        private readonly InMemoryUnitOfWork $work = new InMemoryUnitOfWork(),
+    ) {
+    }
+
     public function add(Asset $asset): void
     {
         $this->assets[] = $asset;
         $this->byId[$asset->id->value] = $asset;
+        $this->work->note(function () use ($asset): void {
+            array_pop($this->assets);
+            unset($this->byId[$asset->id->value]);
+        });
     }
 
     public function save(Asset $asset): void
@@ -28,7 +37,7 @@ final class InMemoryAssetRepository implements AssetRepository
 
     public function byId(Uuid $id): ?Asset
     {
-        return $this->byId[$id->value] ?? null;
+        return $this->work->lend($this->byId[$id->value] ?? null);
     }
 
     public function all(): array
@@ -36,6 +45,6 @@ final class InMemoryAssetRepository implements AssetRepository
         $assets = $this->assets;
         usort($assets, static fn (Asset $a, Asset $b): int => $a->id->compareTo($b->id));
 
-        return $assets;
+        return $this->work->lendAll($assets);
     }
 }

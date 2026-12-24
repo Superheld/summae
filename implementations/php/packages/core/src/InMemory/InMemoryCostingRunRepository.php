@@ -14,9 +14,17 @@ final class InMemoryCostingRunRepository implements CostingRunRepository
     /** @var array<string, CostingRun> */
     private array $byId = [];
 
+    public function __construct(
+        private readonly InMemoryUnitOfWork $work = new InMemoryUnitOfWork(),
+    ) {
+    }
+
     public function add(CostingRun $run): void
     {
         $this->byId[$run->id->value] = $run;
+        $this->work->note(function () use ($run): void {
+            unset($this->byId[$run->id->value]);
+        });
     }
 
     public function save(CostingRun $run): void
@@ -25,7 +33,7 @@ final class InMemoryCostingRunRepository implements CostingRunRepository
 
     public function byId(Uuid $id): ?CostingRun
     {
-        return $this->byId[$id->value] ?? null;
+        return $this->work->lend($this->byId[$id->value] ?? null);
     }
 
     public function all(): array
@@ -41,6 +49,6 @@ final class InMemoryCostingRunRepository implements CostingRunRepository
             return $byPeriod !== 0 ? $byPeriod : $a->version <=> $b->version;
         });
 
-        return $runs;
+        return $this->work->lendAll($runs);
     }
 }

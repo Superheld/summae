@@ -6,8 +6,8 @@ namespace Summae\Laravel\Tests;
 
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Summae\Core\Substrate\Currency;
-use Summae\Core\Substrate\DeterministicIdGenerator;
 use Summae\Core\Substrate\FixedClock;
+use Summae\Core\Substrate\IdGenerator;
 use Summae\Core\Tenant;
 use Summae\Core\Tests\Composition\AuditTrailContractTest;
 use Summae\Laravel\DatabaseTenantFactory;
@@ -49,7 +49,7 @@ final class AuditTrailPersistedTest extends AuditTrailContractTest
      * The connection is not kept: nothing outside the returned tenant reads it, and the repositories
      * hold their own reference.
      */
-    protected function buildTenant(FixedClock $clock): Tenant
+    protected function buildTenant(FixedClock $clock, IdGenerator $ids): Tenant
     {
         $capsule = new Capsule();
         $capsule->addConnection([
@@ -65,7 +65,7 @@ final class AuditTrailPersistedTest extends AuditTrailContractTest
             'Audit GmbH',
             Currency::of('EUR'),
             $clock,
-            new DeterministicIdGenerator($clock),
+            $ids,
         );
     }
 }

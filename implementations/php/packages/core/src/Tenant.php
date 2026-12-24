@@ -11,6 +11,7 @@ use Summae\Core\Policies\Projection\LegalFormRegistry;
 use Summae\Core\Policies\Expansion\Costing\CostingService;
 use Summae\Core\InMemory\InMemoryAccountRepository;
 use Summae\Core\InMemory\InMemoryAssetRepository;
+use Summae\Core\Composition\StateCheckpoint;
 use Summae\Core\Composition\TenantConfigStore;
 use Summae\Core\Composition\TenantRecord;
 use Summae\Core\InMemory\InMemoryAuditTrail;
@@ -23,6 +24,7 @@ use Summae\Core\InMemory\InMemoryDeferralRepository;
 use Summae\Core\InMemory\InMemoryProvisionRepository;
 use Summae\Core\InMemory\InMemoryPartnerRepository;
 use Summae\Core\InMemory\InMemoryTenantRecordRepository;
+use Summae\Core\InMemory\InMemoryUnitOfWork;
 use Summae\Core\InMemory\InMemoryVoucherRepository;
 use Summae\Core\Policies\Constraint\AccountCombinationRegistry;
 use Summae\Core\Policies\Constraint\DimensionRegistry;
@@ -41,6 +43,7 @@ use Summae\Core\Partner\PartnerService;
 use Summae\Core\Port\AssetRepository;
 use Summae\Core\Port\OpenItemRepository;
 use Summae\Core\Port\PartnerRepository;
+use Summae\Core\Port\UnitOfWork;
 use Summae\Core\Port\VoucherRepository;
 use Summae\Core\Substrate\Clock;
 use Summae\Core\Substrate\Currency;
@@ -77,6 +80,12 @@ final readonly class Tenant
         /** Reachable from the tenant like every other repository, so `costingRuns` can read it. */
         public CostingRunRepository $costingRuns,
         public AuditTrail $audit,
+        /**
+         * Required, and that is the point (IMPL-049): every optional collaborator this constructor
+         * ever took was at some time left off by a factory, silently. Forgetting this one would mean
+         * books that keep half an operation.
+         */
+        private UnitOfWork $unitOfWork,
         public Ledger $ledger,
         public TaxService $tax,
         public PartnerService $partnerService,
@@ -136,6 +145,42 @@ final readonly class Tenant
     }
 
     /**
+     * Runs `$work` as one unit: all of its writes, or none (IMPL-049).
+     *
+     * `TenantOperations::execute` puts every operation in here, so a caller needs this only to
+     * bundle several — "create the voucher, then post against it" as one act. Reaching past the
+     * dispatcher to `$tenant->ledger` directly is outside it unless wrapped here.
+     *
+     * The ports answer for what they store. What this process keeps beside them — the tax profile,
+     * dimensions, mappings, the legal form, the allocation scheme — is put back here, because a
+     * refused change that stays effective until the next restart is the worse half of a rollback.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $work
+     *
+     * @return T
+     */
+    public function atomically(\Closure $work): mixed
+    {
+        $held = StateCheckpoint::of(
+            $this->tax->profile(),
+            $this->ledger->dimensionRegistry(),
+            $this->mappings,
+            $this->legalForms,
+            $this->costing,
+            $this->configStore?->record(),
+        );
+
+        try {
+            return $this->unitOfWork->run($work);
+        } catch (\Throwable $error) {
+            $held->restore();
+            throw $error;
+        }
+    }
+
+    /**
      * @param array{id: string, version: string}|null            $packIdentity
      * @param array{declared: bool, method: string|null}|null     $actorAuthentication
      */
@@ -167,18 +212,19 @@ final readonly class Tenant
         $taxProfile ??= TaxProfile::default();
         $mappings ??= MappingRegistry::empty();
 
-        $accounts = new InMemoryAccountRepository();
-        $fiscalYears = new InMemoryFiscalYearRepository();
-        $vouchers = new InMemoryVoucherRepository();
-        $journal = new InMemoryJournalRepository();
-        $openItems = new InMemoryOpenItemRepository();
-        $partners = new InMemoryPartnerRepository();
-        $costingRuns = new InMemoryCostingRunRepository();
-        $inventoryValuations = new InMemoryInventoryValuationRepository();
-        $provisions = new InMemoryProvisionRepository();
-        $deferrals = new InMemoryDeferralRepository();
-        $assets2 = new InMemoryAssetRepository();
-        $audit = new InMemoryAuditTrail();
+        $work = new InMemoryUnitOfWork();
+        $accounts = new InMemoryAccountRepository($work);
+        $fiscalYears = new InMemoryFiscalYearRepository($work);
+        $vouchers = new InMemoryVoucherRepository($work);
+        $journal = new InMemoryJournalRepository($work);
+        $openItems = new InMemoryOpenItemRepository($work);
+        $partners = new InMemoryPartnerRepository($work);
+        $costingRuns = new InMemoryCostingRunRepository($work);
+        $inventoryValuations = new InMemoryInventoryValuationRepository($work);
+        $provisions = new InMemoryProvisionRepository($work);
+        $deferrals = new InMemoryDeferralRepository($work);
+        $assets2 = new InMemoryAssetRepository($work);
+        $audit = new InMemoryAuditTrail($work);
 
         // Drawn here rather than inline below so the services that log tenant-level
         // configuration can name it. Same position in the id sequence: nothing between
@@ -191,7 +237,7 @@ final readonly class Tenant
         // exactly why the defect could hide from every fixture — but one code path is worth more
         // than the saving, and a core test can now prove the round trip without an adapter.
         $configStore = TenantConfigStore::open(
-            new InMemoryTenantRecordRepository(),
+            new InMemoryTenantRecordRepository($work),
             new TenantRecord($tenantId->value, $name, $baseCurrency->code, $packIdentity, TenantRecord::emptyConfig()),
         );
 
@@ -305,6 +351,7 @@ final readonly class Tenant
             $assets2,
             $costingRuns,
             $audit,
+            $work,
             $ledger,
             $tax,
             $partnerService,

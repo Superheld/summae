@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Summae\Core\Composition;
 
+use Summae\Core\Policies\Constraint\DimensionRegistry;
 use Summae\Core\Port\TenantRecordRepository;
 
 /**
@@ -18,6 +19,13 @@ use Summae\Core\Port\TenantRecordRepository;
  * The store is the one place that writes. Each `remember…` is called by the service that just
  * succeeded, never before, so a rejected operation stores nothing — the same discipline the CLI's
  * `rememberMapping` had to invent for one of the five.
+ *
+ * **Only what changed is changed** (IMPL-062). The six blocks share one stored record, and this
+ * process may have opened it hours ago: writing back the copy it holds would undo whatever another
+ * process configured since. So the record is read again first, inside the operation's unit of work,
+ * which is what keeps it from moving in between.
+ *
+ * @phpstan-import-type TenantConfigShape from TenantRecord
  */
 final class TenantConfigStore
 {
@@ -58,41 +66,45 @@ final class TenantConfigStore
     /** @param array<string, mixed> $profile */
     public function rememberTaxProfile(array $profile): void
     {
-        $config = $this->record->config;
+        $config = $this->stored();
         $config['taxProfile'] = $profile;
-        $this->record->config = $config;
-        $this->flush();
+        $this->keep($config);
     }
 
     /**
+     * Added to what is stored rather than put in its place: types and values are only ever
+     * declared, never withdrawn, so the union is what both processes meant.
+     *
      * @param list<array{code: string}> $types
      * @param list<array{typeCode: string, code: string}> $values
      */
     public function rememberDimensions(array $types, array $values): void
     {
-        $config = $this->record->config;
-        $config['dimensionTypes'] = $types;
-        $config['dimensionValues'] = $values;
-        $this->record->config = $config;
-        $this->flush();
+        $config = $this->stored();
+        $all = DimensionRegistry::fromData(
+            [...$config['dimensionTypes'], ...$types],
+            [...$config['dimensionValues'], ...$values],
+            [],
+        )->toData();
+        $config['dimensionTypes'] = $all['types'];
+        $config['dimensionValues'] = $all['values'];
+        $this->keep($config);
     }
 
     /** @param array{legalForm: string, sizeClass: string|null} $profile */
     public function rememberEntityProfile(array $profile): void
     {
-        $config = $this->record->config;
+        $config = $this->stored();
         $config['entityProfile'] = $profile;
-        $this->record->config = $config;
-        $this->flush();
+        $this->keep($config);
     }
 
     /** @param array<string, mixed> $scheme */
     public function rememberAllocationScheme(array $scheme): void
     {
-        $config = $this->record->config;
+        $config = $this->stored();
         $config['allocationScheme'] = $scheme;
-        $this->record->config = $config;
-        $this->flush();
+        $this->keep($config);
     }
 
     /**
@@ -104,7 +116,7 @@ final class TenantConfigStore
      */
     public function rememberMapping(array $mapping): void
     {
-        $config = $this->record->config;
+        $config = $this->stored();
         $id = is_string($mapping['id'] ?? null) ? $mapping['id'] : null;
 
         $mappings = [];
@@ -123,8 +135,7 @@ final class TenantConfigStore
         }
 
         $config['mappings'] = $mappings;
-        $this->record->config = $config;
-        $this->flush();
+        $this->keep($config);
     }
 
     /** What is stored right now — the seed written at first open, or what the operations made of it. */
@@ -133,8 +144,20 @@ final class TenantConfigStore
         return $this->record;
     }
 
-    private function flush(): void
+    /**
+     * @return TenantConfigShape
+     */
+    private function stored(): array
     {
+        return ($this->repository->load() ?? $this->record)->config;
+    }
+
+    /**
+     * @param TenantConfigShape $config
+     */
+    private function keep(array $config): void
+    {
+        $this->record->config = $config;
         $this->repository->save($this->record);
     }
 }
