@@ -3,8 +3,8 @@
 **State: open, 2026-08-30. Each is a decision before it is a task; each has a conservative
 placeholder already shipped, so nothing is silently broken while the question stands.**
 
-[`../FINDINGS-APP.md`](../FINDINGS-APP.md) is the return value of dogfooding: an embedding
-application's register of what it needed from summae and did not get. Eight entries were open when
+The app inbox (`docs/FINDINGS.md` in the summae-app repository) is the return value of dogfooding:
+an embedding application's register of what it needed from summae and did not get. Eight entries were open when
 it arrived. Five were defects and were fixed. **These three were not defects**, and building the
 first plausible answer to any of them would have been worse than leaving them open — which is why
 they are here rather than in the findings register.
@@ -151,4 +151,4 @@ questions about **where the sentence belongs** — in a refusal, in a warning, i
 nowhere. The application got each of them right in the same way: it wrote the finding, built nothing
 against it, and said why the workaround would be worse than the gap. A copy of a rule the library
 does not have is wrong on the day the library decides — which is the whole argument for a register
-like [`../FINDINGS-APP.md`](../FINDINGS-APP.md) existing at all.
+like that one existing at all.
