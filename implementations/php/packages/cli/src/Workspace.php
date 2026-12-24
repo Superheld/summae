@@ -6,14 +6,11 @@ namespace Summae\Cli;
 
 use Summae\Core\DomainError;
 use Illuminate\Database\Capsule\Manager as Capsule;
-use Summae\Core\Policies\Constraint\DimensionRegistry;
-use Summae\Core\Policies\Projection\Mapping\MappingRegistry;
-use Summae\Core\Substrate\Currency;
+use Summae\Core\Composition\RuleBundle;
 use Summae\Core\Substrate\SystemClock;
 use Summae\Core\Substrate\Uuid;
 use Summae\Core\Substrate\UuidV7IdGenerator;
 use Summae\Core\Policies\Expansion\Tax\TaxCodeRegistry;
-use Summae\Core\Policies\Expansion\Tax\TaxProfile;
 use Summae\Core\Tenant;
 use Summae\Laravel\DatabaseTenantFactory;
 use Summae\Laravel\Schema\SchemaInstaller;
@@ -28,9 +25,6 @@ final class Workspace
     private const string CONFIG_FILE = 'summae.json';
 
     private const string DB_FILE = 'summae.sqlite';
-
-    /** @var array<string, mixed> */
-    private array $config = [];
 
     private function __construct(
         private readonly string $directory,
@@ -68,17 +62,14 @@ final class Workspace
             ), ['dir' => $this->directory]);
         }
 
-        $this->config = [
+        $config = [
             'name' => $name,
             'baseCurrency' => $currency,
             'tenantId' => Uuid::v7()->value,
             'rules' => $ruleData,
         ];
 
-        file_put_contents(
-            $this->configPath(),
-            json_encode($this->config, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-        );
+        file_put_contents($this->configPath(), self::encode($config));
 
         $connection = $this->connection();
         SchemaInstaller::create($connection->getSchemaBuilder());
@@ -117,7 +108,68 @@ final class Workspace
         return $value;
     }
 
-    public function tenant(): Tenant
+    /**
+     * The pack this workspace was set up from, null for one set up from a rules file. The version is
+     * read out of the stored bundle, which has carried it all along — the workspace itself wrote
+     * only the id until 0.19.0.
+     *
+     * @return array{id: string, version: string|null}|null
+     */
+    public function pack(): ?array
+    {
+        $rules = $this->config()['rules'] ?? null;
+        $chosen = is_array($rules) && is_array($rules['pack'] ?? null) ? $rules['pack'] : [];
+        if (!is_array($rules) || !is_string($chosen['id'] ?? null)) {
+            return null;
+        }
+        /** @var array<string, mixed> $ruleModules */
+        $ruleModules = is_array($rules['ruleModules'] ?? null) ? $rules['ruleModules'] : [];
+
+        return ['id' => $chosen['id'], 'version' => (new RuleBundle($ruleModules))->packIdentity()['version'] ?? null];
+    }
+
+    /**
+     * Put the rules of another pack version in place of the current ones. What the tenant brought
+     * itself (its fiscal years, its cost centres) stays, and the previous file is kept beside the
+     * new one. The returned function puts it back.
+     *
+     * @param array<string, mixed> $packRules
+     *
+     * @return \Closure(): void
+     */
+    public function replacePackRules(array $packRules): \Closure
+    {
+        $config = $this->config();
+        $previous = (string) file_get_contents($this->configPath());
+        $version = $this->pack()['version'] ?? 'unknown';
+        file_put_contents(sprintf('%s.%s.bak', $this->configPath(), $version), $previous);
+
+        $rules = is_array($config['rules'] ?? null) ? $config['rules'] : [];
+        $config['rules'] = [...$rules, ...$packRules];
+        $this->write(self::encode($config));
+
+        return fn () => $this->write($previous);
+    }
+
+    /** Written beside the file and moved over it: a workspace file that is half there opens nothing. */
+    private function write(string $content): void
+    {
+        $next = $this->configPath() . '.new';
+        file_put_contents($next, $content);
+        rename($next, $this->configPath());
+    }
+
+    /** @param array<string, mixed> $config */
+    private static function encode(array $config): string
+    {
+        return json_encode(
+            $config,
+            JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+        );
+    }
+
+    /** @return array<string, mixed> */
+    private function config(): array
     {
         if (!$this->exists()) {
             // A caller error with the caller's code, not `E_UNEXPECTED` — which the contract
@@ -132,7 +184,12 @@ final class Workspace
         $raw = file_get_contents($this->configPath());
         /** @var array<string, mixed> $config */
         $config = json_decode(is_string($raw) ? $raw : '{}', true, 512, JSON_THROW_ON_ERROR);
-        $this->config = $config;
+        return $config;
+    }
+
+    public function tenant(): Tenant
+    {
+        $config = $this->config();
 
         /** @var array<string, mixed> $rules */
         $rules = is_array($config['rules'] ?? null) ? $config['rules'] : [];
@@ -143,8 +200,6 @@ final class Workspace
         $dimensionValues = is_array($rules['dimensionValues'] ?? null) ? array_values($rules['dimensionValues']) : [];
         /** @var array<string, mixed> $ruleModules */
         $ruleModules = is_array($rules['ruleModules'] ?? null) ? $rules['ruleModules'] : [];
-        /** @var list<array{accountRange: array{from: string, to: string}, requiredDimension: string}> $dimensionRules */
-        $dimensionRules = is_array($ruleModules['dimensionRules'] ?? null) ? array_values($ruleModules['dimensionRules']) : [];
         /** @var list<array<mixed>> $taxCodes */
         $taxCodes = array_values(array_filter(
             is_array($rules['taxCodes'] ?? null) ? $rules['taxCodes'] : [],
@@ -152,9 +207,7 @@ final class Workspace
         ));
         /** @var array<mixed> $taxProfile */
         $taxProfile = is_array($rules['taxProfile'] ?? null) ? $rules['taxProfile'] : [];
-        /** @var list<mixed> $mappings */
-        $mappings = is_array($ruleModules['mappings'] ?? null) ? array_values($ruleModules['mappings']) : [];
-
+        $bundle = new RuleBundle($ruleModules);
         $clock = new SystemClock();
 
         // Every field used to fall back to a default and the tenantId was regenerated when
@@ -175,30 +228,23 @@ final class Workspace
         // (SPEC-015). The pack side is passed on every open, because that is what a pack is.
         $tenant = (new DatabaseTenantFactory($this->connection()))->build(
             $name,
-            Currency::of($baseCurrency),
+            $bundle->currency($baseCurrency),
             $clock,
             new UuidV7IdGenerator($clock),
-            DimensionRegistry::fromData($dimensionTypes, $dimensionValues, $dimensionRules),
+            $bundle->dimensions($dimensionTypes, $dimensionValues),
             TaxCodeRegistry::fromData($taxCodes),
-            TaxProfile::fromData($taxProfile),
-            MappingRegistry::fromRuleModules($mappings),
-            $tenantId,
+            $bundle->taxProfile($taxProfile),
+            tenantId: $tenantId,
             // Named, because this is the twelfth parameter of a factory whose tenth is a string:
             // passing it positionally put a declaration where the rounding granularity goes.
             // What this workspace declares about who is behind `actor` (SPEC-020). The CLI itself
             // proves nobody's identity, so the field is absent unless somebody writing summae.json
             // puts it there — and absent stays null, which is not the same as "no".
             actorAuthentication: self::actorAuthentication($config),
+            // Everything else a bundle holds is taken from here rather than listed: the parts that
+            // were listed until 0.19.0 were the only ones in force (IMPL-064).
+            ruleModules: $ruleModules,
         );
-
-        $tenant->assetService->setRuleModule($ruleModules);
-        $tenant->costing->setRuleModule($ruleModules);
-        $tenant->resultAppropriation->setRuleModule($ruleModules);
-        $tenant->legalForms->setRuleModule($ruleModules);
-        $tenant->inventory?->setRuleModule($ruleModules);
-        $tenant->provisionService?->setRuleModule($ruleModules);
-        $tenant->deferralService?->setRuleModule($ruleModules);
-        $tenant->inputTaxAdjustment?->setRuleModule($ruleModules);
 
         return $tenant;
     }

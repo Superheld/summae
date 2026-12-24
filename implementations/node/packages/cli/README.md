@@ -10,6 +10,7 @@ npm install -g @superheld/summae-cli
 summae init --name "Example Ltd" --rules rules.json    # summae.json + summae.sqlite
 summae op postVoucher --input @voucher.json             # write operation (or --input '{…}')
 summae report trialBalance --params '{"fiscalYear":2026}'
+summae pack upgrade                                    # move the books to the newest pack version
 ```
 
 `summae.json` carries tenant meta + pack data (app layer); `summae.sqlite`

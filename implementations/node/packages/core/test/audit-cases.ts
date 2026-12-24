@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   API_OPERATIONS,
+  AuditWriter,
   AUDITED_EVENTS,
   Currency,
   DeterministicIdGenerator,
@@ -775,11 +776,20 @@ function auditRecords(ops: TenantOperations): Array<Record<string, unknown>> {
 /** Every audit record every recipe produces, from a fresh tenant each time. */
 function allObservedRecords(buildTenant: TenantBuilder): Array<Record<string, unknown>> {
   const runs: Array<(ops: TenantOperations) => void> = [reverseSettled, reopenSettledProvision, ...AUDITED.map((c) => c.run)];
-  return runs.flatMap((run) => {
+  const records = runs.flatMap((run) => {
     const ops = freshOps(buildTenant);
     run(ops);
     return auditRecords(ops);
   });
+  return [...records, ...packChange(buildTenant)];
+}
+
+/** `pack/changed` belongs to no operation: opening books under another pack version writes it. */
+function packChange(buildTenant: TenantBuilder): Array<Record<string, unknown>> {
+  const tenant = freshTenant(buildTenant);
+  const audit = new AuditWriter(tenant.audit, tenant.clock, tenant.ids);
+  tenant.configStore?.adoptPack({ id: 'de', version: '2026.1' }, audit, tenant.id);
+  return auditRecords(new TenantOperations(tenant));
 }
 
 /**

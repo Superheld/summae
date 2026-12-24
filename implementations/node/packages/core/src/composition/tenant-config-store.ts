@@ -1,4 +1,6 @@
 import { DimensionRegistry } from '../policies/constraint/dimension-registry.js';
+import type { AuditWriter } from '../ledger/audit-writer.js';
+import type { Uuid } from '../substrate/uuid.js';
 import type { TenantRecordData, TenantRecordRepository } from '../port.js';
 
 type TenantConfig = TenantRecordData['config'];
@@ -73,6 +75,32 @@ export class TenantConfigStore {
     });
   }
 
+  /**
+   * States which pack the books are kept under from here on, and records it if that is new.
+   *
+   * A pack is passed on every open and never stored, so an embedding that ships a newer version
+   * changes the rules without saying so anywhere: the tax codes, the mandatory accounts, the
+   * mappings. The version is what an auditor needs to know, and when it changed is a fact about these
+   * books. The database factory asks on every open; books that never named their pack record it
+   * `from: null`. Compared with what is stored, not with what was read earlier, so of two processes
+   * that open the same books after an update only one records it.
+   */
+  adoptPack(identity: { id: string; version: string }, audit: AuditWriter, tenantId: Uuid): void {
+    const before = (this.repository.load() ?? this.record).packIdentity;
+    if (samePack(before, identity)) return;
+
+    this.change(() => ({}), { id: identity.id, version: identity.version });
+    audit.record(audit.actorOf({}), 'pack', tenantId, 'changed', {
+      id: { from: before?.id ?? null, to: identity.id },
+      version: { from: before?.version ?? null, to: identity.version },
+    });
+  }
+
+  /** Whether `adoptPack` would have something to record — asked first, so opening takes no lock. */
+  isOnPack(identity: { id: string; version: string }): boolean {
+    return samePack(this.record.packIdentity, identity);
+  }
+
   /** What is stored right now — the seed written at first open, or what the operations made of it. */
   snapshot(): TenantRecordData {
     return JSON.parse(JSON.stringify(this.record)) as TenantRecordData;
@@ -83,10 +111,14 @@ export class TenantConfigStore {
     return this.record;
   }
 
-  private change(patch: (stored: TenantConfig) => Partial<TenantConfig>): void {
-    const stored = this.repository.load()?.config ?? this.record.config;
+  private change(
+    patch: (stored: TenantConfig) => Partial<TenantConfig>,
+    pack?: { id: string; version: string },
+  ): void {
+    const stored = this.repository.load() ?? this.record;
     // A new block, never an edit of the old one: the rollback puts the previous one back.
-    this.record.config = { ...stored, ...patch(stored) };
+    this.record.config = { ...stored.config, ...patch(stored.config) };
+    this.record.packIdentity = pack ?? stored.packIdentity;
     this.repository.save(this.record);
   }
 }
@@ -128,4 +160,8 @@ export function emptyTenantConfig(): TenantRecordData['config'] {
     mappings: [],
     entityProfile: null,
   };
+}
+
+function samePack(a: { id: string; version: string } | null, b: { id: string; version: string }): boolean {
+  return a !== null && a.id === b.id && a.version === b.version;
 }

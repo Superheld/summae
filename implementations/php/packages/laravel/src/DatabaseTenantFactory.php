@@ -18,6 +18,7 @@ use Summae\Core\Policies\Constraint\AccountCombinationRegistry;
 use Summae\Core\Policies\Constraint\DimensionRegistry;
 use Summae\Core\Ledger\AuditWriter;
 use Summae\Core\Ledger\Ledger;
+use Summae\Core\Composition\RuleBundle;
 use Summae\Core\Composition\TenantConfigStore;
 use Summae\Core\Composition\TenantRecord;
 use Summae\Core\Policies\Projection\Mapping\Mapping;
@@ -66,6 +67,7 @@ final readonly class DatabaseTenantFactory
     /**
      * @param array{id: string, version: string}|null        $packIdentity
      * @param array{declared: bool, method: string|null}|null $actorAuthentication
+     * @param array<string, mixed>|null                       $ruleModules
      */
     public function build(
         ?string $name = null,
@@ -82,7 +84,7 @@ final readonly class DatabaseTenantFactory
         // database — the two setups would have computed different tax from the same input, which is
         // the one thing this project promises never happens. Default unchanged, so nothing moves for
         // a caller who does not pass it.
-        string $taxRoundingGranularity = 'perVoucher',
+        ?string $taxRoundingGranularity = null,
         ?array $packIdentity = null,
         /** The embedding's declaration about `actor` (SPEC-020) — passed on every open, never stored. */
         ?array $actorAuthentication = null,
@@ -105,14 +107,24 @@ final readonly class DatabaseTenantFactory
          * expression, and nothing fails to compile.
          */
         ?AccountCombinationRegistry $combinations = null,
+        /**
+         * The resolved bundle (`PackResolver::ruleModulesFromResolved(PackResolver::resolve(…))`),
+         * and the way to pass a pack: every argument above that is not given is taken from it, and
+         * the services that read pack data get it. Passing the parts one by one still works and
+         * means wiring each of them (IMPL-064).
+         */
+        ?array $ruleModules = null,
     ): Tenant {
         $clock ??= new SystemClock();
         $ids ??= new UuidV7IdGenerator($clock);
-        $dimensions ??= DimensionRegistry::empty();
-        $taxCodes ??= TaxCodeRegistry::empty();
+        $rules = $ruleModules === null ? null : new RuleBundle($ruleModules);
+        $packIdentity ??= $rules?->packIdentity();
+        $dimensions ??= $rules?->dimensions() ?? DimensionRegistry::empty();
+        $taxCodes ??= $rules?->taxCodes() ?? TaxCodeRegistry::empty();
         $taxProfile ??= TaxProfile::default();
-        $mappings ??= MappingRegistry::empty();
-        $combinations ??= AccountCombinationRegistry::empty();
+        $mappings ??= $rules?->mappings() ?? MappingRegistry::empty();
+        $combinations ??= $rules?->combinations() ?? AccountCombinationRegistry::empty();
+        $taxRoundingGranularity ??= $rules?->taxRoundingGranularity() ?? 'perVoucher';
 
         $tenantId ??= $ids->next();
 
@@ -145,6 +157,12 @@ final readonly class DatabaseTenantFactory
             ? $unitOfWork->run(static fn (): TenantConfigStore => TenantConfigStore::open($records, $seed))
             : TenantConfigStore::open($records, $seed);
 
+        $audit = new DatabaseAuditTrail($this->connection, $tenantId);
+        if ($packIdentity !== null && !$configStore->isOnPack($packIdentity)) {
+            $auditWriter = new AuditWriter($audit, $clock, $ids);
+            $unitOfWork->run(static fn () => $configStore->adoptPack($packIdentity, $auditWriter, $tenantId));
+        }
+
         $record = $configStore->record();
         $config = $record->config;
 
@@ -162,7 +180,9 @@ final readonly class DatabaseTenantFactory
         // filing window — a rule change reaching backwards into books kept correctly (SPEC-016).
         $taxProfile = $config['taxProfile'] === null ? TaxProfile::default() : TaxProfile::restore($config['taxProfile']);
         $name = $record->name;
-        $baseCurrency = Currency::of($record->baseCurrency, $baseCurrency?->scale);
+        $baseCurrency = $baseCurrency === null && $rules !== null
+            ? $rules->currency($record->baseCurrency)
+            : Currency::of($record->baseCurrency, $baseCurrency?->scale);
 
         $accounts = new DatabaseAccountRepository($this->connection, $tenantId);
         $fiscalYears = new DatabaseFiscalYearRepository($this->connection, $tenantId);
@@ -175,7 +195,6 @@ final readonly class DatabaseTenantFactory
         $provisions = new DatabaseProvisionRepository($this->connection, $tenantId, $baseCurrency);
         $deferrals = new DatabaseDeferralRepository($this->connection, $tenantId, $baseCurrency);
         $assets = new DatabaseAssetRepository($this->connection, $tenantId, $baseCurrency);
-        $audit = new DatabaseAuditTrail($this->connection, $tenantId);
 
         // Built here rather than further down, where it used to be, because the Ledger needs it:
         // an accountCombinationRule may be conditioned on the tenant's legal form (`appliesWhen`,
@@ -293,7 +312,7 @@ final readonly class DatabaseTenantFactory
         // since dropped that form makes the rule stop applying, never the tenant stop opening.
         $entityProfile = new EntityProfileService($legalForms, $auditWriter, $tenantId, $configStore);
 
-        return new Tenant(
+        $tenant = new Tenant(
             $tenantId,
             $name,
             $baseCurrency,
@@ -329,5 +348,8 @@ final readonly class DatabaseTenantFactory
             $deferralService,
             $inputTaxAdjustment,
         );
+        $rules?->applyTo($tenant);
+
+        return $tenant;
     }
 }

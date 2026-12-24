@@ -9,16 +9,11 @@ use Summae\Core\Substrate\Account;
 use Summae\Core\Substrate\AccountStatus;
 use Summae\Core\Substrate\AccountType;
 use Summae\Core\Substrate\FiscalYear;
-use Summae\Core\Policies\Projection\Mapping\MappingRegistry;
 use Summae\Core\Substrate\AccountNumber;
 use Summae\Core\Substrate\CalendarDate;
 use Summae\Core\Substrate\Clock;
-use Summae\Core\Policies\Constraint\AccountCombinationRegistry;
-use Summae\Core\Policies\Constraint\DimensionRegistry;
-use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\IdGenerator;
 use Summae\Core\Policies\Expansion\Tax\TaxCodeRegistry;
-use Summae\Core\Policies\Expansion\Tax\TaxProfile;
 use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Tenant;
 
@@ -77,48 +72,8 @@ final readonly class TenantFactory
             static fn (mixed $code): bool => is_array($code) && in_array($code['code'] ?? null, $wantedCodes, true),
         ));
 
-        // packPolicy is a pack parameter (money scale, tax granularity, filing windows), not global.
-        $packPolicy = is_array($this->ruleModules['packPolicy'] ?? null) ? $this->ruleModules['packPolicy'] : null;
-
-        // Which filing windows exist is the pack's answer, not the substrate's (SPEC-016). A pack
-        // that says nothing gets the substrate's default; one that says something replaces it.
-        /** @var list<string>|null $vatPeriods */
-        $vatPeriods = is_array($packPolicy['vatPeriods'] ?? null)
-            ? array_values(array_filter($packPolicy['vatPeriods'], is_string(...)))
-            : null;
-
-        $defaults = is_array($profile['defaults'] ?? null) ? $profile['defaults'] : [];
-        $taxProfile = TaxProfile::fromData($defaults, $vatPeriods);
-
-        $currencyScale = JsonNumber::asInteger($packPolicy['currencyScale'] ?? null);
-        $granularity = is_string($packPolicy['taxRoundingGranularity'] ?? null)
-            ? $packPolicy['taxRoundingGranularity']
-            : 'perVoucher';
-
-        // Mappings (balance sheet/P&L/cash-basis) from the resolved pack into the tenant's registry —
-        // otherwise balanceSheet/incomeStatement do not find the mappings (pack-path parity with the inline path).
-        $mappings = MappingRegistry::fromRuleModules(
-            is_array($this->ruleModules['mappings'] ?? null) ? array_values($this->ruleModules['mappings']) : [],
-        );
-
-        // Constraint plugs from the pack. Types and values stay the tenant's own master data
-        // (defineDimensionType/Value) — a jurisdiction has no opinion about what a company calls its
-        // cost centres — but WHICH ACCOUNTS MAY NOT BE POSTED WITHOUT ONE is a rule a pack can hold,
-        // and until now no pack could: the registry was built with nothing at all.
-        /** @var list<array{accountRange: array{from: string, to: string}, requiredDimension: string}> $dimensionRules */
-        $dimensionRules = is_array($this->ruleModules['dimensionRules'] ?? null)
-            ? array_values($this->ruleModules['dimensionRules'])
-            : [];
-
-        /** @var list<array<string, mixed>> $accountCombinationRules */
-        $accountCombinationRules = is_array($this->ruleModules['accountCombinationRules'] ?? null)
-            ? array_values($this->ruleModules['accountCombinationRules'])
-            : [];
-
-        /** @var list<array<string, mixed>> $accountUsageRules */
-        $accountUsageRules = is_array($this->ruleModules['accountUsageRules'] ?? null)
-            ? array_values($this->ruleModules['accountUsageRules'])
-            : [];
+        $rules = new RuleBundle($this->ruleModules);
+        $taxProfile = $rules->taxProfile(is_array($profile['defaults'] ?? null) ? $profile['defaults'] : []);
 
         $build = $this->buildTenant ?? static function (string $n, mixed ...$args): Tenant {
             /** @phpstan-ignore-next-line builder contract: arguments correspond to Tenant::inMemory */
@@ -128,17 +83,17 @@ final readonly class TenantFactory
         /** @var Tenant $tenant */
         $tenant = $build(
             is_string($input['name'] ?? null) ? $input['name'] : 'Tenant',
-            Currency::of(is_string($input['baseCurrency'] ?? null) ? $input['baseCurrency'] : 'EUR', $currencyScale),
+            $rules->currency(is_string($input['baseCurrency'] ?? null) ? $input['baseCurrency'] : 'EUR'),
             $this->clock,
             $this->ids,
-            DimensionRegistry::fromData([], [], $dimensionRules),
+            $rules->dimensions(),
             TaxCodeRegistry::fromData($taxCodeData),
             $taxProfile,
-            $mappings,
-            $granularity,
-            $this->packIdentity(),
+            $rules->mappings(),
+            $rules->taxRoundingGranularity() ?? 'perVoucher',
+            $rules->packIdentity(),
             null,
-            AccountCombinationRegistry::fromData($accountCombinationRules, $accountUsageRules),
+            $rules->combinations(),
         );
 
         $accountCount = 0;
@@ -168,19 +123,7 @@ final readonly class TenantFactory
             ));
         }
 
-        // Asset/depreciation rules from the pack (assetAccounts, depreciation) — parity with the inline path.
-        $tenant->assetService->setRuleModule($this->ruleModules);
-        // And the same for costing: the pack decides which components may enter production cost.
-        $tenant->costing->setRuleModule($this->ruleModules);
-        // And the appropriation plug: which account a resolution books against, and which targets exist.
-        $tenant->resultAppropriation->setRuleModule($this->ruleModules);
-        // And the legal-form catalogue: which forms this jurisdiction knows, and what each obliges.
-        $tenant->legalForms->setRuleModule($this->ruleModules);
-        // And the stock categories: which accounts hold stock, and where each one's change is booked.
-        $tenant->inventory?->setRuleModule($this->ruleModules);
-        $tenant->provisionService?->setRuleModule($this->ruleModules);
-        $tenant->deferralService?->setRuleModule($this->ruleModules);
-        $tenant->inputTaxAdjustment?->setRuleModule($this->ruleModules);
+        $rules->applyTo($tenant);
 
         return [
             'tenant' => $tenant,
@@ -195,24 +138,6 @@ final readonly class TenantFactory
                 'taxationMethod' => $taxProfile->taxationMethod(),
             ],
         ];
-    }
-
-    /**
-     * The pack the resolved bundle came from, when it came from one. An inline bundle has no
-     * manifest, so there is nothing to name and the description says so rather than guessing.
-     *
-     * @return array{id: string, version: string}|null
-     */
-    private function packIdentity(): ?array
-    {
-        $pack = $this->ruleModules['pack'] ?? null;
-        if (!is_array($pack)) {
-            return null;
-        }
-        $id = $pack['id'] ?? null;
-        $version = $pack['version'] ?? null;
-
-        return is_string($id) && is_string($version) ? ['id' => $id, 'version' => $version] : null;
     }
 
     /**

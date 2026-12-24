@@ -56,7 +56,7 @@ status, so scanning the list no longer suggests open work that is long done. Res
 keep their original text under the resolution note: why a decision was made is worth more than
 a short file.
 
-**Highest number issued: `IMPL-063`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
+**Highest number issued: `IMPL-064`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
 reused, so this table lists open findings too — as one line with a pointer, never with their text,
 which stays in `FINDINGS-OPEN.md` until the finding is closed.
 
@@ -137,6 +137,7 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-049 a posting is several statements and no transaction | ✅ **RESOLVED 2026-12-24** — and it did not need the crash the entry assumed: any *refused* `postVoucher` left its voucher in the books, and the corrected retry then read as a duplicate. A `UnitOfWork` port, required by `Tenant`, and `Tenant.atomically` around every dispatched operation; undo log in memory, transaction in the adapters. Proven by breaking all state-changing operations at every id they draw |
 | IMPL-062 parallel writers fork the audit trail | ✅ **RESOLVED 2026-12-24** — 24 parallel CLI calls: 5 refused with `E_UNEXPECTED`, and `auditTrailIntegrity` reporting manipulation permanently. NF-6's own test was one thread. The unit of work takes the tenant's write lock before the first read; a lock not granted is `E_WRITE_CONFLICT`. The same reading found that configuration was written back whole from memory, so one process undid what another had set |
 | IMPL-063 the published CLI did not contain the packs it offers | ✅ **RESOLVED 2026-12-24** — `init --pack de` worked from a checkout and failed for everybody who had installed the package, in both languages: the default path led five levels up. The build (npm) and the split workflow (Composer) bring the packs along now. `bin/check-packaging.sh` installs the packed packages into an empty directory and uses them, in CI and before every publish; on its first run it found that the CommonJS half of the npm CLI could not be loaded at all |
+| IMPL-064 the CLI kept its books without the pack's account rules | ✅ **RESOLVED 2026-12-24** — `init --pack de` accepted a discount without its VAT correction and a private withdrawal from a GmbH: each composition root had its own list of what a rule bundle holds, and the CLI's was short. One class (`RuleBundle`) knows it now, all of them use it, and `regression/pack-rules-in-force.json` drives the refusals through both CLIs. |
 | IMPL-047 two persisted stores are columnar and undeclared | ✅ **RESOLVED 2026-12-24** — format 0.11 declares `fiscalYearPeriods` and `tenantConfiguration`; a stored `allocationScheme` no longer keeps the `actor` who set it, and one stored earlier is dropped on opening. Both persisted-document guards lost their exception lists |
 | IMPL-050 the account subtype repertoire and the format disagreed | ✅ **RESOLVED 2026-08-30** — `AccountSubtype` carries a long note on why a closed list beats a free string, and `ACCOUNT_SUBTYPES` a docblock saying it is published because *"a claim nothing checks goes stale"*. Nothing checked either. Format 0.10 added `inventory` and `provision` to both engines and to both shipped packs, the CHANGELOG announced the growth *"from eleven to thirteen"*, and `format.schema.json` went on declaring **eleven** for two weeks with every gate green — 29 accounts in `de` and `us` carried a subtype the format did not know. Invisible because `$defs/module.data` is deliberately open (so pack modules are never held against `$defs/account`) and because the cross-test compares stored accounts between engines without validating them. Schema corrected and `AccountRepertoireTest`/`account-repertoire.test.ts` now hold both repertoires — **and their order**, which is reported to embeddings that build a select — against it in both languages. Found while working the app inbox's F-35, which asked for the smaller thing: `ACCOUNT_TYPES` is now exported beside `ACCOUNT_SUBTYPES` (PHP never had the gap — a native enum enumerates itself, which is why it went unnoticed on the side that erases) |
 | IMPL-051 no pack fixture has ever run against a database | ✅ **RESOLVED 2026-08-31** — `--subject=database` swaps the port set by handing `CoreSubject` a builder; the `setup` path honoured it and the pack path did not, because it went through `TenantFactory`, which called `Tenant::inMemory` itself. **Every pack fixture therefore ran in memory in both subjects**, and the entire pack layer — resolver, modules, all three policy kinds — had never once been executed against real persistence. `TenantFactory` takes the port set as an injected argument now, defaulted to `Tenant::inMemory` so no existing caller moves, and both runners pass their builder into it; the setup path additionally builds the `AccountCombinationRegistry` it never constructed. `PackPathPortSetTest`/`pack-path-port-set.test.ts` assert the builder is **called, with the pack data in it** — a green suite cannot show that, because a suite that never runs the code is green too. The acceptance criterion the finding named is met: `de-entgeltminderung-erzwungen-current` can now fail under `--subject=database` |
@@ -3089,3 +3090,32 @@ earlier, when they are opened. Then the shapes were declared, derived from 268 s
 and 3,866 stored periods in the cross-test databases, and the cross-test validates both columns from
 both engines against them. A test per language pins the missing `actor`, because a fixture cannot: its
 comparison checks the fields it names and is silent about one that is there and should not be.
+
+## IMPL-064 — the CLI kept its books without the pack's account rules
+
+**Found and closed 2026-12-24**, while building the pack upgrade (`summae pack upgrade`).
+
+`init --pack de` gave books that accepted a cash discount without its VAT correction and a private
+withdrawal from a GmbH. The `de` pack forbids both, and fixtures pin both refusals. The fixtures were
+right about the core and had nothing to say about the CLI: they build their tenant through the
+runner, which passed the rules, while both CLI workspaces passed tax codes, mappings and mandatory
+dimensions and nothing else. Missing were `accountCombinationRules`, `accountUsageRules`, the tax
+rounding granularity, the currency scale, the filing periods, and the pack's identity, so
+`systemDescription.pack` was null for every CLI workspace ever created. The PHP and the Node CLI
+agreed exactly, which is why no cross-test noticed.
+
+**It was the third time.** Every composition root (in-memory factory, database factory, CLI, runner,
+and any embedding) had its own list of what a bundle holds, and each new kind of rule had to be added
+to all of them. App finding F-34 was the same defect in one of the others. The embedding application
+has it today.
+
+**How it was closed.** One class knows what a bundle holds (`Composition\RuleBundle` /
+`composition/rule-bundle.ts`), and all of those roots use it. The database factories take the bundle
+whole (`ruleModules`), so an embedding no longer needs the list either. Guarded in three ways:
+`testing/scenarios/regression/pack-rules-in-force.json` drives the refusals through both CLIs;
+`RuleBundleTest`/`rule-bundle.test.ts` hold that every service taking rules is reached and that
+nothing outside the class hands a bundle out.
+
+**What changes for existing workspaces:** the rules are read from `summae.json`, which has carried
+them all along, so an existing `de` workspace enforces them from the first call on. Entries already
+posted are not touched and not re-checked.

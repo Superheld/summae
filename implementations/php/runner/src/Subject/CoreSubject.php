@@ -11,6 +11,7 @@ use Summae\Core\DomainError;
 use Summae\Core\Substrate\Account;
 use Summae\Core\Substrate\AccountStatus;
 use Summae\Core\Substrate\AccountType;
+use Summae\Core\Composition\RuleBundle;
 use Summae\Core\Policies\Constraint\AccountCombinationRegistry;
 use Summae\Core\Policies\Constraint\DimensionRegistry;
 use Summae\Core\Substrate\FiscalYear;
@@ -213,14 +214,7 @@ final class CoreSubject implements Subject
             $tenant->vouchers->add($this->buildVoucher($voucherData));
         }
 
-        $tenant->assetService->setRuleModule($ruleModules);
-        $tenant->costing->setRuleModule($ruleModules);
-        $tenant->resultAppropriation->setRuleModule($ruleModules);
-        $tenant->legalForms->setRuleModule($ruleModules);
-        $tenant->inventory?->setRuleModule($ruleModules);
-        $tenant->provisionService?->setRuleModule($ruleModules);
-        $tenant->deferralService?->setRuleModule($ruleModules);
-        $tenant->inputTaxAdjustment?->setRuleModule($ruleModules);
+        (new RuleBundle($ruleModules))->applyTo($tenant);
 
         $this->tenant = $tenant;
     }

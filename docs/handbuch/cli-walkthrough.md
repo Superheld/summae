@@ -52,7 +52,7 @@ because there is nothing to scrape and no interactive prompt to get stuck on.
 
 ## 1. The whole surface
 
-There are exactly three commands. Everything else is an operation or
+There are exactly four commands. Everything else is an operation or
 projection *name* — the same names in both languages, listed in the handbook
 § 6 and § 7.
 
@@ -61,6 +61,7 @@ projection *name* — the same names in both languages, listed in the handbook
 | `summae init` | create workspace (`summae.json` + `summae.sqlite`) | `--pack` / `--rules` |
 | `summae op <operation>` | write operation (`post`, `settle`, `reverse`, `closePeriod`, …) | `--input` |
 | `summae report <projection>` | read-only projection (`trialBalance`, `vatReturn`, `journalExport`, …) | `--params` |
+| `summae pack show` / `upgrade` | which pack version the books are on, and moving them to a newer one | `--to` |
 
 The complete, current lists are `systemDescription`'s `capabilities` block — ask the
 engine rather than a count in a document, which is out of date the day summae gains

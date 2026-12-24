@@ -12,6 +12,25 @@ versioning per SemVer (0.x: minor may break).
 
 ## Unreleased
 
+### The CLI enforces the pack's account rules (IMPL-064)
+
+**CLI workspaces up to 0.19.0 do not apply the pack's rules about accounts.** `--pack de` accepted a
+cash discount without its VAT correction and a private withdrawal from a GmbH, both of which the pack
+forbids. Rounding granularity, currency scale and filing periods of the pack were not applied either.
+Existing workspaces are affected from the first call after the update: they carry the rules already and
+now refuse such entries. What has been posted is not touched.
+
+**Embeddings that build a tenant from a pack should check the same thing.** The database factories take
+the resolved pack whole now (`ruleModules`), instead of a list of parts that has to be kept complete.
+
+### Moving to a newer pack version
+
+- **`summae pack show` and `summae pack upgrade`** in both CLIs. Until now a workspace kept the rules it
+  was created with, with no way to a newer version short of editing `summae.json`.
+- **The audit trail records under which pack version the books are kept** (`pack` / `changed`). Opening
+  a tenant with another version than the stored one is enough; books that never named their pack record
+  it on the first open.
+
 ### Data format 0.11
 
 - **`reopened`** is a new movement kind of a provision and a new audit action: a settled provision that

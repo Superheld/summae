@@ -6,6 +6,7 @@ namespace Summae\Cli;
 
 use Summae\Cli\Command\InitCommand;
 use Summae\Cli\Command\OpCommand;
+use Summae\Cli\Command\PackCommand;
 use Summae\Cli\Command\ReportCommand;
 use Summae\Core\DomainError;
 use Symfony\Component\Console\Application;
@@ -74,6 +75,7 @@ final class Cli
         $application->add(new InitCommand());
         $application->add(new OpCommand());
         $application->add(new ReportCommand());
+        $application->add(new PackCommand());
         $application->setCatchExceptions(false);
         $application->setAutoExit(false);
 

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Summae\Core\Composition;
 
+use Summae\Core\Ledger\AuditWriter;
 use Summae\Core\Policies\Constraint\DimensionRegistry;
 use Summae\Core\Port\TenantRecordRepository;
+use Summae\Core\Substrate\Uuid;
 
 /**
  * Keeps a tenant's configuration where the books already live (SPEC-015).
@@ -138,6 +140,46 @@ final class TenantConfigStore
         $this->keep($config);
     }
 
+    /**
+     * States which pack the books are kept under from here on, and records it if that is new.
+     *
+     * A pack is passed on every open and never stored, so an embedding that ships a newer version
+     * changes the rules without saying so anywhere: the tax codes, the mandatory accounts, the
+     * mappings. The version is what an auditor needs to know, and when it changed is a fact about these
+     * books. The database factory asks on every open; books that never named their pack record it
+     * `from: null`. Compared with what is stored, not with what was read earlier, so of two processes
+     * that open the same books after an update only one records it.
+     *
+     * @param array{id: string, version: string} $identity
+     */
+    public function adoptPack(array $identity, AuditWriter $audit, Uuid $tenantId): void
+    {
+        $config = $this->stored();
+        $before = $this->record->packIdentity;
+        if ($this->isOnPack($identity)) {
+            return;
+        }
+
+        $this->record->packIdentity = ['id' => $identity['id'], 'version' => $identity['version']];
+        $this->keep($config);
+        $audit->record($audit->actorOf([]), 'pack', $tenantId, 'changed', [
+            'id' => ['from' => $before['id'] ?? null, 'to' => $identity['id']],
+            'version' => ['from' => $before['version'] ?? null, 'to' => $identity['version']],
+        ]);
+    }
+
+    /**
+     * Whether `adoptPack` would have something to record — asked first, so opening takes no lock.
+     *
+     * @param array{id: string, version: string} $identity
+     */
+    public function isOnPack(array $identity): bool
+    {
+        $pack = $this->record->packIdentity;
+
+        return $pack !== null && $pack['id'] === $identity['id'] && $pack['version'] === $identity['version'];
+    }
+
     /** What is stored right now — the seed written at first open, or what the operations made of it. */
     public function record(): TenantRecord
     {
@@ -149,7 +191,10 @@ final class TenantConfigStore
      */
     private function stored(): array
     {
-        return ($this->repository->load() ?? $this->record)->config;
+        $stored = $this->repository->load() ?? $this->record;
+        $this->record->packIdentity = $stored->packIdentity;
+
+        return $stored->config;
     }
 
     /**

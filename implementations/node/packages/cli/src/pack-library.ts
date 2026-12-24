@@ -59,17 +59,19 @@ export function loadPackLibrary(dir: string): { modules: PackModule[]; manifests
  * consume (ruleModules bundle + accounts + taxCodes + taxProfile). This way the CLI selects
  * a shipped pack instead of maintaining rules inline in `summae.json`.
  */
-export function packToRules(packId: string, libDir: string): Record<string, unknown> {
+export function packToRules(packId: string, libDir: string, version: string | null = null): Record<string, unknown> {
   const lib = loadPackLibrary(libDir);
   // Selection is the core's rule (highest version wins when none is pinned), so `summae init
   // --pack de` picks the same manifest the conformance runner would.
   let manifest;
   try {
-    manifest = findManifest(lib.manifests, packId);
+    manifest = findManifest(lib.manifests, packId, version);
   } catch {
-    const available = [...new Set(lib.manifests.map((m) => m.id))].sort(compareStrings);
-    throw new DomainError('E_INPUT_INVALID', `Pack "${packId}" not found in the library (${libDir})`, {
-      pack: packId,
+    const versions = lib.manifests.filter((m) => m.id === packId).map((m) => m.version);
+    const available = [...new Set(versions.length > 0 ? versions : lib.manifests.map((m) => m.id))].sort(compareStrings);
+    const wanted = versions.length > 0 ? `${packId}@${version ?? ''}` : packId;
+    throw new DomainError('E_INPUT_INVALID', `Pack "${wanted}" not found in the library (${libDir})`, {
+      pack: wanted,
       available,
     });
   }
@@ -77,7 +79,7 @@ export function packToRules(packId: string, libDir: string): Record<string, unkn
   const coa = Array.isArray(rm.chartsOfAccounts) && isRecord(rm.chartsOfAccounts[0]) ? rm.chartsOfAccounts[0] : {};
   const profile = Array.isArray(rm.profiles) && isRecord(rm.profiles[0]) ? rm.profiles[0] : {};
   return {
-    pack: { id: packId },
+    pack: { id: manifest.id, version: manifest.version },
     ruleModules: rm,
     accounts: Array.isArray(coa.accounts) ? coa.accounts : [],
     taxCodes: rm.taxCodes,
