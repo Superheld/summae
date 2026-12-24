@@ -4,7 +4,7 @@ Language-specific rules and commands for `implementations/node/`. Project-wide r
 (iron invariants, quality policy, `testing/testsuite/` read-only, Git) are in the
 root `CLAUDE.md`.
 
-Packages: `core` (domain) · `knex` (persistence, better-sqlite3 — **SQLite only**, see below) · `cli` · `runner`
+Packages: `core` (domain) · `knex` (persistence, better-sqlite3 — **SQLite only**, see below) · `cli` · `mcp` (read-only MCP server) · `runner`
 (conformance). Fixture counts are not repeated here — they drift; `pnpm fixtures` knows.
 
 ## Commands
@@ -42,7 +42,7 @@ npx tsx runner/bin/run-fixtures.ts --filter=<name>
   (away from zero, *no* banker's rounding).
 - **Core framework-free:** no web/DB frameworks and no
   DB drivers in `packages/core/**` — eslint `no-restricted-imports` enforces it. Structural counterpart to
-  „no `use Illuminate\…` in the core". Adapters are their own packages (`knex`, `cli`).
+  „no `use Illuminate\…` in the core". Adapters are their own packages (`knex`, `cli`, `mcp`).
 - **`packages/knex` has its own suite** since 2026-08-16 (IMPL-015): round-trip through a real
   column and tenant scoping with two tenants on one database, plus `hydrator-and-schema.test.ts`
   since 2026-08-28 (IMPL-036). Twin of PHP's `packages/laravel/tests`, **file name for file name**,
@@ -71,7 +71,7 @@ npx tsx runner/bin/run-fixtures.ts --filter=<name>
 - **TypeScript stays on 6.x** (checked 2026-08-16). `tsc --noEmit`, `vitest` and `tsup` all pass on
   7.0, but `typescript-eslint` refuses to load against the TS 7 API and aborts `pnpm lint` — and
   lint is part of Definition of Green here. Tracking: typescript-eslint#10940. Do not "fix" the
-  outdated marker by bumping it; the whole gate has to move together. `core`/`cli`/`knex` therefore
+  outdated marker by bumping it; the whole gate has to move together. `core`/`cli`/`knex`/`mcp` therefore
   declare `typescript` themselves: tsup takes it as an **optional peer**, and without a declared
   version pnpm resolves that peer to the newest TypeScript it can find — which silently broke
   `pnpm build` (the release workflow's step) while `typecheck`, `lint` and `test` all stayed green.
@@ -83,7 +83,7 @@ npx tsx runner/bin/run-fixtures.ts --filter=<name>
 
 `pnpm typecheck` + `pnpm lint` clean (counterpart to „PHPStan level max") · `pnpm test`
 green **incl. coverage thresholds per package** (`vitest.config.ts`, fixed in the run via
-`coverage.enabled`; lines: core 92 / cli 91 / knex 88 / runner 91 — one floor per package,
+`coverage.enabled`; lines: core 92 / cli 91 / knex 88 / mcp 81 / runner 91 — one floor per package,
 just below the measured value, may only rise) · `pnpm fixtures --strict`
 (all fixtures green + byte-identical double run) · `pnpm fixtures --subject=database --strict`
 (**the same suite against the real Knex adapter**).
@@ -108,7 +108,7 @@ Release process: `RELEASING.md` (repo root).
 
 ## Deeper: `docs/`
 
-- `docs/architektur.md` — packages (`core`/`knex`/`cli`), framework-free core, ports & adapters,
+- `docs/architektur.md` — packages (`core`/`knex`/`cli`/`mcp`), framework-free core, ports & adapters,
   dispatcher `TenantOperations`, configuration/pack, data flow of a posting (Node-specific).
 - `docs/entwicklung.md` — setup (pnpm), what CI checks, conventions, branch/commit workflow,
   „adding a new operation/projection", spec retrofit, determinism hooks.

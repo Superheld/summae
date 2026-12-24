@@ -50,10 +50,10 @@ describe('release version', () => {
     expect(CLI_VERSION).toBe(releasedVersion());
   });
 
-  it('has all three published packages carry that version', () => {
-    // `pnpm -r publish` ships every one of them; bumping only the core releases the other two
+  it('has all published packages carry that version', () => {
+    // `pnpm -r publish` ships every one of them; bumping only the core releases the others
     // under their old version (RELEASING.md).
-    for (const name of ['core', 'cli', 'knex']) {
+    for (const name of ['core', 'cli', 'knex', 'mcp']) {
       expect(packageVersion(name), `@superheld/summae-${name}`).toBe(releasedVersion());
     }
   });

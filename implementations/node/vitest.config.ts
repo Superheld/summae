@@ -20,6 +20,8 @@ export default defineConfig({
         'packages/core/src/**': { statements: 90, branches: 79, functions: 92, lines: 92 },
         'packages/cli/src/**': { statements: 88, branches: 67, functions: 88, lines: 91 },
         'packages/knex/src/**': { statements: 89, branches: 60, functions: 89, lines: 92 },
+        // The entry point is not in here: bin/check-packaging.sh starts it, installed, over stdio.
+        'packages/mcp/src/**': { statements: 79, branches: 65, functions: 92, lines: 81 },
         'runner/src/**': { statements: 91, branches: 80, functions: 95, lines: 91 },
       },
     },

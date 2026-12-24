@@ -87,6 +87,10 @@ const NOT_FIXTURE_BACKED: Record<string, { reason: string; fixtures: string[] }>
       'pin that the table equals the file',
     fixtures: [],
   },
+  'F-IO-013': {
+    reason: 'the MCP server, Node only — proven by packages/mcp/test/server.test.ts, through a real MCP client',
+    fixtures: [],
+  },
   'F-KLR-002': {
     reason:
       'Abgrenzungsrechnung: not built. Decided 2026-08-28 to be IN scope and unbuilt (IMPL-041), not descoped ' +

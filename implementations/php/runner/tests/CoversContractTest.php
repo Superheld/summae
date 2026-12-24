@@ -90,6 +90,10 @@ final class CoversContractTest extends TestCase
                 . 'fixture exercises the dispatcher; it cannot pin that the table equals the file',
             'fixtures' => [],
         ],
+        'F-IO-013' => [
+            'reason' => 'the MCP server, Node only — proven by packages/mcp/test/server.test.ts, through a real MCP client',
+            'fixtures' => [],
+        ],
         'F-KLR-002' => [
             'reason' => 'Abgrenzungsrechnung: not built. Decided 2026-08-28 to be IN scope and unbuilt (IMPL-041), '
                 . 'not descoped — so this entry is a gap on record, not an excuse',

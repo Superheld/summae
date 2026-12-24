@@ -20,6 +20,12 @@ versioning per SemVer (0.x: minor may break).
 - **`tenantConfiguration` lists the tax codes** with their rates and since when they hold.
 - PHP: `summae list` used to print Symfony's overview for people. `summae` without a command still does.
 
+### AI assistants can read the books
+
+**`@superheld/summae-mcp`**, a new Node package: an MCP server over stdio for CLI workspaces. Eleven common
+reports as tools, the others through one more, nothing that writes. The database is opened read-only. New
+in `summae-knex`: `new SyncDb(file, timeout, true)`; in `summae-cli`: `Workspace.read(work)`.
+
 ### The CLI enforces the pack's account rules (IMPL-064)
 
 **CLI workspaces up to 0.19.0 do not apply the pack's rules about accounts.** `--pack de` accepted a

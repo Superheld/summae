@@ -10,7 +10,7 @@ cross-compatibility with the PHP data.
 > SF-15 cross-test confirms byte-identical `journalExport` across the language boundary in
 > both directions. Shared kernel, ledger, open items, tax, EÜR/VAT return, mappings (balance
 > sheet/P&L), assets, costing, partner, `createTenant`, export (GoBD-Z3/DATEV), pack
-> composition, persistence (`@superheld/summae-knex`) and CLI (`@superheld/summae-cli`) all
+> composition, persistence (`@superheld/summae-knex`) CLI (`@superheld/summae-cli`) and MCP server (`@superheld/summae-mcp`) all
 > ship. (Fixture counts are not pinned here — they drift; `pnpm fixtures` prints the current
 > one.)
 

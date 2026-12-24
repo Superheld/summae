@@ -10,9 +10,9 @@ How the packages get into the registries. User docs are in the
 A git tag `vX.Y.Z` marks a release. Before tagging:
 
 - **Node: all three published packages**, not just the core — `packages/core`,
-  `packages/cli` and `packages/knex` each carry a `version` in their `package.json`, and the
+  `packages/cli`, `packages/knex` and `packages/mcp` each carry a `version` in their `package.json`, and the
   workflow runs `pnpm -r publish`, which publishes every one of them. Bumping only the core
-  ships the other two under their old version.
+  ships the others under their old version.
 - **PHP:** no `version` fields — Composer derives them from the tag. But the three
   `composer.json` files carry `extra.branch-alias.dev-main`, and **that one does not follow
   the tag**: it has to be bumped to `X.Y.x-dev` by hand, in all three. It was missed at
@@ -26,7 +26,7 @@ A git tag `vX.Y.Z` marks a release. Before tagging:
 > `typecheck`, `lint`, `test` and `fixtures` cannot stand in for, and it broke silently once
 > (0.7.0): `tsup` takes `typescript` as an *optional* peer, so a package that does not declare
 > a version of its own lets pnpm resolve that peer to the newest TypeScript it can find — the
-> dts plugin then dies while the whole rest of the gate stays green. `core`/`cli`/`knex`
+> dts plugin then dies while the whole rest of the gate stays green. `core`/`cli`/`knex`/`mcp`
 > declare `typescript` themselves for exactly this reason; keep it that way, and treat a
 > `pnpm build` failure as a release blocker rather than a local quirk.
 
