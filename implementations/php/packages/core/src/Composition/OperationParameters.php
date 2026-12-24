@@ -219,6 +219,7 @@ final class OperationParameters
             'entryDate' => [ 'type' => 'date', 'required' => true ],
             'text' => [ 'type' => 'string' ],
             'voucherId' => [ 'type' => 'string' ],
+            'taxPeriod' => [ 'type' => 'string' ],
             'actor' => [ 'type' => 'string' ],
         ],
         'settle' => [

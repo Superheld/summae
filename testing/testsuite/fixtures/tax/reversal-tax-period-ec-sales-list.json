@@ -1,0 +1,265 @@
+{
+  "fixture": "reversal-tax-period-ec-sales-list",
+  "description": "The recapitulative statement puts a reversal into the same period as the VAT return does. It followed the reversed entry's voucher instead, so a supply undone in Q3 disappeared from the Q2 statement while the return declared it in Q3, and the two filings contradicted each other.",
+  "covers": [
+    "F-TAX-012"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "Fixture GmbH",
+      "baseCurrency": "EUR",
+      "taxProfile": {
+        "taxationMethod": "accrual"
+      }
+    },
+    "accounts": [
+      {
+        "number": "1200",
+        "name": "Bank",
+        "type": "asset",
+        "subtype": "bank"
+      },
+      {
+        "number": "1400",
+        "name": "Forderungen",
+        "type": "asset",
+        "subtype": "ar"
+      },
+      {
+        "number": "8125",
+        "name": "Steuerfreie igL",
+        "type": "revenue"
+      },
+      {
+        "number": "8400",
+        "name": "Erlöse 19%",
+        "type": "revenue"
+      },
+      {
+        "number": "1776",
+        "name": "USt 19%",
+        "type": "liability",
+        "subtype": "tax_out"
+      }
+    ],
+    "fiscalYears": [
+      {
+        "year": 2026,
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      }
+    ],
+    "taxCodes": [
+      {
+        "code": "IGL",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "0.00",
+            "mechanism": "intra_community_supply",
+            "taxAccount": "1776",
+            "reportingKey": "41"
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "op": "createPartner",
+      "input": {
+        "name": "Client SARL",
+        "kind": "customer",
+        "vatId": "FR12345678901"
+      },
+      "expect": {
+        "result": {
+          "id": "$P1"
+        }
+      }
+    },
+    {
+      "op": "createVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "AR-1",
+          "voucherDate": "2026-04-10",
+          "partnerId": "$P1"
+        }
+      },
+      "expect": {
+        "result": {
+          "id": "$V1"
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-04-10",
+        "voucherId": "$V1",
+        "text": "igL",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "800.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8125",
+            "side": "credit",
+            "money": {
+              "amount": "800.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "IGL",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "41",
+              "baseMoney": {
+                "amount": "800.00",
+                "currency": "EUR"
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E1"
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-04-10",
+        "voucherId": "$V1",
+        "text": "igL, doppelt",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "800.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8125",
+            "side": "credit",
+            "money": {
+              "amount": "800.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "IGL",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "41",
+              "baseMoney": {
+                "amount": "800.00",
+                "currency": "EUR"
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E2"
+        }
+      }
+    },
+    {
+      "op": "reverse",
+      "input": {
+        "entryId": "$E2",
+        "entryDate": "2026-07-05",
+        "taxPeriod": "original"
+      },
+      "expect": {
+        "result": {
+          "taxPeriod": "original"
+        }
+      }
+    },
+    {
+      "op": "reverse",
+      "input": {
+        "entryId": "$E1",
+        "entryDate": "2026-07-05"
+      },
+      "expect": {
+        "result": {
+          "reverses": "$E1"
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "ecSalesList",
+      "params": {
+        "year": 2026,
+        "quarter": 2
+      },
+      "expect": {
+        "rows": [
+          {
+            "vatId": "FR12345678901",
+            "amount": "800.00",
+            "kind": "supply"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ecSalesList",
+      "params": {
+        "year": 2026,
+        "quarter": 3
+      },
+      "expect": {
+        "rows": [
+          {
+            "vatId": "FR12345678901",
+            "amount": "-800.00",
+            "kind": "supply"
+          }
+        ]
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "quarter": 2
+      },
+      "expect": {
+        "keys": {
+          "41": {
+            "base": "800.00"
+          }
+        }
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "quarter": 3
+      },
+      "expect": {
+        "keys": {
+          "41": {
+            "base": "-800.00"
+          }
+        }
+      }
+    }
+  ]
+}

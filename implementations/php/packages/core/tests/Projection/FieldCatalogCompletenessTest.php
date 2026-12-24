@@ -93,7 +93,7 @@ final class FieldCatalogCompletenessTest extends TestCase
         $entryId = is_string($entry['id'] ?? null) ? $entry['id'] : '';
 
         // A reversal, so `reverses` on one entry and `reversedBy` on the other both carry a value.
-        $ops->execute('reverse', ['entryId' => $entryId, 'entryDate' => '2026-03-02']);
+        $ops->execute('reverse', ['entryId' => $entryId, 'entryDate' => '2026-03-02', 'taxPeriod' => 'original']);
 
         /** @var array<string, mixed> $export */
         // `fiscalYear` is a declared REQUIRED parameter and enforced since IMPL-058; this call used

@@ -396,6 +396,13 @@ export class Ledger {
         ? original.voucherId
         : this.requireVoucher(input.voucherId).id;
 
+    // Which return the tax of a reversal belongs to depends on why it is reversed, and only the
+    // caller knows that: something changed (its own period) or the entry was never right.
+    const taxPeriod = input.taxPeriod ?? 'reversal';
+    if (taxPeriod !== 'reversal' && taxPeriod !== 'original') {
+      throw new DomainError('E_INPUT_INVALID', 'reverse: "taxPeriod" must be "reversal" or "original"', { taxPeriod });
+    }
+
     const reversal = new JournalEntry(
       this.ids.next(),
       this.journal.nextSequenceNumber(fiscalYear.year),
@@ -407,6 +414,9 @@ export class Ledger {
       text,
       original.lines().map((line) => line.negated()),
       original.id,
+      null,
+      'entered',
+      taxPeriod === 'original',
     );
 
     original.markReversed(reversal.id);

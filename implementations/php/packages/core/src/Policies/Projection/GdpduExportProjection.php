@@ -250,10 +250,11 @@ final readonly class GdpduExportProjection
 
         $scale = $this->baseCurrency->scale;
         $journalRows = [];
-        // Its own list, joined on only if it holds anything: like partners.csv, the column is there
-        // when the books have something to put in it. Books without dimensions get the carrier they
-        // always did.
+        // Their own lists, joined on only if they hold anything: like partners.csv, a column is there
+        // when the books have something to put in it. Books without it get the carrier they always
+        // did.
         $dimensions = [];
+        $taxPeriods = [];
         foreach ($entries as $entry) {
             $data = $entry->jsonSerialize();
             $lines = is_array($data['lines'] ?? null) ? array_values($data['lines']) : [];
@@ -283,21 +284,24 @@ final readonly class GdpduExportProjection
                     self::text($data['recordedAt'] ?? null),
                 ];
                 $dimensions[] = self::dimensionText($line['dimensions'] ?? null);
+                $taxPeriods[] = self::text($data['taxPeriod'] ?? null);
             }
-        }
-
-        $withDimensions = array_filter($dimensions, static fn (string $value): bool => $value !== '') !== [];
-        if ($withDimensions) {
-            $journalRows = array_map(
-                static fn (array $row, string $value): array => [...$row, $value],
-                $journalRows,
-                $dimensions,
-            );
         }
 
         $alpha = ['kind' => 'alphanumeric'];
         $date = ['kind' => 'date'];
 
+        $extra = [];
+        foreach ([
+            ['dimensions', 'Zusatzkontierung als Typ=Wert (z. B. Kostenstelle), mehrere durch Komma getrennt', $dimensions],
+            ['taxPeriod', 'Nur bei Storno: „original“, wenn die Steuer in den Meldezeitraum der stornierten Buchung gehört', $taxPeriods],
+        ] as [$name, $description, $values]) {
+            if (array_filter($values, static fn (string $value): bool => $value !== '') === []) {
+                continue;
+            }
+            $extra[] = ['name' => $name, 'description' => $description, 'type' => $alpha];
+            $journalRows = array_map(static fn (array $row, string $value): array => [...$row, $value], $journalRows, $values);
+        }
         $accountRows = [];
         foreach ($this->accounts->all() as $account) {
             $data = $account->jsonSerialize();
@@ -347,9 +351,7 @@ final readonly class GdpduExportProjection
                     ['name' => 'reverses', 'description' => 'Bei Storno: ID der stornierten Buchung', 'type' => $alpha],
                     ['name' => 'reversedBy', 'description' => 'Bei stornierter Buchung: ID der Stornobuchung', 'type' => $alpha],
                     ['name' => 'recordedAt', 'description' => 'Erfassungszeitpunkt (kanonisch, UTC)', 'type' => $alpha],
-                    ...($withDimensions
-                        ? [['name' => 'dimensions', 'description' => 'Zusatzkontierung als Typ=Wert (z. B. Kostenstelle), mehrere durch Komma getrennt', 'type' => $alpha]]
-                        : []),
+                    ...$extra,
                 ],
                 'rows' => $journalRows,
                 'foreignKeys' => [

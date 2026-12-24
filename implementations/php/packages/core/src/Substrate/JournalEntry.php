@@ -34,6 +34,11 @@ final class JournalEntry implements \JsonSerializable
         public readonly ?Uuid $reverses = null,
         private ?Uuid $reversedBy = null,
         private EntryStatus $status = EntryStatus::Entered,
+        /**
+         * On a reversal only: its tax belongs to the period of the entry it reverses, not to its own.
+         * For an entry that was wrong from the start, as opposed to one that something changed about.
+         */
+        public readonly bool $taxInOriginalPeriod = false,
     ) {
     }
 
@@ -123,6 +128,7 @@ final class JournalEntry implements \JsonSerializable
             ),
             'reverses' => $this->reverses?->value,
             'reversedBy' => $this->reversedBy?->value,
+            ...($this->taxInOriginalPeriod ? ['taxPeriod' => 'original'] : []),
         ];
     }
 }

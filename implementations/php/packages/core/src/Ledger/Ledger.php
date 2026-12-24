@@ -470,6 +470,17 @@ final readonly class Ledger
             ? $original->voucherId
             : $this->requireVoucher($voucherId)->id;
 
+        // Which return the tax of a reversal belongs to depends on why it is reversed, and only the
+        // caller knows that: something changed (its own period) or the entry was never right.
+        $taxPeriod = $input['taxPeriod'] ?? 'reversal';
+        if ($taxPeriod !== 'reversal' && $taxPeriod !== 'original') {
+            throw new DomainError(
+                'E_INPUT_INVALID',
+                'reverse: "taxPeriod" must be "reversal" or "original"',
+                ['taxPeriod' => $taxPeriod],
+            );
+        }
+
         $reversal = new JournalEntry(
             $this->ids->next(),
             $this->journal->nextSequenceNumber($fiscalYear->year),
@@ -481,6 +492,7 @@ final readonly class Ledger
             $text,
             array_map(static fn (EntryLine $line): EntryLine => $line->negated(), $original->lines()),
             reverses: $original->id,
+            taxInOriginalPeriod: $taxPeriod === 'original',
         );
 
         $original->markReversed($reversal->id);

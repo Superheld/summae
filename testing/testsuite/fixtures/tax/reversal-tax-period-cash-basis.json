@@ -1,0 +1,315 @@
+{
+  "fixture": "reversal-tax-period-cash-basis",
+  "description": "The same choice where tax follows the money. A cash sale has no open item, so its posting date is the payment date; the reversal of one that never took place belongs beside it, not in the quarter somebody noticed.",
+  "covers": [
+    "F-TAX-003",
+    "F-TAX-005"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "Fixture",
+      "baseCurrency": "EUR",
+      "taxProfile": {
+        "taxationMethod": "cash"
+      }
+    },
+    "accounts": [
+      {
+        "number": "1200",
+        "name": "Bank",
+        "type": "asset",
+        "subtype": "bank"
+      },
+      {
+        "number": "1400",
+        "name": "Forderungen",
+        "type": "asset",
+        "subtype": "ar"
+      },
+      {
+        "number": "8125",
+        "name": "Steuerfreie igL",
+        "type": "revenue"
+      },
+      {
+        "number": "8400",
+        "name": "Erlöse 19%",
+        "type": "revenue"
+      },
+      {
+        "number": "1776",
+        "name": "USt 19%",
+        "type": "liability",
+        "subtype": "tax_out"
+      }
+    ],
+    "fiscalYears": [
+      {
+        "year": 2026,
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      }
+    ],
+    "vouchers": [
+      {
+        "id": "$V1",
+        "voucherNumber": "K-1",
+        "voucherDate": "2026-04-10"
+      }
+    ],
+    "taxCodes": [
+      {
+        "code": "USt19",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "taxAccount": "1776",
+            "reportingKey": "81"
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-04-10",
+        "voucherId": "$V1",
+        "text": "Barverkauf",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "1190.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8400",
+            "side": "credit",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "USt19",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "1000.00",
+                "currency": "EUR"
+              }
+            }
+          },
+          {
+            "account": "1776",
+            "side": "credit",
+            "money": {
+              "amount": "190.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "USt19",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "1000.00",
+                "currency": "EUR"
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E1"
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-04-10",
+        "voucherId": "$V1",
+        "text": "Barverkauf, doppelt",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "1190.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8400",
+            "side": "credit",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "USt19",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "1000.00",
+                "currency": "EUR"
+              }
+            }
+          },
+          {
+            "account": "1776",
+            "side": "credit",
+            "money": {
+              "amount": "190.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "USt19",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "1000.00",
+                "currency": "EUR"
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E2"
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-04-11",
+        "voucherId": "$V1",
+        "text": "Barverkauf, später zurückgenommen",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "119.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8400",
+            "side": "credit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "USt19",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "100.00",
+                "currency": "EUR"
+              }
+            }
+          },
+          {
+            "account": "1776",
+            "side": "credit",
+            "money": {
+              "amount": "19.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "USt19",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "100.00",
+                "currency": "EUR"
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E3"
+        }
+      }
+    },
+    {
+      "op": "reverse",
+      "input": {
+        "entryId": "$E2",
+        "entryDate": "2026-07-05",
+        "taxPeriod": "original"
+      },
+      "expect": {
+        "result": {
+          "taxPeriod": "original"
+        }
+      }
+    },
+    {
+      "op": "reverse",
+      "input": {
+        "entryId": "$E3",
+        "entryDate": "2026-07-05"
+      },
+      "expect": {
+        "result": {
+          "reverses": "$E3"
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "quarter": 2,
+        "asOf": "2026-12-31"
+      },
+      "expect": {
+        "keys": {
+          "81": {
+            "base": "1100.00",
+            "tax": "209.00"
+          }
+        },
+        "payload": {
+          "amount": "209.00",
+          "currency": "EUR"
+        }
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "quarter": 3,
+        "asOf": "2026-12-31"
+      },
+      "expect": {
+        "keys": {
+          "81": {
+            "base": "-100.00",
+            "tax": "-19.00"
+          }
+        },
+        "payload": {
+          "amount": "-19.00",
+          "currency": "EUR"
+        }
+      }
+    }
+  ]
+}

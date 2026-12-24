@@ -86,6 +86,7 @@ export class JournalProjection {
       text: entry.text(),
       reverses: entry.reverses?.value ?? null,
       reversedBy: entry.reversedBy()?.value ?? null,
+      ...(entry.taxInOriginalPeriod ? { taxPeriod: 'original' } : {}),
       lines: entry.lines().map((line) => ({
         account: line.account.value,
         // The name is why this is not just a cheaper export: a journal view showing "6000" and

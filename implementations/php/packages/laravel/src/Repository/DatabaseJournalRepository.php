@@ -49,6 +49,7 @@ final readonly class DatabaseJournalRepository implements JournalRepository
             )),
             'reverses' => $entry->reverses?->value,
             'reversed_by' => $entry->reversedBy()?->value,
+            'tax_period' => $entry->taxInOriginalPeriod ? 'original' : null,
         ]);
     }
 
@@ -119,7 +120,7 @@ final readonly class DatabaseJournalRepository implements JournalRepository
 
     private function hydrate(object $row): JournalEntry
     {
-        /** @var object{id: string, fiscal_year: int|string, sequence_number: int|string, period: int|string, status: string, entry_date: string, voucher_date: ?string, recorded_at: string, voucher_id: string, text: string, lines: string, reverses: ?string, reversed_by: ?string} $row */
+        /** @var object{id: string, fiscal_year: int|string, sequence_number: int|string, period: int|string, status: string, entry_date: string, voucher_date: ?string, recorded_at: string, voucher_id: string, text: string, lines: string, reverses: ?string, reversed_by: ?string, tax_period: ?string} $row */
         return new JournalEntry(
             Uuid::fromString($row->id),
             (int) $row->sequence_number,
@@ -133,6 +134,7 @@ final readonly class DatabaseJournalRepository implements JournalRepository
             $row->reverses === null ? null : Uuid::fromString($row->reverses),
             $row->reversed_by === null ? null : Uuid::fromString($row->reversed_by),
             EntryStatus::from($row->status),
+            $row->tax_period === 'original',
         );
     }
 

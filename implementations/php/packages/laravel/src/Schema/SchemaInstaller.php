@@ -99,6 +99,8 @@ final class SchemaInstaller
             $table->text('lines');
             $table->uuid('reverses')->nullable();
             $table->uuid('reversed_by')->nullable();
+            // 'original' on a reversal whose tax belongs to the period of the entry it reverses.
+            $table->string('tax_period', 16)->nullable();
             $table->unique(['tenant_id', 'fiscal_year', 'sequence_number']);
         });
 
@@ -210,6 +212,9 @@ final class SchemaInstaller
         // a support burden for a change the installer can perfectly well make itself — as long as
         // it stays what it says: **nullable columns only**, never a type change and never a
         // rewrite. Those still need a real migration, which neither language has.
+        self::ensureColumn($schema, 'journal_entries', 'tax_period', static function (Blueprint $table): void {
+            $table->string('tax_period', 16)->nullable();
+        });
         self::ensureColumn($schema, 'accounts', 'valid_from', static function (Blueprint $table): void {
             $table->date('valid_from')->nullable();
         });

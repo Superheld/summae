@@ -213,9 +213,12 @@ export class GdpduExportProjection {
 
     const scale = this.baseCurrency.scale;
     const journalRows: string[][] = [];
-    // Its own list, joined on only if it holds anything: like partners.csv, the column is there when
-    // the books have something to put in it. Books without dimensions get the carrier they always did.
-    const dimensions: string[] = [];
+    // Their own lists, joined on only if they hold anything: like partners.csv, a column is there
+    // when the books have something to put in it. Books without it get the carrier they always did.
+    const optional = [
+      { name: 'dimensions', description: 'Zusatzkontierung als Typ=Wert (z. B. Kostenstelle), mehrere durch Komma getrennt', type: ALPHA, values: [] as string[] },
+      { name: 'taxPeriod', description: 'Nur bei Storno: „original“, wenn die Steuer in den Meldezeitraum der stornierten Buchung gehört', type: ALPHA, values: [] as string[] },
+    ];
     for (const entry of entries) {
       const data = entry.toJSON();
       const lines = Array.isArray(data.lines) ? data.lines : [];
@@ -244,11 +247,12 @@ export class GdpduExportProjection {
           text(data.reversedBy),
           text(data.recordedAt),
         ]);
-        dimensions.push(dimensionText(line.dimensions));
+        optional[0]!.values.push(dimensionText(line.dimensions));
+        optional[1]!.values.push(text(data.taxPeriod));
       });
     }
 
-    const withDimensions = dimensions.some((value) => value !== '');
+    const extra = optional.filter((column) => column.values.some((value) => value !== ''));
 
     const tables: TableSpec[] = [
       {
@@ -274,11 +278,9 @@ export class GdpduExportProjection {
           { name: 'reverses', description: 'Bei Storno: ID der stornierten Buchung', type: ALPHA },
           { name: 'reversedBy', description: 'Bei stornierter Buchung: ID der Stornobuchung', type: ALPHA },
           { name: 'recordedAt', description: 'Erfassungszeitpunkt (kanonisch, UTC)', type: ALPHA },
-          ...(withDimensions
-            ? [{ name: 'dimensions', description: 'Zusatzkontierung als Typ=Wert (z. B. Kostenstelle), mehrere durch Komma getrennt', type: ALPHA }]
-            : []),
+          ...extra.map(({ name, description, type }) => ({ name, description, type })),
         ],
-        rows: withDimensions ? journalRows.map((row, index) => [...row, dimensions[index] ?? '']) : journalRows,
+        rows: journalRows.map((row, index) => [...row, ...extra.map((column) => column.values[index] ?? '')]),
         foreignKeys: [
           { columns: ['accountNumber'], references: 'accounts.csv' },
           { columns: ['voucherId'], references: 'vouchers.csv' },

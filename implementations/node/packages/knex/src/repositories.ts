@@ -251,6 +251,7 @@ export class DatabaseJournalRepository implements JournalRepository {
         lines: this.encodeLines(entry),
         reverses: entry.reverses?.value ?? null,
         reversed_by: entry.reversedBy()?.value ?? null,
+        tax_period: entry.taxInOriginalPeriod ? 'original' : null,
       }),
     );
   }
@@ -318,6 +319,7 @@ export class DatabaseJournalRepository implements JournalRepository {
       strOrNull(row, 'reverses') === null ? null : Uuid.fromString(str(row, 'reverses')),
       strOrNull(row, 'reversed_by') === null ? null : Uuid.fromString(str(row, 'reversed_by')),
       str(row, 'status') as EntryStatus,
+      row.tax_period === 'original',
     );
   }
 
