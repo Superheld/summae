@@ -41,15 +41,27 @@ Publishing runs through GitHub Actions
 ([`.github/workflows/release-npm.yml`](.github/workflows/release-npm.yml)),
 turnkey after a one-time setup:
 
-1. **One-time:** create an npm automation token with publish rights for the `@superheld`
-   scope (npmjs.com → Access Tokens → „Automation"). Store it as the repository secret
+1. **Every 90 days at the latest:** create a granular access token on npmjs.com with read and write
+   on the `@superheld` scope — the scope and not single packages, because a release can bring a new
+   one — and with **„Bypass 2FA"** ticked, which is off by default. Store it as the repository secret
    `NPM_TOKEN`:
    ```bash
-   gh secret set NPM_TOKEN --repo Superheld/summae
+   gh secret set NPM_TOKEN --repo Superheld/summae   # asks for the value; NPM_TOKEN is the name
+   gh secret list --repo Superheld/summae            # NPM_TOKEN must carry today's date
    ```
-2. **Per release:** bump `version`, commit, push tag `vX.Y.Z` → the workflow
+2. **Per release:** look at that date first, then bump `version`, commit, push tag `vX.Y.Z` → the workflow
    builds (`pnpm build`) and publishes. Dry run anytime via „Run workflow"
    (input `dry_run = true`).
+
+> **An expired token answers `404 Not Found` on the `PUT`, not „expired".** It reads like a missing
+> package or a missing scope. 0.19.0 met it on 2026-12-24, with a token stored on 2026-06-19: npm caps
+> tokens that can write at 90 days and has revoked the classic „Automation" tokens this file used to
+> ask for. Nothing is lost when it happens — Packagist and the tag are out, and once the secret is
+> renewed `gh run rerun <run> --failed` publishes the same version.
+>
+> **What would end the rotation is trusted publishing** (OIDC, no stored token at all). It needs a
+> trusted publisher configured per package on npmjs.com, `id-token: write` in the workflow and npm
+> 11.5.1 or later, which Node 22 does not bring along. Not set up yet.
 
 **The GitHub release writes itself** from the CHANGELOG section for that version
 ([`release-notes.yml`](.github/workflows/release-notes.yml) → `bin/changelog-section.sh`), so the

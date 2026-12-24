@@ -3,9 +3,9 @@ name: Release npm
 # Publishes the public Node packages (@superheld/summae-core, -knex, -cli, -mcp) to
 # npmjs.com — `pnpm -r publish` in dependency order (runner is private).
 # Trigger: git tag v* (e.g. v0.1.0) or manually.
-# Requires the repository secret NPM_TOKEN (npm automation token with publish
-# rights for the @superheld scope). Set once, turnkey after that:
-# push a tag → CI builds and publishes.
+# Requires the repository secret NPM_TOKEN (granular npm token, read and write on the
+# @superheld scope, "Bypass 2FA"). It lasts 90 days at most, and an expired one fails
+# with a 404 — RELEASING.md.
 
 on:
   push:
