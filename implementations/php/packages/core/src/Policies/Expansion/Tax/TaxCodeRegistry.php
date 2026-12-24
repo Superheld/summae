@@ -55,6 +55,7 @@ final readonly class TaxCodeRegistry
                     // base kind would otherwise silently get `net`, which is a wrong number in the
                     // books rather than a missing feature.
                     self::parseTaxBase($versionData['taxBase'] ?? null, $versionData),
+                    TaxPoints::fromData($versionData['taxPoint'] ?? null),
                 );
             }
 
@@ -98,6 +99,18 @@ final readonly class TaxCodeRegistry
         }
 
         return $value;
+    }
+
+    /** For an entry already posted: the version it was posted with decides, not today's. */
+    public function taxPointOf(string $code, string $appliedVersion, CalendarDate $voucherDate): TaxPoint
+    {
+        foreach (($this->codes[$code] ?? null)->versions ?? [] as $version) {
+            if ($version->validFrom->iso === $appliedVersion) {
+                return $version->taxPoints?->at($voucherDate) ?? TaxPoint::TaxationMethod;
+            }
+        }
+
+        return TaxPoint::TaxationMethod;
     }
 
     /** @return list<TaxCodeVersion> all versions of all codes */

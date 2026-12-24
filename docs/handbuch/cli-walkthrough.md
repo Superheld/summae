@@ -120,10 +120,10 @@ summae init --name "Mustermann Consulting" --pack de --first-fiscal-year 2026 --
 ```
 
 ```json
-{"initialized":true,"tenant":"Mustermann Consulting","baseCurrency":"EUR","created":{"accounts":41,"fiscalYears":1}}
+{"initialized":true,"tenant":"Mustermann Consulting","baseCurrency":"EUR","created":{"accounts":65,"fiscalYears":1}}
 ```
 
-That single call resolved the `de` pack, created 49 accounts and the fiscal
+That single call resolved the `de` pack, created the pack's accounts and the fiscal
 year 2026 with its twelve monthly periods. Two files now exist:
 
 | File | Content |
@@ -378,12 +378,13 @@ The VAT return takes **`year` and `quarter`** (not `fiscalYear`/`period` — see
 summae report vatReturn --params '{"year":2026,"quarter":1}'
 ```
 ```json
-{"keys":{"66":{"base":"-200.00","tax":"-38.00"},"81":{"base":"1000.00","tax":"190.00"}},
- "payload":{"amount":"228.00","currency":"EUR"}}
+{"keys":{"66":{"base":"0.00","tax":"0.00"},"81":{"base":"1000.00","tax":"190.00"}},
+ "payload":{"amount":"190.00","currency":"EUR"},"gapWarnings":[]}
 ```
 
 Key `81` carries the settled invoice — cash-basis, so it appears in the quarter
-of the *payment* (March), not of the invoice (February). Bases are floored to
+of the *payment* (March), not of the invoice (February). Input tax (`66`) follows the
+invoice even so; here the incoming invoice was reversed in the same quarter. Bases are floored to
 full units, tax is exact to the cent, and `payload` nets output against input
 tax.
 
@@ -393,7 +394,8 @@ The cash-basis report takes **`year`**:
 summae report cashBasisReport --params '{"year":2026}'
 ```
 ```json
-{"income":[{"category":"Erlöse Regelsatz","amount":"1000.00"}],"expenses":[]}
+{"income":[{"category":"Erlöse Regelsatz","amount":"1000.00"}],"expenses":[],
+ "totalIncome":"1000.00","totalExpenses":"0.00","surplus":"1000.00","gapWarnings":[]}
 ```
 
 ---

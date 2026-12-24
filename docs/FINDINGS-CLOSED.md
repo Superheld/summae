@@ -56,7 +56,7 @@ status, so scanning the list no longer suggests open work that is long done. Res
 keep their original text under the resolution note: why a decision was made is worth more than
 a short file.
 
-**Highest number issued: `IMPL-074`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
+**Highest number issued: `IMPL-075`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
 reused, so this table lists open findings too — as one line with a pointer, never with their text,
 which stays in `FINDINGS-OPEN.md` until the finding is closed.
 
@@ -140,6 +140,7 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-072 a pack asking for banker's rounding got half-up | ✅ **RESOLVED 2026-12-24** — `halfEven` was accepted and never read. It is refused (`E_POLICY_INVALID`), and so is a manifest without a policy, on which Node crashed with a `TypeError` |
 | IMPL-073 the cash-basis statement ignored signs | ✅ **RESOLVED 2026-12-24** — a reversed expense of 100.00 counted 200.00, a refund raised what it refunded, reverse charge counted its tax as an expense twice, a sale paid in two parts counted twice, and what the owner paid privately never appeared. `CashEffect` answers what is paid when, for this statement and for the cash-basis VAT return; fixtures `cash-basis-what-is-paid`, `cash-basis-tax-and-advances`, `vat-return-cash-what-is-paid`, `de-euer-anzahlung` |
 | IMPL-074 a returned payment left its invoice settled | ✅ **RESOLVED 2026-12-24** — `reverse` on a payment did not touch the settlement, so ledger and open items parted for good, and nothing could undo a settlement although an error message asked for it. The item is open again; fixture `reverse-payment-reopens-item` |
+| IMPL-075 a tenant taxed on payment deducted input tax on payment | ✅ **RESOLVED 2026-12-24** — the cash method held back input tax and reverse charge too, and `supplierTaxationMethod` was recorded but decided nothing. Tax codes carry a `taxPoint` now; fixtures `vat-return-tax-point-cash`, `vat-return-tax-point-accrual`, `de-vorsteuer-zeitpunkt` |
 | IMPL-047 two persisted stores are columnar and undeclared | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
 | IMPL-048 the adapters agree on row order and stored bytes by coincidence | ✅ **RESOLVED 2026-08-30** — the order of a repository read is a contract now, stated on the ports in both languages and established in application code after hydration, never by `ORDER BY`. Nine Node reads ordered by `rowid`; three PHP reads ordered by nothing; `open_items.all()` and `assets.all()` were sorted in **neither** language's application code and agreed only because UUIDv7 is time-ordered. `RepositoryOrderContractTest` / `repository-order-contract.test.ts` make the store adversarial — every `summae_*` table emptied and re-inserted backwards, so SQLite's scan order is the exact opposite of the documented one — and thirteen reads plus the audit chain have to come back unchanged. The document columns are pinned to `text` (MySQL's native `JSON` is binary and reorders keys), guarded by recording the schema builder itself, since SQLite maps both spellings to the same column and cannot answer the question. **Pinning the type found a live Postgres defect the memo had not predicted:** the audit filter reads into the payload with `->>`, which needs a json value, so nine fixtures crashed on Postgres the moment the column stopped being one — `AuditSql` casts per row now, in the predicate, where it is visible |
 | IMPL-049 a posting is several statements and no transaction | ✅ **RESOLVED 2026-12-24** — and it did not need the crash the entry assumed: any *refused* `postVoucher` left its voucher in the books, and the corrected retry then read as a duplicate. A `UnitOfWork` port, required by `Tenant`, and `Tenant.atomically` around every dispatched operation; undo log in memory, transaction in the adapters. Proven by breaking all state-changing operations at every id they draw |
@@ -3271,3 +3272,21 @@ negative amount (`cause: payment_reversed`, audit event `openItem`/`reopened`). 
 reversed entry can no longer settle anything, and the lines of an entry that has settled something can no
 longer be corrected. Items left settled by a reversal in earlier versions are not repaired: summae cannot
 know whether a later payment was meant for them.
+
+## IMPL-075 — a tenant taxed on payment deducted input tax on payment
+
+**Found and closed 2026-12-24.** `taxationMethod: "cash"` made `vatReturn` declare *every* tax on payment.
+German law ties only the tax on the business's own turnover to the payment. Input tax is deductible with
+supply and invoice, and the tax a recipient owes arises whether it has paid or not. `cash` is the default of
+the `de` pack, so its tenants declared both too late whenever an invoice was paid in a later period.
+
+The other half was open by design: from 2028 on the deduction waits for the payment if the *supplier* is
+taxed on payment. `supplierTaxationMethod` has been on the voucher for that since F-TAX-007, and no code
+read it.
+
+**How it was closed.** A tax code version has a `taxPoint` (`taxationMethod`, `voucher`, `supplier`), and a
+pack that says nothing keeps the old behaviour. The first attempt put the change of 2028 into a second code
+version, which is chosen by the date of the supply. The law says otherwise: the new rule applies to invoices
+*issued* after 31 December 2027 (§ 27 Abs. 41 UStG, Article 27 Jahressteuergesetz 2024). A supply of December
+invoiced in January has the old rate and the new tax point, so the tax point has dates of its own, read
+against the voucher date.

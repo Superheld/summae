@@ -1,6 +1,6 @@
 {
   "fixture": "taxcode-invalid",
-  "description": "A pack whose tax code cannot mean anything is refused when a tenant is created from it (E_TAXCODE_INVALID), not when the first voucher is posted: an unknown `taxBase`, and `taxBase: none` without a tax account or with a mechanism other than `standard`.",
+  "description": "A pack whose tax code cannot mean anything is refused when a tenant is created from it (E_TAXCODE_INVALID), not when the first voucher is posted: an unknown `taxBase` or `taxPoint`, and `taxBase: none` without a tax account or with a mechanism other than `standard`.",
   "covers": [
     "F-TAX-010",
     "F-PACK-RESOLVE"
@@ -139,6 +139,39 @@
             }
           ]
         }
+      },
+      {
+        "formatVersion": "0.6",
+        "kind": "tax",
+        "id": "tax-point-unknown",
+        "version": "1.0",
+        "name": "tax-point-unknown",
+        "contributes": [
+          "taxCodes"
+        ],
+        "dependsOn": [
+          {
+            "kind": "accounts",
+            "id": "mini-coa"
+          }
+        ],
+        "data": {
+          "taxCodes": [
+            {
+              "code": "X",
+              "versions": [
+                {
+                  "validFrom": "2020-01-01",
+                  "validTo": null,
+                  "rate": "19.00",
+                  "reportingKey": "69",
+                  "taxAccount": "177",
+                  "taxPoint": "invoice"
+                }
+              ]
+            }
+          ]
+        }
       }
     ],
     "manifests": [
@@ -219,6 +252,32 @@
           "taxRoundingGranularity": "perVoucher",
           "currencyScale": 2
         }
+      },
+      {
+        "formatVersion": "0.6",
+        "id": "point-unknown",
+        "name": "point-unknown",
+        "version": "1.0",
+        "modules": [
+          {
+            "kind": "accounts",
+            "id": "mini-coa",
+            "version": "1.0"
+          },
+          {
+            "kind": "tax",
+            "id": "tax-point-unknown",
+            "version": "1.0"
+          }
+        ],
+        "taxCodes": [
+          "X"
+        ],
+        "packPolicy": {
+          "roundingMode": "halfUpAwayFromZero",
+          "taxRoundingGranularity": "perVoucher",
+          "currencyScale": 2
+        }
       }
     ]
   },
@@ -259,6 +318,18 @@
       },
       "expect": {
         "comment": "Reverse charge would book the same tax twice, `exempt` would drop it: `none` goes with `standard` only.",
+        "error": "E_TAXCODE_INVALID"
+      }
+    },
+    {
+      "op": "createTenant",
+      "input": {
+        "name": "X",
+        "baseCurrency": "EUR",
+        "pack": "point-unknown",
+        "firstFiscalYear": 2026
+      },
+      "expect": {
         "error": "E_TAXCODE_INVALID"
       }
     }

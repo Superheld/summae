@@ -45,6 +45,14 @@ Konten + VA-Kennzahl(en) + Mechanismus. Konten werden **per `number`** im DE-Kon
 - `EUSt` und `USt14c` haben **keine Bemessungsgrundlage**: der übergebene Betrag *ist* die Steuer
   (Zollbescheid; zu viel oder zu Unrecht ausgewiesene Steuer, § 14c UStG). Das Konto der Position darf
   fehlen, es steht im Schlüssel. Gegenkonto bei `USt14c` ist der Aufwand, nicht die Forderung.
+- **Zeitpunkt (`taxPoint`):** Die Ist-Versteuerung (§ 20 UStG) betrifft nur die Steuer auf eigene Umsätze.
+  Vorsteuer (`VSt19`, `VSt7`, `EUSt`), § 13b, ig. Erwerb, § 14c und ig. Lieferungen (§ 18b Satz 2 UStG)
+  folgen dem Beleg (`voucher`). Für
+  Rechnungen, die **nach dem 31.12.2027 ausgestellt** werden, hängt der Abzug bei `VSt19`/`VSt7` an der
+  Zahlung, wenn der Lieferant nach vereinnahmten Entgelten versteuert (`supplier`; § 15 Abs. 1 Satz 1
+  Nr. 1 Satz 2, § 27 Abs. 41 UStG i. d. F. Art. 27 JStG 2024, BGBl. 2024 I Nr. 387). Solche Rechnungen
+  tragen den Hinweis „Versteuerung nach vereinnahmten Entgelten“ (§ 14 Abs. 4 Satz 1 Nr. 6a UStG); wer ihn
+  liest, setzt `supplierTaxationMethod: cash` am Beleg. Fixture `de-vorsteuer-zeitpunkt`.
 - **Kleinunternehmer** schulden Steuer nach § 13b Abs. 5 und § 14c UStG trotz § 19 (Anleitung zum
   Vordruck). Die Expansion bucht sie; die nicht abziehbare Vorsteuer wird Teil der Kosten.
 - `RC13b`: erzeugt **zwei** Steuerpositionen aus einem Sachverhalt — USt (3100, Kz 47,

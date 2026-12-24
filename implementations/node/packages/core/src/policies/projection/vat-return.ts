@@ -10,6 +10,7 @@ import { mechanismFor } from '../expansion/tax/tax-mechanisms.js';
 import { CalendarDate } from '../../substrate/calendar-date.js';
 import type { Currency } from '../../substrate/currency.js';
 import { Money } from '../../substrate/money.js';
+import type { EntryLine } from '../../substrate/entry-line.js';
 import type { JournalEntry } from '../../substrate/journal-entry.js';
 import type { TaxCodeRegistry } from '../expansion/tax/tax-code-registry.js';
 import type { TaxProfile } from '../expansion/tax/tax-profile.js';
@@ -55,8 +56,8 @@ interface Share {
 }
 
 /**
- * VAT return reporting keys via taxTags (SF-09). Accrual: posting/supply date; cash:
- * follows OP settlements (proportional half-up, final remainder exact). Tax bases
+ * VAT return reporting keys via taxTags (SF-09). Either the supply date or the payment (OP
+ * settlements, proportional half-up, final remainder exact); see `followsMoney`. Tax bases
  * per reporting key rounded down to full euros, tax to the cent (api.md v0.3).
  */
 export class VatReturnProjection {
@@ -112,18 +113,16 @@ export class VatReturnProjection {
       keys.set(key, { base: current.base.add(base), tax: current.tax.add(tax) });
     };
 
-    if (this.profile.isCashBasis()) {
-      for (const share of this.paidShares(directions, taxDates, asOf)) {
-        if (asOf !== null && share.settledAt.isAfter(asOf)) continue;
-        if (inPeriod(share.paidAt, year, quarter, month)) add(share.key, share.base, share.tax);
-      }
-    } else {
-      for (const entry of this.journal.all()) {
-        if (!inPeriod(taxDates.of(entry), year, quarter, month)) continue;
-        if (asOf !== null && entry.entryDate.isAfter(asOf)) continue;
-        for (const [key, contribution] of this.entryContributions(entry, directions)) {
-          add(key, contribution.base, contribution.tax);
-        }
+    for (const share of this.paidShares(directions, taxDates, asOf)) {
+      if (asOf !== null && share.settledAt.isAfter(asOf)) continue;
+      if (inPeriod(share.paidAt, year, quarter, month)) add(share.key, share.base, share.tax);
+    }
+    for (const entry of this.journal.all()) {
+      if (!inPeriod(taxDates.of(entry), year, quarter, month)) continue;
+      if (asOf !== null && entry.entryDate.isAfter(asOf)) continue;
+      const onVoucher = (line: EntryLine): boolean => !this.followsMoney(entry, line);
+      for (const [key, contribution] of this.entryContributions(entry, directions, onVoucher)) {
+        add(key, contribution.base, contribution.tax);
       }
     }
 
@@ -289,7 +288,34 @@ export class VatReturnProjection {
     return account?.subtype === 'tax_in' ? 'input' : 'output';
   }
 
-  private entryContributions(entry: JournalEntry, directions: Map<string, string>): Map<string, KeyAmount> {
+  /**
+   * Does the tax on this line wait for the payment? The tenant's taxation method decides that for its
+   * own turnover; for everything else the code does (`taxPoint`, IMPL-075).
+   */
+  private followsMoney(entry: JournalEntry, line: EntryLine): boolean {
+    // A reversal may carry its own voucher; whose supply it was, and when, stands on the original's.
+    let supply = entry;
+    while (supply.reverses !== null) {
+      const original = this.journal.byId(supply.reverses);
+      if (original === null) break;
+      supply = original;
+    }
+    const voucher = this.vouchers.byId(supply.voucherId);
+
+    const { code, appliedVersion } = line.taxTag ?? {};
+    const taxPoint =
+      typeof code === 'string' && typeof appliedVersion === 'string'
+        ? this.registry.taxPointOf(code, appliedVersion, voucher?.voucherDate ?? supply.entryDate)
+        : 'taxationMethod';
+    if (taxPoint === 'taxationMethod') return this.profile.isCashBasis();
+    return taxPoint === 'supplier' && voucher?.supplierTaxationMethod === 'cash';
+  }
+
+  private entryContributions(
+    entry: JournalEntry,
+    directions: Map<string, string>,
+    selects: (line: EntryLine) => boolean,
+  ): Map<string, KeyAmount> {
     const zero = Money.zero(this.baseCurrency);
     interface Collected {
       baseFromTax: Money;
@@ -301,7 +327,7 @@ export class VatReturnProjection {
 
     for (const line of entry.lines()) {
       const tag = line.taxTag;
-      if (tag === null) continue;
+      if (tag === null || !selects(line)) continue;
       const rawKey = tag.reportingKey;
       if (typeof rawKey !== 'string' && typeof rawKey !== 'number') continue;
       const key = String(rawKey);
@@ -369,7 +395,8 @@ export class VatReturnProjection {
     for (const entry of this.journal.all()) {
       if (asOf !== null && entry.entryDate.isAfter(asOf)) continue;
       const items = this.openItems.byOriginEntry(entry.id);
-      for (const [key, contribution] of this.entryContributions(entry, directions)) {
+      const onPayment = (line: EntryLine): boolean => this.followsMoney(entry, line);
+      for (const [key, contribution] of this.entryContributions(entry, directions, onPayment)) {
         const base = cashEffect.split(entry, contribution.base);
         const tax = cashEffect.split(entry, contribution.tax);
         push({ key, base: base[0]!, tax: tax[0]!, settledAt: entry.entryDate, paidAt: taxDates.ofPayment(entry) });

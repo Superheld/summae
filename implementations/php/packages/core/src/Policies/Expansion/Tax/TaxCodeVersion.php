@@ -32,6 +32,8 @@ final readonly class TaxCodeVersion
          * a fifth mechanism.
          */
         public string $taxBase = TaxBases::NET,
+        /** Which event decides the tax period. */
+        public ?TaxPoints $taxPoints = null,
     ) {
     }
 

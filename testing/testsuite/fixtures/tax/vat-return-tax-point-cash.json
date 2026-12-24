@@ -1,0 +1,597 @@
+{
+  "fixture": "vat-return-tax-point-cash",
+  "description": "Which event decides the tax period is a property of the tax code (`taxPoint`), not only of the tenant. `voucher`: the invoice, also for a tenant taxed on payment. `supplier`: the payment if the voucher says the supplier is taxed on payment. Without it the tenant's own method decides, as before. Tenant taxed on payment: nothing is paid in the first quarter, and the input tax on the invoice and both halves of reverse charge are declared anyway.",
+  "covers": [
+    "F-TAX-003",
+    "F-TAX-007"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "X",
+      "baseCurrency": "EUR",
+      "taxProfile": {
+        "taxationMethod": "cash"
+      }
+    },
+    "accounts": [
+      {
+        "number": "1200",
+        "name": "1200",
+        "type": "asset",
+        "subtype": "bank"
+      },
+      {
+        "number": "1400",
+        "name": "1400",
+        "type": "asset",
+        "subtype": "ar"
+      },
+      {
+        "number": "1600",
+        "name": "1600",
+        "type": "liability",
+        "subtype": "ap"
+      },
+      {
+        "number": "1576",
+        "name": "1576",
+        "type": "asset",
+        "subtype": "tax_in"
+      },
+      {
+        "number": "1776",
+        "name": "1776",
+        "type": "liability",
+        "subtype": "tax_out"
+      },
+      {
+        "number": "6000",
+        "name": "6000",
+        "type": "expense"
+      },
+      {
+        "number": "8000",
+        "name": "8000",
+        "type": "revenue"
+      }
+    ],
+    "fiscalYears": [
+      {
+        "year": 2026,
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      }
+    ],
+    "vouchers": [],
+    "taxCodes": [
+      {
+        "code": "OUT",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "10.00",
+            "taxAccount": "1776",
+            "reportingKey": "O"
+          }
+        ]
+      },
+      {
+        "code": "INV",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "10.00",
+            "taxAccount": "1576",
+            "reportingKey": "V",
+            "taxPoint": "voucher"
+          }
+        ]
+      },
+      {
+        "code": "INS",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "10.00",
+            "taxAccount": "1576",
+            "reportingKey": "S",
+            "taxPoint": "supplier"
+          }
+        ]
+      },
+      {
+        "code": "INM",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "10.00",
+            "taxAccount": "1576",
+            "reportingKey": "M"
+          }
+        ]
+      },
+      {
+        "code": "RC",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "10.00",
+            "mechanism": "reverse_charge",
+            "taxAccount": "1776",
+            "reportingKey": "R",
+            "inputTaxAccount": "1576",
+            "inputReportingKey": "RI",
+            "baseReportingKey": "RB",
+            "taxPoint": "voucher"
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "1",
+          "voucherDate": "2026-02-01"
+        },
+        "entryDate": "2026-02-01",
+        "text": "1",
+        "taxCode": "OUT",
+        "direction": "output",
+        "counterAccount": "1400",
+        "netLines": [
+          {
+            "account": "8000",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$E1"
+          },
+          "openItemsCreated": [
+            {
+              "id": "$O1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "2",
+          "voucherDate": "2026-02-02"
+        },
+        "entryDate": "2026-02-02",
+        "text": "2",
+        "taxCode": "INV",
+        "direction": "input",
+        "counterAccount": "1600",
+        "netLines": [
+          {
+            "account": "6000",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$E2"
+          },
+          "openItemsCreated": [
+            {
+              "id": "$O2"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "3",
+          "voucherDate": "2026-02-03"
+        },
+        "entryDate": "2026-02-03",
+        "text": "3",
+        "taxCode": "INS",
+        "direction": "input",
+        "counterAccount": "1600",
+        "netLines": [
+          {
+            "account": "6000",
+            "money": {
+              "amount": "200.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$E3"
+          },
+          "openItemsCreated": [
+            {
+              "id": "$O3"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "4",
+          "voucherDate": "2026-02-04",
+          "supplierTaxationMethod": "cash"
+        },
+        "entryDate": "2026-02-04",
+        "text": "4",
+        "taxCode": "INS",
+        "direction": "input",
+        "counterAccount": "1600",
+        "netLines": [
+          {
+            "account": "6000",
+            "money": {
+              "amount": "300.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$E4"
+          },
+          "openItemsCreated": [
+            {
+              "id": "$O4"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "5",
+          "voucherDate": "2026-02-05"
+        },
+        "entryDate": "2026-02-05",
+        "text": "5",
+        "taxCode": "INM",
+        "direction": "input",
+        "counterAccount": "1600",
+        "netLines": [
+          {
+            "account": "6000",
+            "money": {
+              "amount": "400.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$E5"
+          },
+          "openItemsCreated": [
+            {
+              "id": "$O5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "6",
+          "voucherDate": "2026-02-06"
+        },
+        "entryDate": "2026-02-06",
+        "text": "6",
+        "taxCode": "RC",
+        "direction": "input",
+        "counterAccount": "1600",
+        "netLines": [
+          {
+            "account": "6000",
+            "money": {
+              "amount": "500.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$E6"
+          },
+          "openItemsCreated": [
+            {
+              "id": "$O6"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "P4",
+          "voucherDate": "2026-04-10"
+        },
+        "entryDate": "2026-04-10",
+        "text": "P4",
+        "lines": [
+          {
+            "account": "1600",
+            "side": "debit",
+            "money": {
+              "amount": "330.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1200",
+            "side": "credit",
+            "money": {
+              "amount": "330.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$EP4"
+          }
+        }
+      }
+    },
+    {
+      "op": "settle",
+      "input": {
+        "entryId": "$EP4",
+        "allocations": [
+          {
+            "openItemId": "$O4",
+            "money": {
+              "amount": "330.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "P5",
+          "voucherDate": "2026-04-11"
+        },
+        "entryDate": "2026-04-11",
+        "text": "P5",
+        "lines": [
+          {
+            "account": "1600",
+            "side": "debit",
+            "money": {
+              "amount": "440.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1200",
+            "side": "credit",
+            "money": {
+              "amount": "440.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$EP5"
+          }
+        }
+      }
+    },
+    {
+      "op": "settle",
+      "input": {
+        "entryId": "$EP5",
+        "allocations": [
+          {
+            "openItemId": "$O5",
+            "money": {
+              "amount": "440.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "P2",
+          "voucherDate": "2026-04-12"
+        },
+        "entryDate": "2026-04-12",
+        "text": "P2",
+        "lines": [
+          {
+            "account": "1600",
+            "side": "debit",
+            "money": {
+              "amount": "110.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1200",
+            "side": "credit",
+            "money": {
+              "amount": "110.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$EP2"
+          }
+        }
+      }
+    },
+    {
+      "op": "settle",
+      "input": {
+        "entryId": "$EP2",
+        "allocations": [
+          {
+            "openItemId": "$O2",
+            "money": {
+              "amount": "110.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "op": "reverse",
+      "input": {
+        "entryId": "$EP4",
+        "entryDate": "2026-07-01",
+        "text": "payment returned"
+      },
+      "expect": {
+        "result": {}
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "quarter": 1
+      },
+      "expect": {
+        "keys": {
+          "V": {
+            "base": "100.00",
+            "tax": "10.00"
+          },
+          "S": {
+            "base": "200.00",
+            "tax": "20.00"
+          },
+          "R": {
+            "base": "500.00",
+            "tax": "50.00"
+          },
+          "RI": {
+            "base": "500.00",
+            "tax": "50.00"
+          }
+        },
+        "payload": {
+          "amount": "-30.00",
+          "currency": "EUR"
+        }
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "quarter": 2
+      },
+      "expect": {
+        "keys": {
+          "S": {
+            "base": "300.00",
+            "tax": "30.00"
+          },
+          "M": {
+            "base": "400.00",
+            "tax": "40.00"
+          }
+        },
+        "payload": {
+          "amount": "-70.00",
+          "currency": "EUR"
+        }
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "quarter": 3
+      },
+      "expect": {
+        "keys": {
+          "S": {
+            "base": "-300.00",
+            "tax": "-30.00"
+          }
+        },
+        "payload": {
+          "amount": "30.00",
+          "currency": "EUR"
+        }
+      }
+    }
+  ]
+}
