@@ -214,9 +214,11 @@ defect nobody could repair without leaving the repository first.
   ran as `F-0xx`/`NF-0xx`, which a reader — and a grep — could tell from the requirements only by a
   leading zero or a missing area word; the mapping is at the top of `FINDINGS-OPEN.md`. A new series
   gets its own word, not a number range.
-  **A fifth family arrives from outside and is deliberately not ours:** `docs/FINDINGS-APP.md` is the
-  embedding application's inbound register, numbered `F-nn` in *its* namespace. Never renumber it —
-  it is their document, commented and handed back. Cite one as "app finding F-34".
+  **A fifth family comes from outside and is deliberately not ours:** the embedding application keeps
+  its own register of what it needs from summae (`docs/FINDINGS.md` in the **summae-app** repository,
+  a sibling, not a path in this one), numbered `F-nn` in *its* namespace. Cite one as "app finding
+  F-34". A copy stood here as `docs/FINDINGS-APP.md` until 2026-12-24; two copies of one register is
+  the drift this repository keeps removing, and the app's had already moved on.
 - **`covers` names requirements — and this line used to claim more than was true.** Until
   2026-08-28 it read "fixtures name only requirements in `covers`" while 21 fixtures cited a
   `F-PACK-*`/`F-RP-*` family that **no requirements file declared**, and the Gate-1 resolver drafts
