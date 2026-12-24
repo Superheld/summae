@@ -79,6 +79,25 @@ final readonly class DatabaseOpenItemRepository implements OpenItemRepository
         return $items;
     }
 
+    public function settledBy(Uuid $entryId): array
+    {
+        $items = [];
+
+        // The settlements are a JSON document; the store narrows by text, the comparison decides.
+        foreach ($this->table()
+            ->where('tenant_id', $this->tenantId->value)
+            ->where('settlements', 'like', '%' . $entryId->value . '%')->get() as $row) {
+            $item = $this->hydrate($row);
+            if ($item->isSettledBy($entryId)) {
+                $items[] = $item;
+            }
+        }
+
+        usort($items, static fn (OpenItem $a, OpenItem $b): int => $a->id->compareTo($b->id));
+
+        return $items;
+    }
+
     public function all(): array
     {
         $items = [];

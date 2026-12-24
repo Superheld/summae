@@ -153,8 +153,8 @@ final class RepositoryRoundTripTest extends AdapterTestCase
             'voucher',
         );
         self::assertSame(
-            $encode($writer->journal->all()),
-            $encode($reader->journal->all()),
+            $encode([...$writer->journal->all()]),
+            $encode([...$reader->journal->all()]),
             'journal incl. lines, status and reversal references',
         );
         self::assertSame(
@@ -173,8 +173,8 @@ final class RepositoryRoundTripTest extends AdapterTestCase
             'assets incl. depreciation history',
         );
         self::assertSame(
-            $encode($writer->audit->all()),
-            $encode($reader->audit->all()),
+            $encode([...$writer->audit->all()]),
+            $encode([...$reader->audit->all()]),
             'audit trail',
         );
 

@@ -30,6 +30,7 @@ final class InMemoryAuditTrail implements AuditTrail
         });
     }
 
+    /** @return list<AuditRecord> */
     public function all(): array
     {
         return $this->records;

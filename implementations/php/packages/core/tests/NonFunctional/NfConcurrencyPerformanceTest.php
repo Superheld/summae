@@ -92,7 +92,7 @@ final class NfConcurrencyPerformanceTest extends TestCase
         ['tenant' => $tenant, 'voucherId' => $voucherId] = $this->bulkTenant();
         $this->postBulk($tenant, $voucherId, 1000);
 
-        $seqs = array_map(static fn (JournalEntry $e): int => $e->sequenceNumber, $tenant->journal->all());
+        $seqs = array_map(static fn (JournalEntry $e): int => $e->sequenceNumber, [...$tenant->journal->all()]);
         // journal->all() is ordered by (fiscalYear, sequenceNumber); all entries are in the
         // same fiscal year, so the numbers must be exactly 1..N — proves unique + gapless +
         // monotonic in one assertion.

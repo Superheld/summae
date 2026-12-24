@@ -189,7 +189,7 @@ export class PartnerService {
   erase(input: Record<string, unknown>): { id: string; erasedAuditRecords: number } {
     const partner = this.require(input.partnerId);
 
-    const vouchers = this.vouchers.all().filter((voucher) => voucher.partnerId?.value === partner.id.value).length;
+    const vouchers = [...this.vouchers.all()].filter((voucher) => voucher.partnerId?.value === partner.id.value).length;
     const openItems = this.openItems.all().filter((item) => item.partnerId?.value === partner.id.value).length;
 
     if (vouchers > 0 || openItems > 0) {

@@ -51,11 +51,12 @@ export class EcSalesListProjection {
 
     const taxDates = new TaxDates(this.journal, this.vouchers);
     for (const entry of this.journal.all()) {
-      const voucher = this.vouchers.byId(entry.voucherId);
+      if (!entry.lines().some((line) => intraCommunityKeys.has(String(line.taxTag?.reportingKey ?? '')))) continue;
       const taxDate = taxDates.of(entry);
       if (taxDate.year() !== year) continue;
       if (quarter !== 0 && Math.floor((taxDate.month() - 1) / 3) + 1 !== quarter) continue;
 
+      const voucher = this.vouchers.byId(entry.voucherId);
       const partner = voucher?.partnerId == null ? null : this.partners.byId(voucher.partnerId);
       const vatId = partner?.vatId() ?? null;
 

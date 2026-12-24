@@ -47,7 +47,6 @@ interface KeyAmount {
   tax: Money;
 }
 interface Share {
-  key: string;
   base: Money;
   tax: Money;
   settledAt: CalendarDate;
@@ -113,17 +112,26 @@ export class VatReturnProjection {
       keys.set(key, { base: current.base.add(base), tax: current.tax.add(tax) });
     };
 
-    for (const share of this.paidShares(directions, taxDates, asOf)) {
-      if (asOf !== null && share.settledAt.isAfter(asOf)) continue;
-      if (inPeriod(share.paidAt, year, quarter, month)) add(share.key, share.base, share.tax);
-    }
+    const cashEffect = new CashEffect(this.baseCurrency, this.accounts, this.journal, this.openItems);
+    const untagged: Array<Record<string, unknown>> = [];
+
+    // One pass, because reading a year of entries is what this report costs.
     for (const entry of this.journal.all()) {
-      if (!inPeriod(taxDates.of(entry), year, quarter, month)) continue;
       if (asOf !== null && entry.entryDate.isAfter(asOf)) continue;
-      const onVoucher = (line: EntryLine): boolean => !this.followsMoney(entry, line);
-      for (const [key, contribution] of this.entryContributions(entry, directions, onVoucher)) {
+      const onPayment = (line: EntryLine): boolean => this.followsMoney(taxDates, entry, line);
+
+      for (const [key, contribution] of this.entryContributions(entry, directions, onPayment)) {
+        for (const share of this.paidShares(cashEffect, taxDates, entry, contribution)) {
+          if (asOf !== null && share.settledAt.isAfter(asOf)) continue;
+          if (inPeriod(share.paidAt, year, quarter, month)) add(key, share.base, share.tax);
+        }
+      }
+
+      if (!inPeriod(taxDates.of(entry), year, quarter, month)) continue;
+      for (const [key, contribution] of this.entryContributions(entry, directions, (line) => !onPayment(line))) {
         add(key, contribution.base, contribution.tax);
       }
+      untagged.push(...this.untaggedTaxLines(entry));
     }
 
     const sortedKeys = [...keys.keys()].sort(compareStrings);
@@ -146,7 +154,7 @@ export class VatReturnProjection {
       keys: result,
       payload: payload.toJSON(),
       gapWarnings: [
-        ...this.gapWarnings(year, quarter, month, asOf),
+        ...untagged,
         ...this.signMismatchWarnings(sortedKeys, keys),
       ],
     };
@@ -174,46 +182,26 @@ export class VatReturnProjection {
    * attach it to a settlement, so the cash-basis question "when did the money move" has no answer
    * for it — which is part of what makes it worth reporting.
    */
-  private gapWarnings(
-    year: number,
-    quarter: number,
-    month: number,
-    asOf: CalendarDate | null,
-  ): Array<Record<string, unknown>> {
+  private untaggedTaxLines(entry: JournalEntry): Array<Record<string, unknown>> {
     const warnings: Array<Record<string, unknown>> = [];
-    const taxDates = new TaxDates(this.journal, this.vouchers);
+    for (const line of entry.lines()) {
+      if (line.taxTag !== null) continue;
+      const account = this.accounts.byId(line.accountId);
+      const subtype = account?.subtype ?? null;
+      if (subtype !== 'tax_in' && subtype !== 'tax_out') continue;
 
-    for (const entry of this.journal.all()) {
-      if (!inPeriod(taxDates.of(entry), year, quarter, month)) continue;
-      if (asOf !== null && entry.entryDate.isAfter(asOf)) continue;
-
-      for (const line of entry.lines()) {
-        if (line.taxTag !== null) continue;
-        const account = this.accounts.byId(line.accountId);
-        const subtype = account?.subtype ?? null;
-        if (subtype !== 'tax_in' && subtype !== 'tax_out') continue;
-
-        warnings.push({
-          reason: 'tax_account_without_tax_code',
-          sequenceNumber: entry.sequenceNumber,
-          entryDate: entry.entryDate.iso,
-          account: account?.number.value ?? null,
-          side: line.side,
-          money: line.money.toJSON(),
-        });
-      }
+      warnings.push({
+        reason: 'tax_account_without_tax_code',
+        sequenceNumber: entry.sequenceNumber,
+        entryDate: entry.entryDate.iso,
+        account: account?.number.value ?? null,
+        side: line.side,
+        money: line.money.toJSON(),
+      });
     }
 
-    // Journal order, then account: the order the postings happened in is the order somebody
-    // checking them will work through.
-    warnings.sort((a, b) => {
-      const bySeq = (a.sequenceNumber as number) - (b.sequenceNumber as number);
-      if (bySeq !== 0) return bySeq;
-      const left = String(a.account ?? '');
-      const right = String(b.account ?? '');
-      return compareStrings(left, right);
-    });
-    return warnings;
+    // Entries come in journal order; inside one, by account.
+    return warnings.sort((a, b) => compareStrings(String(a.account ?? ''), String(b.account ?? '')));
   }
 
   /**
@@ -292,23 +280,14 @@ export class VatReturnProjection {
    * Does the tax on this line wait for the payment? The tenant's taxation method decides that for its
    * own turnover; for everything else the code does (`taxPoint`, IMPL-075).
    */
-  private followsMoney(entry: JournalEntry, line: EntryLine): boolean {
-    // A reversal may carry its own voucher; whose supply it was, and when, stands on the original's.
-    let supply = entry;
-    while (supply.reverses !== null) {
-      const original = this.journal.byId(supply.reverses);
-      if (original === null) break;
-      supply = original;
-    }
-    const voucher = this.vouchers.byId(supply.voucherId);
-
+  private followsMoney(taxDates: TaxDates, entry: JournalEntry, line: EntryLine): boolean {
     const { code, appliedVersion } = line.taxTag ?? {};
-    const taxPoint =
-      typeof code === 'string' && typeof appliedVersion === 'string'
-        ? this.registry.taxPointOf(code, appliedVersion, voucher?.voucherDate ?? supply.entryDate)
-        : 'taxationMethod';
+    if (typeof code !== 'string' || typeof appliedVersion !== 'string') return this.profile.isCashBasis();
+
+    const supply = taxDates.supplyOf(entry);
+    const taxPoint = this.registry.taxPointOf(code, appliedVersion, supply.voucherDate);
     if (taxPoint === 'taxationMethod') return this.profile.isCashBasis();
-    return taxPoint === 'supplier' && voucher?.supplierTaxationMethod === 'cash';
+    return taxPoint === 'supplier' && supply.supplierTaxedOnPayment;
   }
 
   private entryContributions(
@@ -380,44 +359,33 @@ export class VatReturnProjection {
   }
 
   /**
-   * Every contribution, cut into the parts that were paid (`CashEffect`): what an entry moved in money
+   * A contribution, cut into the parts that were paid (`CashEffect`): what the entry moved in money
    * itself, at its posting, and what its open items carry, at each of their settlements. The reversal
    * of an unpaid invoice therefore declares nothing (IMPL-005), and neither does the cancellation of
    * its item (IMPL-008).
    */
-  private paidShares(directions: Map<string, string>, taxDates: TaxDates, asOf: CalendarDate | null): Share[] {
-    const cashEffect = new CashEffect(this.baseCurrency, this.accounts, this.journal, this.openItems);
-    const shares: Share[] = [];
-    const push = (share: Share): void => {
-      if (!share.base.isZero() || !share.tax.isZero()) shares.push(share);
-    };
+  private paidShares(cashEffect: CashEffect, taxDates: TaxDates, entry: JournalEntry, contribution: KeyAmount): Share[] {
+    const base = cashEffect.split(entry, contribution.base);
+    const tax = cashEffect.split(entry, contribution.tax);
+    const shares: Share[] = [
+      { base: base[0]!, tax: tax[0]!, settledAt: entry.entryDate, paidAt: taxDates.ofPayment(entry) },
+    ];
 
-    for (const entry of this.journal.all()) {
-      if (asOf !== null && entry.entryDate.isAfter(asOf)) continue;
-      const items = this.openItems.byOriginEntry(entry.id);
-      const onPayment = (line: EntryLine): boolean => this.followsMoney(entry, line);
-      for (const [key, contribution] of this.entryContributions(entry, directions, onPayment)) {
-        const base = cashEffect.split(entry, contribution.base);
-        const tax = cashEffect.split(entry, contribution.tax);
-        push({ key, base: base[0]!, tax: tax[0]!, settledAt: entry.entryDate, paidAt: taxDates.ofPayment(entry) });
-
-        items.forEach((item, index) => {
-          const bases = cashEffect.perSettlement(item, base[index + 1]!);
-          const taxes = cashEffect.perSettlement(item, tax[index + 1]!);
-          item.settlements().forEach((settlement, position) => {
-            const by = this.journal.byId(settlement.entryId);
-            push({
-              key,
-              base: bases[position]!,
-              tax: taxes[position]!,
-              settledAt: settlement.settledAt,
-              // A payment taken back belongs where the reversal says it does.
-              paidAt: settlement.cause === 'payment_reversed' && by !== null ? taxDates.ofPayment(by) : settlement.settledAt,
-            });
-          });
+    cashEffect.itemsOf(entry).forEach((item, index) => {
+      const bases = cashEffect.perSettlement(item, base[index + 1]!);
+      const taxes = cashEffect.perSettlement(item, tax[index + 1]!);
+      item.settlements().forEach((settlement, position) => {
+        // A payment taken back belongs where the reversal says it does.
+        const by = settlement.cause === 'payment_reversed' ? this.journal.byId(settlement.entryId) : null;
+        shares.push({
+          base: bases[position]!,
+          tax: taxes[position]!,
+          settledAt: settlement.settledAt,
+          paidAt: by === null ? settlement.settledAt : taxDates.ofPayment(by),
         });
-      }
-    }
-    return shares;
+      });
+    });
+
+    return shares.filter((share) => !share.base.isZero() || !share.tax.isZero());
   }
 }

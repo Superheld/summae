@@ -330,16 +330,13 @@ final readonly class Ledger
             }
 
             // And a payment that has settled something is what that settlement was measured against.
-            foreach ($this->openItems->all() as $item) {
-                foreach ($item->settlements() as $settlement) {
-                    if ($settlement->entryId->equals($entry->id)) {
-                        throw new DomainError(
-                            'E_ENTRY_HAS_OPEN_ITEMS',
-                            'correct: this entry has settled an open item — correct the text, or reverse and post anew',
-                            ['entryId' => $entry->id->value, 'openItemId' => $item->id->value],
-                        );
-                    }
-                }
+            $settled = $this->openItems->settledBy($entry->id);
+            if ($settled !== []) {
+                throw new DomainError(
+                    'E_ENTRY_HAS_OPEN_ITEMS',
+                    'correct: this entry has settled an open item — correct the text, or reverse and post anew',
+                    ['entryId' => $entry->id->value, 'openItemId' => $settled[0]->id->value],
+                );
             }
 
             /** @var list<array{account: string, side: Side, money: Money, dimensions: list<DimensionValue>, taxTag: array<string, mixed>|null}> $parsed */
@@ -538,7 +535,7 @@ final readonly class Ledger
         // The same the other way round: the reversed entry was a payment (a direct debit returned by
         // the bank). What it had settled is open again. The settlement stays on record and gets a
         // counterpart, so the item shows both that it was paid and that it no longer is (IMPL-074).
-        foreach ($this->openItems->all() as $item) {
+        foreach ($this->openItems->settledBy($original->id) as $item) {
             $undone = array_filter(
                 $item->settlements(),
                 static fn (Settlement $s): bool => $s->cause === SettlementCause::Payment && $s->entryId->equals($original->id),

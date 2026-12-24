@@ -57,12 +57,12 @@ export class JournalExportProjection {
     }
 
     const fiscalYear = integerOrNull(params.fiscalYear);
-    const entries = fiscalYear === null ? this.journal.all() : this.journal.forFiscalYear(fiscalYear);
+    const entries = [...(fiscalYear === null ? this.journal.all() : this.journal.forFiscalYear(fiscalYear))];
 
     const streams: Record<string, unknown[]> = {
       journal: entries.map((entry) => JournalExportProjection.formatEntry(entry)),
       accounts: this.accounts.all().map((account) => withoutNulls(account.toJSON())),
-      vouchers: this.vouchers.all().map((voucher) => withoutNulls(voucher.toJSON())),
+      vouchers: Array.from(this.vouchers.all(), (voucher) => withoutNulls(voucher.toJSON())),
     };
     if (this.partners.all().length > 0) {
       // Nulls stripped like the accounts and vouchers above, and for a reason that was latent
@@ -71,7 +71,7 @@ export class JournalExportProjection {
       // noticed because no schema test had ever exported a partner. One now does.
       streams.partners = this.partners.all().map((partner) => withoutNulls(partner.toJSON()));
     }
-    streams.auditLog = this.audit.all().map((record) => record.toJSON());
+    streams.auditLog = Array.from(this.audit.all(), (record) => record.toJSON());
 
     const contentHashes: Record<string, string> = {};
     for (const [name, rows] of Object.entries(streams)) {

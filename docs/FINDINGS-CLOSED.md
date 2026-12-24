@@ -56,7 +56,7 @@ status, so scanning the list no longer suggests open work that is long done. Res
 keep their original text under the resolution note: why a decision was made is worth more than
 a short file.
 
-**Highest number issued: `IMPL-075`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
+**Highest number issued: `IMPL-076`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
 reused, so this table lists open findings too — as one line with a pointer, never with their text,
 which stays in `FINDINGS-OPEN.md` until the finding is closed.
 
@@ -141,6 +141,7 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-073 the cash-basis statement ignored signs | ✅ **RESOLVED 2026-12-24** — a reversed expense of 100.00 counted 200.00, a refund raised what it refunded, reverse charge counted its tax as an expense twice, a sale paid in two parts counted twice, and what the owner paid privately never appeared. `CashEffect` answers what is paid when, for this statement and for the cash-basis VAT return; fixtures `cash-basis-what-is-paid`, `cash-basis-tax-and-advances`, `vat-return-cash-what-is-paid`, `de-euer-anzahlung` |
 | IMPL-074 a returned payment left its invoice settled | ✅ **RESOLVED 2026-12-24** — `reverse` on a payment did not touch the settlement, so ledger and open items parted for good, and nothing could undo a settlement although an error message asked for it. The item is open again; fixture `reverse-payment-reopens-item` |
 | IMPL-075 a tenant taxed on payment deducted input tax on payment | ✅ **RESOLVED 2026-12-24** — the cash method held back input tax and reverse charge too, and `supplierTaxationMethod` was recorded but decided nothing. Tax codes carry a `taxPoint` now; fixtures `vat-return-tax-point-cash`, `vat-return-tax-point-accrual`, `de-vorsteuer-zeitpunkt` |
+| IMPL-076 100,000 entries were too many | ✅ **RESOLVED 2026-12-24** — over a database, PHP ran out of memory on every report and took up to 139 s without a limit; Node took up to 32 s. The journal is read in portions, an account is fetched once per call, `settle` no longer loads every open item; guarded by `ReadingInPortionsTest`/`reading-in-portions.test.ts` |
 | IMPL-047 two persisted stores are columnar and undeclared | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
 | IMPL-048 the adapters agree on row order and stored bytes by coincidence | ✅ **RESOLVED 2026-08-30** — the order of a repository read is a contract now, stated on the ports in both languages and established in application code after hydration, never by `ORDER BY`. Nine Node reads ordered by `rowid`; three PHP reads ordered by nothing; `open_items.all()` and `assets.all()` were sorted in **neither** language's application code and agreed only because UUIDv7 is time-ordered. `RepositoryOrderContractTest` / `repository-order-contract.test.ts` make the store adversarial — every `summae_*` table emptied and re-inserted backwards, so SQLite's scan order is the exact opposite of the documented one — and thirteen reads plus the audit chain have to come back unchanged. The document columns are pinned to `text` (MySQL's native `JSON` is binary and reorders keys), guarded by recording the schema builder itself, since SQLite maps both spellings to the same column and cannot answer the question. **Pinning the type found a live Postgres defect the memo had not predicted:** the audit filter reads into the payload with `->>`, which needs a json value, so nine fixtures crashed on Postgres the moment the column stopped being one — `AuditSql` casts per row now, in the predicate, where it is visible |
 | IMPL-049 a posting is several statements and no transaction | ✅ **RESOLVED 2026-12-24** — and it did not need the crash the entry assumed: any *refused* `postVoucher` left its voucher in the books, and the corrected retry then read as a duplicate. A `UnitOfWork` port, required by `Tenant`, and `Tenant.atomically` around every dispatched operation; undo log in memory, transaction in the adapters. Proven by breaking all state-changing operations at every id they draw |
@@ -3290,3 +3291,30 @@ version, which is chosen by the date of the supply. The law says otherwise: the 
 *issued* after 31 December 2027 (§ 27 Abs. 41 UStG, Article 27 Jahressteuergesetz 2024). A supply of December
 invoiced in January has the old rate and the new tax point, so the tax point has dates of its own, read
 against the voucher date.
+
+## IMPL-076 — 100,000 entries were too many
+
+**Found and closed 2026-12-24** (T-11, NF-7.2). The performance test for NF-7.2 used 10,000 entries in
+memory. Nobody had asked the question where it matters, with 100,000 entries in a database.
+
+| | before | after |
+|---|---|---|
+| `trialBalance`, PHP | out of memory at 512 MB; 40 s and 701 MB without a limit | 2.8 s, 14 MB |
+| `cashBasisReport`, PHP | 139 s | 7–14 s |
+| `cashBasisReport`, Node | 32 s | 1.6 s |
+| `vatReturn`, Node | 14 s | 2.1 s |
+| invoice + payment + `settle`, Node | 46 ms, growing with the books | 5 ms |
+
+Three causes, and none was the recomputation from the journal, which takes half a second in Node:
+
+1. **A query per posting line.** Lines name their account by id, and each was fetched anew.
+   `AccountMemo` remembers accounts for the length of one operation or projection, never longer.
+2. **The whole journal as a list of objects.** `JournalRepository::all()`/`forFiscalYear()`,
+   `VoucherRepository::all()` and `AuditTrail::all()` are iterables now, read in portions of 1,000 and ending
+   where the journal ended when the reading began.
+3. **`settle` and `reverse` loaded every open item** to find the ones an entry had settled. The port answers
+   that now (`settledBy`).
+
+The guard counts queries instead of measuring time: a report must ask as often for forty entries as for four.
+`cashBasisReport` is not under it; it still fetches the invoice behind each payment, so it grows in step with
+the payments.

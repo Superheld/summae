@@ -59,6 +59,6 @@ final class ExemptMechanismTest extends TestCase
         ]);
 
         // Exactly one entry was posted, and it balanced at net (no tax line was generated).
-        self::assertCount(1, $tenant->journal->all());
+        self::assertCount(1, [...$tenant->journal->all()]);
     }
 }

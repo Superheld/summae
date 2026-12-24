@@ -44,6 +44,11 @@ export class OpenItem {
     return item;
   }
 
+  /** Does this entry have a settlement here, of whatever cause? */
+  isSettledBy(entryId: Uuid): boolean {
+    return this.settlements().some((settlement) => settlement.entryId.equals(entryId));
+  }
+
   settlements(): Settlement[] {
     return this.settlementList;
   }

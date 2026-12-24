@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Summae\Laravel;
 
 use Illuminate\Database\ConnectionInterface;
+use Summae\Core\Composition\AccountMemo;
 use Summae\Core\Policies\Expansion\Assets\AssetService;
 use Summae\Core\Policies\Expansion\ResultAppropriationService;
 use Summae\Core\Policies\Projection\EntityProfileService;
@@ -184,7 +185,7 @@ final readonly class DatabaseTenantFactory
             ? $rules->currency($record->baseCurrency)
             : Currency::of($record->baseCurrency, $baseCurrency?->scale);
 
-        $accounts = new DatabaseAccountRepository($this->connection, $tenantId);
+        $accounts = new AccountMemo(new DatabaseAccountRepository($this->connection, $tenantId));
         $fiscalYears = new DatabaseFiscalYearRepository($this->connection, $tenantId);
         $vouchers = new DatabaseVoucherRepository($this->connection, $tenantId);
         $journal = new DatabaseJournalRepository($this->connection, $tenantId, $baseCurrency);

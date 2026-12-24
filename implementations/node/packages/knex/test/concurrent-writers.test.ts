@@ -57,9 +57,9 @@ describe('NF-6 — several processes post into one tenant', () => {
     );
 
     const ops = new TenantOperations(tenant);
-    const sequence = tenant.journal.all().map((entry) => entry.sequenceNumber);
+    const sequence = [...tenant.journal.all()].map((entry) => entry.sequenceNumber);
     expect(sequence).toEqual(Array.from({ length: processes * each }, (_, i) => i + 1));
-    expect(tenant.vouchers.all()).toHaveLength(processes * each);
+    expect([...tenant.vouchers.all()]).toHaveLength(processes * each);
     expect(ops.project('auditTrailIntegrity', {})).toMatchObject({ intact: true, breaks: [] });
   }, 60_000);
 

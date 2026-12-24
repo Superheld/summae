@@ -235,7 +235,7 @@ final readonly class GdpduExportProjection
      */
     private function tables(?int $fiscalYear): array
     {
-        $entries = $fiscalYear === null ? $this->journal->all() : $this->journal->forFiscalYear($fiscalYear);
+        $entries = [...($fiscalYear === null ? $this->journal->all() : $this->journal->forFiscalYear($fiscalYear))];
 
         $accountNames = [];
         foreach ($this->accounts->all() as $account) {

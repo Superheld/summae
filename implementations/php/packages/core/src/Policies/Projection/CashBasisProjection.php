@@ -300,6 +300,11 @@ final readonly class CashBasisProjection
      */
     private function assignYear(JournalEntry $entry): int
     {
+        // The date first: outside the window the voucher cannot change the answer, so it is not fetched.
+        if (!$this->inTenDayWindow($entry->entryDate)) {
+            return $entry->entryDate->year();
+        }
+
         $voucher = $this->vouchers->byId($entry->voucherId);
 
         if (
@@ -307,7 +312,6 @@ final readonly class CashBasisProjection
             && $voucher->recurring
             && $voucher->economicYear !== null
             && $voucher->due !== null
-            && $this->inTenDayWindow($entry->entryDate)
             && $this->inTenDayWindow($voucher->due)
         ) {
             return $voucher->economicYear;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Summae\Core\Policies\Projection;
 
+use Summae\Core\Substrate\EntryLine;
 use Summae\Core\Substrate\Side;
 use Summae\Core\Port\JournalRepository;
 use Summae\Core\Port\PartnerRepository;
@@ -64,7 +65,11 @@ final readonly class EcSalesListProjection
 
         $taxDates = new TaxDates($this->journal, $this->vouchers);
         foreach ($this->journal->all() as $entry) {
-            $voucher = $this->vouchers->byId($entry->voucherId);
+            // What is not an intra-community supply needs no voucher and no partner.
+            $keys = array_map(static fn (EntryLine $line): mixed => $line->taxTag['reportingKey'] ?? null, $entry->lines());
+            if (array_intersect_key($intraCommunityKeys, array_flip(array_filter($keys, static fn (mixed $k): bool => is_string($k) || is_int($k)))) === []) {
+                continue;
+            }
             $taxDate = $taxDates->of($entry);
 
             if ($taxDate->year() !== $year) {
@@ -75,6 +80,7 @@ final readonly class EcSalesListProjection
                 continue;
             }
 
+            $voucher = $this->vouchers->byId($entry->voucherId);
             $partner = $voucher?->partnerId === null ? null : $this->partners->byId($voucher->partnerId);
             $vatId = $partner?->vatId();
 

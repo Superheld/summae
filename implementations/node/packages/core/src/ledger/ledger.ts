@@ -291,9 +291,7 @@ export class Ledger {
       }
 
       // And a payment that has settled something is what that settlement was measured against.
-      const settles = this.openItems
-        .all()
-        .find((item) => item.settlements().some((settlement) => settlement.entryId.equals(entry.id)));
+      const [settles] = this.openItems.settledBy(entry.id);
       if (settles !== undefined) {
         throw new DomainError(
           'E_ENTRY_HAS_OPEN_ITEMS',
@@ -454,7 +452,7 @@ export class Ledger {
     // The same the other way round: the reversed entry was a payment (a direct debit returned by the
     // bank). What it had settled is open again. The settlement stays on record and gets a counterpart,
     // so the item shows both that it was paid and that it no longer is (IMPL-074).
-    for (const item of this.openItems.all()) {
+    for (const item of this.openItems.settledBy(original.id)) {
       const undone = item.settlements().filter((s) => s.cause === 'payment' && s.entryId.equals(original.id));
       if (undone.length === 0) continue;
       const before = item.remaining().amountAsString();

@@ -89,7 +89,7 @@ final class LifecycleTest extends LedgerTestCase
 
         $ledger->correct(['actor' => 'bruce', 'entryId' => $entry->id->value, 'text' => 'Neu']);
 
-        $records = $this->tenant->audit->all();
+        $records = [...$this->tenant->audit->all()];
         self::assertCount(2, $records);
         self::assertSame('created', $records[0]->action);
         self::assertSame('corrected', $records[1]->action);

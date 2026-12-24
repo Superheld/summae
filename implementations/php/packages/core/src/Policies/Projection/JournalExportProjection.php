@@ -72,7 +72,7 @@ final readonly class JournalExportProjection
 
         $fiscalYear = Parameters::integerOrNull($params['fiscalYear'] ?? null);
 
-        $entries = $fiscalYear === null ? $this->journal->all() : $this->journal->forFiscalYear($fiscalYear);
+        $entries = [...($fiscalYear === null ? $this->journal->all() : $this->journal->forFiscalYear($fiscalYear))];
 
         $streams = [
             'journal' => array_map(self::formatEntry(...), $entries),
@@ -82,7 +82,7 @@ final readonly class JournalExportProjection
             ),
             'vouchers' => array_map(
                 static fn (\JsonSerializable $voucher): array => self::withoutNulls((array) $voucher->jsonSerialize()),
-                $this->vouchers->all(),
+                [...$this->vouchers->all()],
             ),
         ];
 
@@ -101,7 +101,7 @@ final readonly class JournalExportProjection
         // already creates entries — the trail survives system changes, SF-15).
         $streams['auditLog'] = array_map(
             static fn (AuditRecord $record): array => $record->jsonSerialize(),
-            $this->audit->all(),
+            [...$this->audit->all()],
         );
 
         $contentHashes = [];

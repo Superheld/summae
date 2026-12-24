@@ -68,7 +68,7 @@ final class PartnerErasureTest extends TestCase
         // about a real object can reach it.
         $left = array_map(
             static fn (AuditRecord $entry): string => $entry->objectType . '/' . $entry->action,
-            $trail->all(),
+            [...$trail->all()],
         );
         self::assertSame(
             ['redacted/redacted', 'redacted/redacted', 'partner/created', 'journalEntry/created'],
@@ -87,7 +87,7 @@ final class PartnerErasureTest extends TestCase
         $trail->append($this->record('partner', self::PARTNER_A, 'created'));
         $trail->append($this->record('partner', self::PARTNER_B, 'created'));
         $trail->append($this->record('journalEntry', self::ENTRY, 'created'));
-        $before = array_map(static fn (AuditRecord $e): ?string => $e->recordHash, $trail->all());
+        $before = array_map(static fn (AuditRecord $e): ?string => $e->recordHash, [...$trail->all()]);
 
         $trail->eraseFor('partner', Uuid::fromString(self::PARTNER_A));
 
@@ -95,7 +95,7 @@ final class PartnerErasureTest extends TestCase
         // the shell exists — and the honest limit is that a shell's CONTENT can no longer be
         // verified against its hash, because there is no content left. If it could, the erasure
         // would not be one.
-        $after = $trail->all();
+        $after = [...$trail->all()];
         self::assertSame($before, array_map(static fn (AuditRecord $e): ?string => $e->recordHash, $after));
         self::assertSame($before[0], $after[1]->previousRecordHash);
         self::assertSame($before[1], $after[2]->previousRecordHash);
@@ -107,7 +107,7 @@ final class PartnerErasureTest extends TestCase
         $trail->append($this->record('partner', self::PARTNER_B, 'created'));
 
         self::assertSame(0, $trail->eraseFor('partner', Uuid::fromString(self::PARTNER_A)));
-        self::assertCount(1, $trail->all());
+        self::assertCount(1, [...$trail->all()]);
     }
 
     /**
@@ -120,7 +120,7 @@ final class PartnerErasureTest extends TestCase
         $trail->append($this->record('voucher', self::PARTNER_A, 'created'));
 
         self::assertSame(0, $trail->eraseFor('partner', Uuid::fromString(self::PARTNER_A)));
-        self::assertCount(1, $trail->all());
+        self::assertCount(1, [...$trail->all()]);
     }
 
     public function testRemovingAPartnerThatIsNotThereIsNotAnError(): void

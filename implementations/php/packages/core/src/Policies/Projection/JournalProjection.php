@@ -63,23 +63,21 @@ final readonly class JournalProjection
         $offset = max(0, Parameters::integerOr($params['offset'] ?? null, 0));
         $limit = Parameters::integerOrNull($params['limit'] ?? null);
 
-        $matching = array_values(array_filter(
-            $this->journal->forFiscalYear($fiscalYear),
-            static function (JournalEntry $entry) use ($fromDate, $toDate): bool {
-                if ($fromDate !== null && $entry->entryDate->isBefore($fromDate)) {
-                    return false;
-                }
-
-                return !($toDate !== null && $entry->entryDate->isAfter($toDate));
-            },
-        ));
-        usort($matching, static fn (JournalEntry $a, JournalEntry $b): int => $a->sequenceNumber <=> $b->sequenceNumber);
-
         // A limit that is absent means "everything from the offset on" — a projection that invented
         // a default page size would silently truncate a caller that never asked for pages.
-        $page = $limit === null || $limit < 0
-            ? array_slice($matching, $offset)
-            : array_slice($matching, $offset, $limit);
+        $end = $limit === null || $limit < 0 ? PHP_INT_MAX : $offset + $limit;
+        $page = [];
+        $count = 0;
+        foreach ($this->journal->forFiscalYear($fiscalYear) as $entry) {
+            if (($fromDate !== null && $entry->entryDate->isBefore($fromDate))
+                || ($toDate !== null && $entry->entryDate->isAfter($toDate))) {
+                continue;
+            }
+            if ($count >= $offset && $count < $end) {
+                $page[] = $entry;
+            }
+            ++$count;
+        }
 
         $authors = EntryAuthors::forEntries(
             $this->audit,
@@ -88,7 +86,7 @@ final readonly class JournalProjection
 
         return [
             'fiscalYear' => $fiscalYear,
-            'count' => count($matching),
+            'count' => $count,
             'offset' => $offset,
             'limit' => $limit,
             'entries' => array_map(

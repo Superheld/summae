@@ -269,6 +269,12 @@ export class InMemoryOpenItemRepository implements OpenItemRepository {
     );
   }
 
+  settledBy(entryId: Uuid): OpenItem[] {
+    return this.work.lendAll(
+      this.items.filter((item) => item.isSettledBy(entryId)).sort((a, b) => a.id.compareTo(b.id)),
+    );
+  }
+
   all(): OpenItem[] {
     return this.work.lendAll([...this.items].sort((a, b) => a.id.compareTo(b.id)));
   }

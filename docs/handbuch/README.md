@@ -363,6 +363,23 @@ is in `systemDescription`'s `notProvided`.
 
 ---
 
+### How many entries it takes
+
+Reports are computed from the journal each time, so they take longer as the books grow, in proportion to
+the number of entries. Measured on 2026-12-24 with 100,000 entries in one year (40,000 of them invoices and
+their payments) in a SQLite file, a whole CLI call each, PHP in Docker on a Mac:
+
+| | Node | PHP |
+|---|---|---|
+| `trialBalance`, `balanceSheet` | 0.6 s | 4 s |
+| `cashBasisReport` | 1.6 s | 14 s |
+| `vatReturn` for a month | 2.1 s | 8 s |
+| `auditTrailIntegrity` (280,000 records) | 1.3 s | 21 s |
+
+The journal is read in portions, so these reports stay well below PHP's usual memory limit. **The complete
+exports do not**: `journalExport` and `gdpduExport` hand over their whole result at once, 150 to 200 MB of
+JSON for books of this size. In PHP, export one `fiscalYear` at a time or raise `memory_limit`.
+
 ## 4. Configuration
 
 ### Laravel: database

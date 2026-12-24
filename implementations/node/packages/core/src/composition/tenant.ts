@@ -51,6 +51,7 @@ import type {
   UnitOfWork,
   VoucherRepository,
 } from '../port.js';
+import { AccountMemo } from './account-memo.js';
 import { StateCheckpoint } from './state-checkpoint.js';
 import { type Clock, SystemClock } from '../substrate/clock.js';
 import type { Currency } from '../substrate/currency.js';
@@ -67,7 +68,7 @@ export class Tenant {
     readonly id: Uuid,
     readonly name: string,
     readonly baseCurrency: Currency,
-    readonly accounts: AccountRepository,
+    readonly accounts: AccountMemo,
     readonly fiscalYears: FiscalYearRepository,
     readonly vouchers: VoucherRepository,
     readonly journal: JournalRepository,
@@ -270,7 +271,6 @@ export class Tenant {
     combinations: AccountCombinationRegistry = AccountCombinationRegistry.empty(),
   ): Tenant {
     const {
-      accounts,
       fiscalYears,
       vouchers,
       journal,
@@ -284,6 +284,7 @@ export class Tenant {
       audit,
       unitOfWork,
     } = ports;
+    const accounts = new AccountMemo(ports.accounts);
     // Built before the ledger, not with the other services below: the ledger reads the declared
     // legal form on every posting to evaluate conditional constraint rules (F-CORE-047), and it
     // must hold the same object `setEntityProfile` later writes to.

@@ -41,10 +41,10 @@ use Summae\Core\Substrate\Uuid;
  * *same* way in every adapter and on every engine, which is what determinism asks for and what
  * "creation order" never actually promised.
  *
- * The one deliberate exception is `AuditTrail::find`, which pages in the store and therefore must
- * order there. Its order is `seq`, an integer the adapter assigns on append; integer ordering is
- * the one thing every engine does identically. `AuditTrail::all` follows it, so the trail has one
- * order.
+ * The one deliberate exception is what is read in portions: the audit trail, the journal and the
+ * vouchers. A portion can only be cut where the order is, so these order in the store, and they can
+ * because every engine orders their keys alike: integers (`seq`, fiscal year, sequence number) and
+ * canonical UUIDs, which are lower-case hexadecimal with the hyphens always in the same place.
  *
  * Guarded by `RepositoryOrderContractTest` / `repository-order-contract.test.ts`, which reverse the
  * physical row order in the store and demand every read come back unchanged.

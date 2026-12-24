@@ -166,7 +166,7 @@ final class TenantConfigPersistenceTest extends AdapterTestCase
     private function rawSchemeRecords(\Summae\Core\Tenant $tenant): array
     {
         return array_values(array_filter(
-            $tenant->audit->all(),
+            [...$tenant->audit->all()],
             static fn (\Summae\Core\Records\AuditRecord $record): bool => $record->objectType === 'allocationScheme',
         ));
     }

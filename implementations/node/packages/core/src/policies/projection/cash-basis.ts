@@ -202,13 +202,14 @@ export class CashBasisProjection {
   }
 
   private assignYear(entry: JournalEntry): number {
+    // The date first: outside the window the voucher cannot change the answer, so it is not fetched.
+    if (!this.inTenDayWindow(entry.entryDate)) return entry.entryDate.year();
     const voucher = this.vouchers.byId(entry.voucherId);
     if (
       voucher !== null &&
       voucher.recurring &&
       voucher.economicYear !== null &&
       voucher.due !== null &&
-      this.inTenDayWindow(entry.entryDate) &&
       this.inTenDayWindow(voucher.due)
     ) {
       return voucher.economicYear;

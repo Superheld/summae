@@ -52,7 +52,7 @@ export class PersonalDataDescriptionProjection {
 
   compute(_params: Record<string, unknown>): Record<string, unknown> {
     const partners = this.partners.all();
-    const vouchers = this.vouchers.all();
+    const vouchers = [...this.vouchers.all()];
 
     const addressKeys = new Set<string>();
     let withAddress = 0;

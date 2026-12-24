@@ -93,9 +93,9 @@ final class ConcurrentWritersTest extends TestCase
             self::assertSame(0, proc_close($process), $output);
         }
 
-        $sequence = array_map(static fn ($entry): int => $entry->sequenceNumber, $this->tenant->journal->all());
+        $sequence = array_map(static fn ($entry): int => $entry->sequenceNumber, [...$this->tenant->journal->all()]);
         self::assertSame(range(1, $processes * $each), $sequence);
-        self::assertCount($processes * $each, $this->tenant->vouchers->all());
+        self::assertCount($processes * $each, [...$this->tenant->vouchers->all()]);
 
         $trail = (new TenantOperations($this->tenant))->project('auditTrailIntegrity', []);
         self::assertTrue($trail['intact'] ?? null);

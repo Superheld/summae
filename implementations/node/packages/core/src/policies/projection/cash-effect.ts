@@ -199,7 +199,8 @@ export class CashEffect {
     return entry.reverses === null ? null : this.journal.byId(entry.reverses);
   }
 
-  private itemsOf(entry: JournalEntry): OpenItem[] {
+  /** The items an entry opened, in the order `split` cuts it. */
+  itemsOf(entry: JournalEntry): OpenItem[] {
     return this.byOrigin.get(entry.id.value) ?? [];
   }
 

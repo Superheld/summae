@@ -247,8 +247,8 @@ final class CashEffect
         return $entry->reverses === null ? null : $this->journal->byId($entry->reverses);
     }
 
-    /** @return list<OpenItem> */
-    private function itemsOf(JournalEntry $entry): array
+    /** @return list<OpenItem> the items an entry opened, in the order `split` cuts it */
+    public function itemsOf(JournalEntry $entry): array
     {
         return $this->byOrigin[$entry->id->value] ?? [];
     }

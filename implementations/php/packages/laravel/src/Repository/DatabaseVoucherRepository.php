@@ -37,17 +37,12 @@ final readonly class DatabaseVoucherRepository implements VoucherRepository
         return $row === null ? null : $this->hydrate($row);
     }
 
-    public function all(): array
+    public function all(): \Generator
     {
-        $vouchers = [];
-
-        foreach ($this->table()->where('tenant_id', $this->tenantId->value)->get() as $row) {
-            $vouchers[] = $this->hydrate($row);
+        $mine = fn (): \Illuminate\Database\Query\Builder => $this->table()->where('tenant_id', $this->tenantId->value);
+        foreach (Portions::of($mine, 'id') as $position => $row) {
+            yield $position => $this->hydrate($row);
         }
-
-        usort($vouchers, static fn (Voucher $a, Voucher $b): int => $a->id->compareTo($b->id));
-
-        return $vouchers;
     }
 
     private function hydrate(object $row): Voucher

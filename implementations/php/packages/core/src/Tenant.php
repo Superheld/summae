@@ -11,6 +11,7 @@ use Summae\Core\Policies\Projection\LegalFormRegistry;
 use Summae\Core\Policies\Expansion\Costing\CostingService;
 use Summae\Core\InMemory\InMemoryAccountRepository;
 use Summae\Core\InMemory\InMemoryAssetRepository;
+use Summae\Core\Composition\AccountMemo;
 use Summae\Core\Composition\StateCheckpoint;
 use Summae\Core\Composition\TenantConfigStore;
 use Summae\Core\Composition\TenantRecord;
@@ -31,7 +32,6 @@ use Summae\Core\Policies\Constraint\DimensionRegistry;
 use Summae\Core\Ledger\AuditWriter;
 use Summae\Core\Ledger\Ledger;
 use Summae\Core\Policies\Projection\Mapping\MappingRegistry;
-use Summae\Core\Port\AccountRepository;
 use Summae\Core\Port\AuditTrail;
 use Summae\Core\Port\CostingRunRepository;
 use Summae\Core\Port\InventoryValuationRepository;
@@ -70,7 +70,7 @@ final readonly class Tenant
         public Uuid $id,
         public string $name,
         public Currency $baseCurrency,
-        public AccountRepository $accounts,
+        public AccountMemo $accounts,
         public FiscalYearRepository $fiscalYears,
         public VoucherRepository $vouchers,
         public JournalRepository $journal,
@@ -213,7 +213,7 @@ final readonly class Tenant
         $mappings ??= MappingRegistry::empty();
 
         $work = new InMemoryUnitOfWork();
-        $accounts = new InMemoryAccountRepository($work);
+        $accounts = new AccountMemo(new InMemoryAccountRepository($work));
         $fiscalYears = new InMemoryFiscalYearRepository($work);
         $vouchers = new InMemoryVoucherRepository($work);
         $journal = new InMemoryJournalRepository($work);

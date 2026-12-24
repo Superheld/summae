@@ -64,7 +64,7 @@ final readonly class PersonalDataDescriptionProjection
     public function compute(array $params): array
     {
         $partners = $this->partners->all();
-        $vouchers = $this->vouchers->all();
+        $vouchers = [...$this->vouchers->all()];
 
         $addressKeys = [];
         $withAddress = 0;
