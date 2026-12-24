@@ -51,20 +51,29 @@ case "${1:-}" in
     cd "$root/implementations/node"
     pnpm -r build >/dev/null
     mkdir "$work/tarballs"
-    for package in core knex cli; do
+    for package in core knex cli mcp; do
       (cd "packages/$package" && pnpm pack --pack-destination "$work/tarballs" >/dev/null)
     done
     mkdir "$work/app" && cd "$work/app"
     npm init -y >/dev/null
-    # All three at once, so that npm takes our tarballs and not the published versions.
+    # All at once, so that npm takes our tarballs and not the published versions.
     npm install --no-audit --no-fund --silent "$work"/tarballs/*.tgz
     # Both module systems the packages declare, because the bundler builds each separately.
-    for package in core knex cli; do
+    for package in core knex cli mcp; do
       node -e "require('@superheld/summae-$package')" || fail "summae-$package cannot be required"
       node --input-type=module -e "await import('@superheld/summae-$package')" \
         || fail "summae-$package cannot be imported"
     done
     use_cli "$work/app/node_modules/.bin/summae"
+
+    # Over stdio, as an MCP client talks to it. The pause keeps stdin open until the answer is there.
+    out="$( (cat <<'JSON'
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"check","version":"1"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"trialBalance","arguments":{"fiscalYear":2026}}}
+JSON
+    sleep 3) | "$work/app/node_modules/.bin/summae-mcp" --dir "$work/books")"
+    grep -q '10\.00' <<<"$out" || fail "the installed MCP server answers: $out"
     ;;
 
   php)

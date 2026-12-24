@@ -11,8 +11,9 @@ mirrors it **1:1** (byte parity is a contract, see [`konformitaet.md`](konformit
 | Package | npm name | Role |
 |---|---|---|
 | `packages/core` | `@superheld/summae-core` | Framework-free domain core. All accounting logic. Sole runtime dependency for the math: `big.js`. |
-| `packages/knex` | `@superheld/summae-knex` | Adapter: DB persistence via **Knex** as query builder (better-sqlite3 / pg), **no ORM**. Classes named by role `Database*`. **No domain logic.** |
-| `packages/cli` | `@superheld/summae-cli` | Terminal tool (`summae init|op|report`), JSON in/out, persistent SQLite. Uses core + knex. |
+| `packages/knex` | `@superheld/summae-knex` | Adapter: DB persistence via **Knex** as query builder (better-sqlite3), **no ORM**. Classes named by role `Database*`. **No domain logic.** |
+| `packages/cli` | `@superheld/summae-cli` | Terminal tool (`summae init|op|report|pack|list|describe`), JSON in/out, persistent SQLite. Uses core + knex. |
+| `packages/mcp` | `@superheld/summae-mcp` | MCP server over stdio that reads the books of a CLI workspace. Tools are generated from the parameter contract and `api-descriptions.json`; the connection is opened read-only (`Workspace.read`). No PHP twin: it is one more way in, not part of the shared API. |
 
 Alongside them, `runner/` — the fixture runner (not published, conformance check only).
 

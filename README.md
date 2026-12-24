@@ -13,7 +13,7 @@ summae/
 │   └── scenarios/          Language-neutral CLI scenarios (walkthrough · regression)
 ├── implementations/
 │   ├── php/                PHP implementation  (core · laravel · cli)
-│   └── node/               Node/TypeScript implementation (core · knex · cli)
+│   └── node/               Node/TypeScript implementation (core · knex · cli · mcp)
 ├── pack-library/           The shipped packs (default · de · us) — product data
 ├── docs/handbuch/          The handbook: the one user-facing document
 ├── compose.yaml, docker/   Docker toolchain (PHP)
@@ -52,6 +52,7 @@ same, only the registry prefix differs:
 |---|---|---|---|
 | Core | `superheld/summae-core` | `@superheld/summae-core` | `summae-core` |
 | CLI | `superheld/summae-cli` | `@superheld/summae-cli` | `summae-cli` |
+| MCP server, reading only | – | `@superheld/summae-mcp` | – |
 | Framework adapter | `superheld/summae-laravel` | `@superheld/summae-nestjs` | `summae-django` |
 
 The language lives in the folder (`implementations/<language>/`), not in the name.

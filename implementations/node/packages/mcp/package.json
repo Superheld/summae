@@ -1,0 +1,58 @@
+{
+  "name": "@superheld/summae-mcp",
+  "version": "0.19.0",
+  "description": "MCP server (Node, stdio) for summae: lets an AI assistant read the books, and nothing else",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "accounting",
+    "rechnungswesen",
+    "summae",
+    "mcp",
+    "model-context-protocol"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/superheld/summae.git",
+    "directory": "implementations/node/packages/mcp"
+  },
+  "homepage": "https://github.com/superheld/summae/tree/main/implementations/node/packages/mcp#readme",
+  "bugs": "https://github.com/superheld/summae/issues",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "summae-mcp": "./dist/summae-mcp.js"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "prepublishOnly": "tsup"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "@superheld/summae-cli": "workspace:*",
+    "@superheld/summae-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@types/node": "^26.2.0",
+    "tsup": "^8.5.0",
+    "typescript": "^6.0.3"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "require": "./dist/index.cjs"
+      }
+    }
+  }
+}

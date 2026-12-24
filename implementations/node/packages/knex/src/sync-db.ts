@@ -21,9 +21,10 @@ export class SyncDb {
   /**
    * @param busyTimeoutMs how long a writer waits for another one to finish before it gives up with
    *   `E_WRITE_CONFLICT`. An operation takes milliseconds, so the default is a queue, not a hope.
+   * @param readonly opens an existing file in a way that SQLite itself refuses every write.
    */
-  constructor(filename = ':memory:', busyTimeoutMs = 5000) {
-    this.db = new Database(filename, { timeout: busyTimeoutMs });
+  constructor(filename = ':memory:', busyTimeoutMs = 5000, readonly = false) {
+    this.db = new Database(filename, { timeout: busyTimeoutMs, readonly });
     this.db.pragma('foreign_keys = ON');
     this.knex = knexFactory({ client: 'better-sqlite3', useNullAsDefault: true });
   }

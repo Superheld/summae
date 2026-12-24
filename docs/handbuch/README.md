@@ -108,6 +108,7 @@ no entry in `config/app.php` is required.
 ```bash
 pnpm add @superheld/summae-core      # or: npm i / yarn add
 pnpm add @superheld/summae-knex      # optional: database persistence (Knex + better-sqlite3)
+pnpm add @superheld/summae-mcp       # optional: lets an AI assistant read the books (§ 4)
 ```
 
 Requirement: **Node ≥ 22**. The core ships dual — **ESM** (`import`) and
@@ -434,6 +435,22 @@ php artisan vendor:publish --tag=summae-config   # optional: config/summae.php (
 The migration is shipped in the package and is found automatically — for
 standard use no `vendor:publish` is needed. **Run `php artisan migrate` after every update of the
 package:** a release that adds a table or a column ships a migration for it.
+
+### AI assistants (MCP)
+
+`@superheld/summae-mcp` lets an AI assistant read the books of a CLI workspace. It is an MCP server over
+stdio; the client starts it:
+
+```json
+{ "mcpServers": { "books": { "command": "npx", "args": ["-y", "@superheld/summae-mcp", "--dir", "/path/to/accounting"] } } }
+```
+
+It has no tool that writes, and it opens the database so that SQLite refuses writes. The names and texts in
+the books go to the provider of the model; whether that is allowed for these books is for you to decide.
+What it offers: [package README](../../implementations/node/packages/mcp/README.md).
+
+An assistant that is meant to **write** should not get the CLI, because a shell has every operation. Give it
+your own application's tools and let a person approve what it proposes.
 
 ### CLI: workspace
 

@@ -11,7 +11,7 @@ import {
   Uuid,
   UuidV7IdGenerator,
 } from '@superheld/summae-core';
-import { DatabaseTenantFactory, SyncDb, installSchema } from '@superheld/summae-knex';
+import { DatabaseTenantFactory, SyncDb, installSchema, schemaIsCurrent } from '@superheld/summae-knex';
 
 const CONFIG_FILE = 'summae.json';
 const DB_FILE = 'summae.sqlite';
@@ -145,6 +145,37 @@ export class Workspace {
   }
 
   tenant(): Tenant {
+    return this.open(() => {
+      const db = new SyncDb(this.dbPath());
+      // Books from an older version lack the tables and columns added since (IMPL-079).
+      installSchema(db);
+      return db;
+    });
+  }
+
+  /**
+   * Hands the books to `work` on a connection that cannot write, and closes it afterwards. For a
+   * process that stays up beside others that do write: every call sees what is in the file by then.
+   */
+  read<T>(work: (tenant: Tenant) => T): T {
+    let db: SyncDb | null = null;
+    try {
+      const tenant = this.open(() => {
+        db = new SyncDb(this.dbPath(), undefined, true);
+        if (!schemaIsCurrent(db)) throw outdated();
+        return db;
+      });
+      return work(tenant);
+    } catch (error) {
+      // Opening writes one thing: that the books are on another pack version than last time.
+      throw (error as { code?: unknown }).code === 'SQLITE_READONLY' ? outdated() : error;
+    } finally {
+      (db as SyncDb | null)?.close();
+    }
+  }
+
+  /** The connection is asked for last: a workspace file that is wrong is said to be wrong first. */
+  private open(connect: () => SyncDb): Tenant {
     const config = this.config();
 
     // Every field used to fall back to a default and the tenantId was regenerated when missing,
@@ -161,16 +192,13 @@ export class Workspace {
       typeCode: String(v.typeCode),
       code: String(v.code),
     }));
-    // Books from an older version lack the tables and columns added since (IMPL-079).
-    const db = new SyncDb(this.dbPath());
-    installSchema(db);
     const bundle = new RuleBundle(ruleModules);
     const clock = new SystemClock();
 
     // Seed values (name, currency, profile, dimension master data) are written on the first open
     // and ignored afterwards — the workspace file stops being a second source of truth for them
     // (SPEC-015). The pack side is passed on every open, because that is what a pack is.
-    const tenant = DatabaseTenantFactory.build(db, clock, new UuidV7IdGenerator(clock), {
+    const tenant = DatabaseTenantFactory.build(connect(), clock, new UuidV7IdGenerator(clock), {
       tenantId: parseTenantId(tenantId),
       name,
       baseCurrency: bundle.currency(baseCurrency),
@@ -194,6 +222,13 @@ export class Workspace {
   private dbPath(): string {
     return join(this.directory, DB_FILE);
   }
+}
+
+function outdated(): DomainError {
+  return new DomainError(
+    'E_WORKSPACE_INVALID',
+    'These books were last opened by another version — run any summae command on them once, for example `summae report accounts`',
+  );
 }
 
 /**
