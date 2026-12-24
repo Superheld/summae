@@ -32,6 +32,13 @@ jobs:
           fetch-depth: 0
           ref: ${{ inputs.tag || github.ref_name }}
 
+      # The CLI offers `init --pack de`, so it has to bring the packs. They are authored at the
+      # repository root, outside the directory that is split — without this step the published
+      # package offered packs it did not have (IMPL-063). `bin/check-packaging.sh` tests the result.
+      - name: Put the shipped packs into the CLI package
+        if: matrix.package.repo == 'summae-cli'
+        run: ./bin/bundle-packs.sh ${{ matrix.package.dir }}
+
       - name: Split ${{ matrix.package.repo }}
         uses: danharrin/monorepo-split-github-action@v2.3.0
         env:

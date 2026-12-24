@@ -2,8 +2,10 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import {
+  DomainError,
   type PackManifest,
   type PackModule,
+  compareStrings,
   findManifest,
   resolvePack,
   ruleModulesFromResolved,
@@ -11,8 +13,16 @@ import {
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-/** Default home of the shipped pack library (repo root; overridable via --pack-library). */
-export const defaultPackLibraryDir = resolve(here, '../../../../../pack-library');
+/**
+ * Where the shipped packs are, unless `--pack-library` says otherwise.
+ *
+ * In the published package they sit beside the compiled code — the build puts them there. From the
+ * source tree they are at the repository root, which is where they are authored. Until 0.18.0 only
+ * the second path existed, five levels up and therefore outside the installed package: `init
+ * --pack` worked for everybody who had a checkout and for nobody else (IMPL-063).
+ */
+const shipped = join(here, 'pack-library');
+export const defaultPackLibraryDir = existsSync(shipped) ? shipped : resolve(here, '../../../../../pack-library');
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -57,7 +67,11 @@ export function packToRules(packId: string, libDir: string): Record<string, unkn
   try {
     manifest = findManifest(lib.manifests, packId);
   } catch {
-    throw new Error(`Pack "${packId}" not found in the library (${libDir})`);
+    const available = [...new Set(lib.manifests.map((m) => m.id))].sort(compareStrings);
+    throw new DomainError('E_INPUT_INVALID', `Pack "${packId}" not found in the library (${libDir})`, {
+      pack: packId,
+      available,
+    });
   }
   const rm = ruleModulesFromResolved(resolvePack(manifest, lib.modules));
   const coa = Array.isArray(rm.chartsOfAccounts) && isRecord(rm.chartsOfAccounts[0]) ? rm.chartsOfAccounts[0] : {};

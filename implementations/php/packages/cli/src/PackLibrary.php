@@ -6,6 +6,7 @@ namespace Summae\Cli;
 
 use Summae\Core\Composition\PackResolver;
 use Summae\Core\DomainError;
+use Summae\Core\Substrate\StringOrder;
 
 /**
  * Loads the shipped pack library for the CLI and resolves a pack to the
@@ -15,10 +16,19 @@ use Summae\Core\DomainError;
  */
 final class PackLibrary
 {
-    /** Default home of the library (repo root; overridable via --pack-library). */
+    /**
+     * Where the shipped packs are, unless `--pack-library` says otherwise.
+     *
+     * In the published package they sit beside `src/` — the split workflow puts them there. In the
+     * monorepo they are at the repository root, which is where they are authored. Until 0.18.0 only
+     * the second path existed, five levels up and therefore outside the installed package: `init
+     * --pack` worked for everybody who had a checkout and for nobody else (IMPL-063).
+     */
     public static function defaultDir(): string
     {
-        return dirname(__DIR__, 5) . '/pack-library';
+        $shipped = dirname(__DIR__) . '/pack-library';
+
+        return is_dir($shipped) ? $shipped : dirname(__DIR__, 5) . '/pack-library';
     }
 
     /**
@@ -35,7 +45,14 @@ final class PackLibrary
         try {
             $manifest = PackResolver::findManifest($manifests, $packId);
         } catch (DomainError) {
-            throw new \RuntimeException(sprintf('Pack "%s" not found in the library (%s)', $packId, $libDir));
+            $available = array_values(array_unique(array_filter(array_column($manifests, 'id'), is_string(...))));
+            usort($available, StringOrder::compare(...));
+
+            throw new DomainError(
+                'E_INPUT_INVALID',
+                sprintf('Pack "%s" not found in the library (%s)', $packId, $libDir),
+                ['pack' => $packId, 'available' => $available],
+            );
         }
 
         $rm = PackResolver::ruleModulesFromResolved(PackResolver::resolve($manifest, $modules));

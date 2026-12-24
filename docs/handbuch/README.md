@@ -260,7 +260,7 @@ defaults to `EUR` regardless, so `--pack us` wants `--currency USD` alongside it
 > account sheets, the audit trail, and the appropriation of profit.
 
 `--pack de` (or `--pack us` / `--pack default`) loads the pack from the **pack library**
-(`pack-library/`; overridable with `--pack-library <dir>`), resolves it, and
+(shipped inside the CLI package; overridable with `--pack-library <dir>`), resolves it, and
 creates the chart of accounts, tax codes, mappings, depreciation rules, and
 policy in *one* step — the chart of accounts thus comes as a **pack choice**,
 not as an inline-maintained `rules.json`. `rules.json` (§ 5) remains the route

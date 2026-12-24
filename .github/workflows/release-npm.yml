@@ -42,6 +42,10 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Between building and publishing, because a published version cannot be taken back.
+      - name: Install the packed packages and use them
+        run: ../../bin/check-packaging.sh node
+
       - name: Publish (core, knex, cli)
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
