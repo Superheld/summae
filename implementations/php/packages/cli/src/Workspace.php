@@ -71,8 +71,7 @@ final class Workspace
 
         file_put_contents($this->configPath(), self::encode($config));
 
-        $connection = $this->connection();
-        SchemaInstaller::create($connection->getSchemaBuilder());
+        self::installSchema($this->connection());
     }
 
     /**
@@ -226,7 +225,10 @@ final class Workspace
         // Seed values (name, currency, profile, dimension master data) are written on the first open
         // and ignored afterwards — the workspace file stops being a second source of truth for them
         // (SPEC-015). The pack side is passed on every open, because that is what a pack is.
-        $tenant = (new DatabaseTenantFactory($this->connection()))->build(
+        $connection = $this->connection();
+        // Books from an older version lack the tables and columns added since (IMPL-079).
+        self::installSchema($connection);
+        $tenant = (new DatabaseTenantFactory($connection))->build(
             $name,
             $bundle->currency($baseCurrency),
             $clock,
@@ -247,6 +249,12 @@ final class Workspace
         );
 
         return $tenant;
+    }
+
+    /** In one piece, so that no other process meets a schema that is half there. */
+    private static function installSchema(\Illuminate\Database\Connection $connection): void
+    {
+        $connection->transaction(static fn () => SchemaInstaller::create($connection->getSchemaBuilder()));
     }
 
     private function connection(): \Illuminate\Database\Connection

@@ -102,6 +102,10 @@ the complete exports, which still need memory for their whole result.
 
 ### Fixed
 
+- **After an update, the CLI could not post to existing workspaces** (IMPL-079): tables and columns that a
+  newer version adds were created at `init` only. A workspace is brought up to date when it is opened now.
+  Checked with books made by six published versions back to 0.8.0. **If you use `summae-knex` directly, call
+  `installSchema(db)` on every start**, not once as the documentation said.
 - **Three calls that lacked something necessary answered as if they had worked** (IMPL-078), and are
   `E_INPUT_INVALID` now: `runDepreciation` without `fiscalYear` said `alreadyRun`; `importMapping` without
   an `id` or with an unknown `kind` said `imported` and warned of no gaps; `setAllocationScheme` skipped a

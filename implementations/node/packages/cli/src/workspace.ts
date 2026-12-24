@@ -161,13 +161,16 @@ export class Workspace {
       typeCode: String(v.typeCode),
       code: String(v.code),
     }));
+    // Books from an older version lack the tables and columns added since (IMPL-079).
+    const db = new SyncDb(this.dbPath());
+    installSchema(db);
     const bundle = new RuleBundle(ruleModules);
     const clock = new SystemClock();
 
     // Seed values (name, currency, profile, dimension master data) are written on the first open
     // and ignored afterwards — the workspace file stops being a second source of truth for them
     // (SPEC-015). The pack side is passed on every open, because that is what a pack is.
-    const tenant = DatabaseTenantFactory.build(new SyncDb(this.dbPath()), clock, new UuidV7IdGenerator(clock), {
+    const tenant = DatabaseTenantFactory.build(db, clock, new UuidV7IdGenerator(clock), {
       tenantId: parseTenantId(tenantId),
       name,
       baseCurrency: bundle.currency(baseCurrency),

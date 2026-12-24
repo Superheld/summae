@@ -14,10 +14,13 @@ import { Currency, TenantOperations, UuidV7IdGenerator, SystemClock } from '@sup
 import { SyncDb, installSchema, DatabaseTenantFactory } from '@superheld/summae-knex';
 
 const db = new SyncDb('accounting.sqlite'); // file or ':memory:'
-installSchema(db);                            // once: create the summae_* tables
+installSchema(db);                            // on every start: adds what is missing, and nothing else
 
 const clock = new SystemClock();
-const tenant = DatabaseTenantFactory.build(db, 'Example Ltd', Currency.of('EUR'), clock, new UuidV7IdGenerator(clock));
+const tenant = DatabaseTenantFactory.build(db, clock, new UuidV7IdGenerator(clock), {
+  name: 'Example Ltd',
+  baseCurrency: Currency.of('EUR'),
+});
 const ops = new TenantOperations(tenant);
 // ops.execute('post', …) / ops.project('trialBalance', …) — persisted to the DB
 ```
