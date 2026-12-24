@@ -239,6 +239,7 @@ describe('schema installer', () => {
       hasTable: (): boolean => false,
       hasColumn: (): boolean => false,
       schema: (build: (s: unknown) => unknown): void => void build(schemaBuilder),
+      transaction: (work: () => void): void => work(),
     };
 
     installSchema(recorder as unknown as SyncDb);

@@ -220,7 +220,7 @@ import { SyncDb, installSchema, DatabaseTenantFactory } from '@superheld/summae-
 import { Currency, SystemClock, UuidV7IdGenerator, TenantOperations } from '@superheld/summae-core';
 
 const db = new SyncDb('./accounting.sqlite');   // file-backed; `new SyncDb()` → in-memory SQLite
-installSchema(db);                              // creates the summae_* tables (once)
+installSchema(db);                              // on every start, see below
 
 const clock  = new SystemClock();
 const tenant = DatabaseTenantFactory.build(db, clock, new UuidV7IdGenerator(clock), {
@@ -239,7 +239,12 @@ writing the **same `summae_*` schema** (the SF-15 cross-test proves byte-identic
 the only database here (see [§ 2](#2-installation)). The optional `options.tenantId` resumes
 an existing tenant; for one that already exists, `build(db, clock, ids, { tenantId })`
 is the whole call, because the tenant's name, currency and configuration come back
-from its own row. The schema must be installed beforehand (`installSchema`).
+from its own row.
+
+**Call `installSchema(db)` on every start, before you open a tenant.** It adds the tables and columns that
+this version of the library knows and the database does not, and leaves everything else alone. Books that
+are up to date are only looked at. Called once at setup, it leaves you with a database that the next
+version cannot write to. The Laravel package does the same through migrations, the CLI by itself.
 
 `listTenants(db)` (PHP: `DatabaseTenantRecordRepository::listTenants($connection)`)
 answers which tenants a store holds, so you can look one up instead of keeping a
@@ -465,7 +470,7 @@ determinism hooks (`Clock`, `IdGenerator`) as constructor parameters (see § 10)
 
 **Persistent** (`@superheld/summae-knex`): configuration is the `SyncDb` connection
 you pass — `new SyncDb('./accounting.sqlite')` for a file, `new SyncDb()` for an
-in-memory SQLite. `installSchema(db)` creates the
+in-memory SQLite. `installSchema(db)`, called on every start, creates the
 `summae_*` tables (the same schema PHP's Laravel adapter migrates). No framework
 config files; the connection is code.
 

@@ -239,6 +239,20 @@ const ADDED_COLUMNS: ReadonlyArray<{
 ];
 
 export function installSchema(db: SyncDb): void {
+  // Looked at first, so that opening books that are up to date takes no lock and queues behind nobody.
+  // Installed in one piece, so that no other process meets a schema that is half there.
+  if (!schemaIsCurrent(db)) db.transaction(() => installMissing(db));
+}
+
+/** Does this database have every table and column this version works with? */
+export function schemaIsCurrent(db: SyncDb): boolean {
+  return (
+    TABLES.every((table) => db.hasTable(`${TABLE_PREFIX}${table.name}`)) &&
+    ADDED_COLUMNS.every(({ table, column }) => db.hasColumn(`${TABLE_PREFIX}${table}`, column))
+  );
+}
+
+function installMissing(db: SyncDb): void {
   for (const table of TABLES) {
     const name = `${TABLE_PREFIX}${table.name}`;
     if (db.hasTable(name)) continue;
