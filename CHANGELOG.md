@@ -214,10 +214,18 @@ the complete exports, which still need memory for their whole result.
   `status: "open"` it left out provisions that were open on that day. **If you reconciled a balance sheet
   against it for a past date, compare again.** `assetRegister` with `asOf` no longer says `disposed` about an
   asset sold later.
-- **The DATEV batch put lines on the wrong side** (IMPL-070). An entry with two debits and one credit was
-  exported with one of the debits as a credit, reverse charge with both tax halves in the amount, and a
-  tax code on several lines with the whole tax on each. **Export batches with such entries again.** One
-  entry can become more rows than before.
+- **The DATEV batch put lines on the wrong side** (IMPL-070). **Every version up to and including 0.19.0 is
+  affected; the journal and all reports are not.** Measured against 0.19.0 with the `de` pack:
+
+  | Entry | 0.19.0 exported | now |
+  |---|---|---|
+  | 6000 100.00 and 6300 50.00 to bank 1200 | 6000 S 6300 50.00 · 6000 S 1200 150.00 | 6000 S 1200 100.00 · 6300 S 1200 50.00 |
+  | two lines 100.00 and 200.00 with `USt19` | 157.00 · 257.00 (all of the tax on each) | 119.00 · 238.00 |
+  | reverse charge on 1000.00 | 1380.00 | 1000.00, and the tax 190.00 as a row of its own |
+
+  An entry with one line on each side, with or without a tax code, was right. **Export batches again that
+  contain compound entries, one tax code on several lines, reverse charge or an intra-community acquisition,
+  and tell whoever has imported the old ones.** One entry can become more rows than before.
 - **`reduction` under reverse charge** booked the tax a second time instead of taking it back (IMPL-068).
 - **Pack `de` 2026.16 is back** (IMPL-069). 0.19.0 did not contain it, and books pinned to it could not be
   opened.
