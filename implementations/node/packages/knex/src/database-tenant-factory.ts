@@ -1,4 +1,5 @@
 import {
+  AuditWriter,
   AccountCombinationRegistry,
   type Clock,
   Currency,
@@ -7,6 +8,7 @@ import {
   type IdGenerator,
   Mapping,
   MappingRegistry,
+  RuleBundle,
   openTenantConfiguration,
   TaxCodeRegistry,
   TaxProfile,
@@ -53,6 +55,12 @@ export interface DatabaseTenantOptions {
    * *rules* (which accounts require a dimension) are the pack's and come from here, its types and
    * values are the tenant's and come from the record.
    */
+  /**
+   * The resolved bundle (`ruleModulesFromResolved(resolvePack(…))`), and the way to pass a pack:
+   * every option below that is not given is taken from it, and the services that read pack data get
+   * it. Passing the parts one by one still works and means wiring each of them (IMPL-064).
+   */
+  ruleModules?: Record<string, unknown>;
   taxCodes?: TaxCodeRegistry;
   taxRoundingGranularity?: string;
   packIdentity?: { id: string; version: string } | null;
@@ -93,12 +101,14 @@ export class DatabaseTenantFactory {
   static build(db: SyncDb, clock: Clock, ids: IdGenerator, options: DatabaseTenantOptions = {}): Tenant {
     const tenantId = options.tenantId ?? ids.next();
     const records = new DatabaseTenantRecordRepository(db, tenantId);
+    const rules = options.ruleModules === undefined ? null : new RuleBundle(options.ruleModules);
+    const pack = options.packIdentity ?? rules?.packIdentity() ?? null;
 
     const seed: TenantRecordData = {
       id: tenantId.value,
       name: options.name ?? 'Tenant',
       baseCurrency: (options.baseCurrency ?? Currency.of('EUR')).code,
-      packIdentity: options.packIdentity ?? null,
+      packIdentity: pack,
       config: {
         ...emptyTenantConfig(),
         taxProfile: (options.taxProfile ?? TaxProfile.default()).toJSON(),
@@ -113,17 +123,21 @@ export class DatabaseTenantFactory {
       records.load() === null
         ? db.transaction(() => openTenantConfiguration(records, seed))
         : openTenantConfiguration(records, seed);
+    const audit = new DatabaseAuditTrail(db, tenantId);
+    if (pack !== null && !store.isOnPack(pack)) {
+      db.transaction(() => store.adoptPack(pack, new AuditWriter(audit, clock, ids), tenantId));
+    }
     const config = record.config;
 
     // The pack's rules, the tenant's master data — see `withMasterData`.
-    const dimensions = (options.dimensions ?? DimensionRegistry.empty()).withMasterData(
+    const dimensions = (options.dimensions ?? rules?.dimensions() ?? DimensionRegistry.empty()).withMasterData(
       config.dimensionTypes,
       config.dimensionValues,
     );
 
     // Pack mappings first, then the imported ones on top: an import that replaced a pack mapping
     // has to keep winning after a restart, or the report changes shape when the process does.
-    const mappings = options.mappings ?? MappingRegistry.empty();
+    const mappings = options.mappings ?? rules?.mappings() ?? MappingRegistry.empty();
     for (const mapping of config.mappings) mappings.add(Mapping.fromData(mapping));
 
     // The scale is a PACK parameter (`packPolicy.currencyScale`), so it comes from the caller on
@@ -131,7 +145,10 @@ export class DatabaseTenantFactory {
     // currency's own scale is", which is not the same as EUR's. Hoisted out of the call because the
     // repositories that hydrate money need it too: reading an amount on the ISO default when the
     // tenant runs on another scale is IMPL-040.
-    const baseCurrency = Currency.of(record.baseCurrency, options.baseCurrency?.scale);
+    const baseCurrency =
+      options.baseCurrency === undefined && rules !== null
+        ? rules.currency(record.baseCurrency)
+        : Currency.of(record.baseCurrency, options.baseCurrency?.scale);
 
     const tenant = Tenant.fromPorts(
       tenantId,
@@ -149,24 +166,26 @@ export class DatabaseTenantFactory {
         inventoryValuations: new DatabaseInventoryValuationRepository(db, tenantId, baseCurrency),
         provisions: new DatabaseProvisionRepository(db, tenantId, baseCurrency),
         deferrals: new DatabaseDeferralRepository(db, tenantId, baseCurrency),
-        audit: new DatabaseAuditTrail(db, tenantId),
+        audit,
         unitOfWork: { run: (work) => db.transaction(work) },
       },
       clock,
       ids,
       dimensions,
-      options.taxCodes,
+      options.taxCodes ?? rules?.taxCodes(),
       // `restore`, not `fromData`: these values were validated when they arrived, and re-checking
       // them on the way out of our own store would stop a tenant opening after its pack drops a
       // filing window — a rule change reaching backwards into books kept correctly (SPEC-016).
       config.taxProfile === null ? TaxProfile.default() : TaxProfile.restore(config.taxProfile),
       mappings,
-      options.taxRoundingGranularity,
+      options.taxRoundingGranularity ?? rules?.taxRoundingGranularity(),
       record.packIdentity,
       store,
       options.actorAuthentication ?? null,
-      options.combinations ?? AccountCombinationRegistry.empty(),
+      options.combinations ?? rules?.combinations() ?? AccountCombinationRegistry.empty(),
     );
+
+    rules?.applyTo(tenant);
 
     // Replayed, not re-set: `restore…` runs the same validation without auditing a change nobody
     // made and without writing back what it just read.

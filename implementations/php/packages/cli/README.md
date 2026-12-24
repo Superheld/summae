@@ -11,6 +11,7 @@ composer require superheld/summae-cli
 summae init   --name "Example Ltd" --currency EUR --rules rules.json --dir ./accounting
 summae op     postVoucher --dir ./accounting --input @voucher.json
 summae report trialBalance --dir ./accounting --params '{"fiscalYear":2026,"throughPeriod":12}'
+summae pack upgrade         --dir ./accounting   # move the books to the newest pack version
 ```
 
 `--input` / `--params` accept JSON directly or `@file.json`.

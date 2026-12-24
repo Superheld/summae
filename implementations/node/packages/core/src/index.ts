@@ -200,6 +200,8 @@ export {
 } from './composition/projection-parameters.js';
 export { OPERATION_PARAMETERS, validateOperationInput } from './composition/operation-parameters.js';
 export { PostVoucherService } from './composition/post-voucher-service.js';
+export { AuditWriter } from './ledger/audit-writer.js';
+export { RuleBundle } from './composition/rule-bundle.js';
 export { TenantFactory, type TenantPortSet } from './composition/tenant-factory.js';
 export {
   findManifest,

@@ -7,6 +7,7 @@ namespace Summae\Core\Tests\Composition;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Summae\Core\Composition\TenantOperations;
+use Summae\Core\Ledger\AuditWriter;
 use Summae\Core\Policies\Projection\SystemDescriptionProjection;
 use Summae\Core\Records\AuditRecord;
 use Summae\Core\Substrate\Currency;
@@ -130,8 +131,8 @@ class AuditTrailContractTest extends TestCase
     /**
      * Every audit record every recipe produces, from a fresh tenant each time.
      *
-     * `reverseSettled` is in the list and is not an operation (nor is `reopenSettledProvision`): `openItem/cancelled` is what
-     * `reverse` leaves behind when the entry it undoes had created an open item. It is a published
+     * `reverseSettled` is in the list and is not an operation (nor is `reopenSettledProvision`):
+     * `openItem/cancelled` is what `reverse` leaves behind when the entry it undoes had created an open item. It is a published
      * audited event that no case observed, which is exactly the kind of hole the two tests below
      * are for.
      *
@@ -151,7 +152,12 @@ class AuditTrailContractTest extends TestCase
             $records = [...$records, ...$this->auditRecords($ops)];
         }
 
-        return $records;
+        // `pack/changed` belongs to no operation: opening books under another pack version writes it.
+        $tenant = $this->freshTenant();
+        $audit = new AuditWriter($tenant->audit, $tenant->clock, $tenant->ids);
+        $tenant->configStore?->adoptPack(['id' => 'de', 'version' => '2026.1'], $audit, $tenant->id);
+
+        return [...$records, ...$this->auditRecords(new RecipeOperations($tenant))];
     }
 
     /**

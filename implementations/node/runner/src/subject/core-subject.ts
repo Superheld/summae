@@ -1,6 +1,7 @@
 import {
   Account,
   AccountCombinationRegistry,
+  RuleBundle,
   type AccountCombinationRuleData,
   AccountNumber,
   type AccountUsageRuleData,
@@ -221,14 +222,7 @@ export class CoreSubject implements Subject {
       undefined,
       combinations,
     );
-    tenant.assetService.setRuleModule(ruleModules);
-    tenant.costing.setRuleModule(ruleModules);
-    tenant.resultAppropriation.setRuleModule(ruleModules);
-    tenant.legalForms.setRuleModule(ruleModules);
-    tenant.inventory.setRuleModule(ruleModules);
-    tenant.provisionService.setRuleModule(ruleModules);
-    tenant.deferralService.setRuleModule(ruleModules);
-    tenant.inputTaxAdjustment.setRuleModule(ruleModules);
+    new RuleBundle(ruleModules).applyTo(tenant);
 
     for (const accountData of asRecordList(setup.accounts)) {
       tenant.accounts.add(this.buildAccount(tenant, accountData));

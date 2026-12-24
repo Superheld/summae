@@ -4,6 +4,7 @@ import { exitCodeFor } from './exit-codes.js';
 import { readJsonArgument } from './json-argument.js';
 import { defaultPackLibraryDir, packToRules } from './pack-library.js';
 import { CLI_VERSION } from './version.js';
+import { showPack, upgradePack } from './pack-upgrade.js';
 import { Workspace } from './workspace.js';
 
 
@@ -45,6 +46,10 @@ function reportError(error: unknown): void {
 
 interface CommonOptions {
   dir: string;
+}
+interface PackOptions extends CommonOptions {
+  to?: string;
+  packLibrary: string;
 }
 interface InitOptions extends CommonOptions {
   name: string;
@@ -108,6 +113,24 @@ export function buildProgram(): Command {
       try {
         const params = readJsonArgument(opts.params, 'params');
         emit(new TenantOperations(Workspace.in(opts.dir).tenant()).project(projection, params));
+      } catch (error) {
+        reportError(error);
+      }
+    });
+
+  program
+    .command('pack')
+    .description('Show which pack version the books are on, or move them to a newer one')
+    .argument('<action>', 'show | upgrade')
+    .option('--to <version>', 'Version to move to (default: the newest in the library)')
+    .option('--pack-library <dir>', 'Path to the pack library', defaultPackLibraryDir)
+    .option('--dir <dir>', 'Working directory', '.')
+    .action((action: string, opts: PackOptions) => {
+      try {
+        if (action !== 'show' && action !== 'upgrade') {
+          throw new DomainError('E_INPUT_INVALID', `pack: unknown action "${action}" — show or upgrade`, { action });
+        }
+        emit(action === 'show' ? showPack(opts) : upgradePack(opts));
       } catch (error) {
         reportError(error);
       }

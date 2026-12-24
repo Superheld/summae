@@ -2,20 +2,17 @@ import { DomainError } from '../domain-error.js';
 import { Account } from '../substrate/account.js';
 import { FiscalYear } from '../substrate/fiscal-year.js';
 import { isAccountType } from '../substrate/types.js';
-import { MappingRegistry } from '../policies/projection/mapping/mapping-registry.js';
+import type { MappingRegistry } from '../policies/projection/mapping/mapping-registry.js';
 import { AccountNumber } from '../substrate/account-number.js';
 import { CalendarDate } from '../substrate/calendar-date.js';
 import type { Clock } from '../substrate/clock.js';
-import { Currency } from '../substrate/currency.js';
+import type { Currency } from '../substrate/currency.js';
 import type { IdGenerator } from '../substrate/id-generator.js';
 import { TaxCodeRegistry } from '../policies/expansion/tax/tax-code-registry.js';
-import { TaxProfile } from '../policies/expansion/tax/tax-profile.js';
-import {
-  AccountCombinationRegistry,
-  type AccountCombinationRuleData,
-  type AccountUsageRuleData,
-} from '../policies/constraint/account-combination-registry.js';
-import { DimensionRegistry, type DimensionRuleData } from '../policies/constraint/dimension-registry.js';
+import type { TaxProfile } from '../policies/expansion/tax/tax-profile.js';
+import type { AccountCombinationRegistry } from '../policies/constraint/account-combination-registry.js';
+import type { DimensionRegistry } from '../policies/constraint/dimension-registry.js';
+import { RuleBundle } from './rule-bundle.js';
 import { Tenant } from './tenant.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -87,59 +84,22 @@ export class TenantFactory {
       (code): code is Record<string, unknown> => isRecord(code) && wantedCodes.includes(code.code),
     );
 
-    const defaults = isRecord(profile.defaults) ? profile.defaults : {};
-    // Which filing windows exist is the pack's answer, not the substrate's (SPEC-016). A pack that
-    // says nothing gets the substrate's default; one that says something replaces it.
-    const policy = isRecord(this.ruleModules.packPolicy) ? this.ruleModules.packPolicy : null;
-    const vatPeriods = Array.isArray(policy?.vatPeriods)
-      ? policy.vatPeriods.filter((value): value is string => typeof value === 'string')
-      : null;
-    const taxProfile = TaxProfile.fromData(defaults, vatPeriods);
-
-    // packPolicy.currencyScale is a pack parameter: it sets the tenant's money scale
-    // (jurisdiction-free), not the global ISO default scale.
-    const packPolicy = isRecord(this.ruleModules.packPolicy) ? this.ruleModules.packPolicy : null;
-    const currencyScale =
-      packPolicy !== null && typeof packPolicy.currencyScale === 'number' ? packPolicy.currencyScale : undefined;
-    const taxRoundingGranularity =
-      packPolicy !== null && typeof packPolicy.taxRoundingGranularity === 'string'
-        ? packPolicy.taxRoundingGranularity
-        : undefined;
-
-    // Mappings (balance sheet/P&L/cash-basis) from the resolved pack into the tenant's registry —
-    // otherwise balanceSheet/incomeStatement do not find the mappings (pack-path parity with the inline path).
-    const mappings = MappingRegistry.fromRuleModules(
-      Array.isArray(this.ruleModules.mappings) ? this.ruleModules.mappings : [],
-    );
-
-    // Constraint plugs from the pack. Types and values stay the tenant's own master data
-    // (defineDimensionType/Value) — a jurisdiction has no opinion about what a company calls its cost
-    // centres — but WHICH ACCOUNTS MAY NOT BE POSTED WITHOUT ONE is a rule a pack can hold, and until
-    // now no pack could: the registry was built with nothing at all.
-    const dimensionRules = (Array.isArray(this.ruleModules.dimensionRules) ? this.ruleModules.dimensionRules : [])
-      .filter((rule): rule is DimensionRuleData => isRecord(rule));
-    // The socket's second predicate (F-CORE-042) — which accounts may not, or must not, meet in one
-    // entry. Threaded exactly like the first: pack data in, registry out, nothing law-shaped here.
-    const accountCombinationRules = (Array.isArray(this.ruleModules.accountCombinationRules) ? this.ruleModules.accountCombinationRules : [])
-      .filter((rule): rule is AccountCombinationRuleData => isRecord(rule));
-    // The socket's third word (F-CORE-047) — accounts this tenant may not touch at all, optionally
-    // conditioned on a tenant fact. Threaded the same way; the condition is evaluated at posting.
-    const accountUsageRules = (Array.isArray(this.ruleModules.accountUsageRules) ? this.ruleModules.accountUsageRules : [])
-      .filter((rule): rule is AccountUsageRuleData => isRecord(rule));
+    const rules = new RuleBundle(this.ruleModules);
+    const taxProfile = rules.taxProfile(isRecord(profile.defaults) ? profile.defaults : {});
 
     const tenant = this.buildTenant(
       asString(input.name) ?? 'Tenant',
-      Currency.of(asString(input.baseCurrency) ?? 'EUR', currencyScale),
+      rules.currency(asString(input.baseCurrency) ?? 'EUR'),
       this.clock,
       this.ids,
-      DimensionRegistry.fromData([], [], dimensionRules),
+      rules.dimensions(),
       TaxCodeRegistry.fromData(taxCodeData),
       taxProfile,
-      mappings,
-      taxRoundingGranularity,
-      this.packIdentity(),
+      rules.mappings(),
+      rules.taxRoundingGranularity(),
+      rules.packIdentity(),
       null,
-      AccountCombinationRegistry.fromData(accountCombinationRules, accountUsageRules),
+      rules.combinations(),
     );
 
     let accountCount = 0;
@@ -168,18 +128,7 @@ export class TenantFactory {
       );
     }
 
-    // Asset/depreciation rules from the pack (assetAccounts, depreciation) — parity with the inline path.
-    tenant.assetService.setRuleModule(this.ruleModules);
-    // And the same for costing: the pack decides which components may enter production cost.
-    tenant.costing.setRuleModule(this.ruleModules);
-    // And the appropriation plug: which account a resolution books against, and which targets exist.
-    tenant.resultAppropriation.setRuleModule(this.ruleModules);
-    // And the legal-form catalogue: which forms this jurisdiction knows, and what each one obliges.
-    tenant.legalForms.setRuleModule(this.ruleModules);
-    tenant.inventory.setRuleModule(this.ruleModules);
-    tenant.provisionService.setRuleModule(this.ruleModules);
-    tenant.deferralService.setRuleModule(this.ruleModules);
-    tenant.inputTaxAdjustment.setRuleModule(this.ruleModules);
+    rules.applyTo(tenant);
 
     return {
       tenant,
@@ -191,18 +140,6 @@ export class TenantFactory {
         taxationMethod: taxProfile.taxationMethod(),
       },
     };
-  }
-
-  /**
-   * The pack the resolved bundle came from, when it came from one. An inline bundle has no
-   * manifest, so there is nothing to name and the description says so rather than guessing.
-   */
-  private packIdentity(): { id: string; version: string } | null {
-    const pack = isRecord(this.ruleModules.pack) ? this.ruleModules.pack : null;
-    if (pack === null) return null;
-    const id = asString(pack.id);
-    const version = asString(pack.version);
-    return id !== null && version !== null ? { id, version } : null;
   }
 
   private findById(module: string, id: string): Record<string, unknown> | null {

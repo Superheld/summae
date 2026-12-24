@@ -158,6 +158,7 @@ final readonly class SystemDescriptionProjection
         ['objectType' => 'entityProfile', 'actions' => ['changed']],
         ['objectType' => 'mapping', 'actions' => ['imported']],
         ['objectType' => 'allocationScheme', 'actions' => ['changed']],
+        ['objectType' => 'pack', 'actions' => ['changed']],
         ['objectType' => 'asset', 'actions' => ['acquired', 'disposed', 'usageReported', 'specialDepreciationBooked', 'writtenDown', 'writtenUp']],
         ['objectType' => 'dimensionType', 'actions' => ['created']],
         ['objectType' => 'dimensionValue', 'actions' => ['created']],

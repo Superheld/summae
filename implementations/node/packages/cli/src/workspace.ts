@@ -1,16 +1,12 @@
-import { existsSync, rmSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, renameSync, rmSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  Currency,
-  DimensionRegistry,
   DomainError,
-  type DimensionRuleData,
   type DimensionTypeData,
   type DimensionValueData,
-  MappingRegistry,
+  RuleBundle,
   SystemClock,
   TaxCodeRegistry,
-  TaxProfile,
   type Tenant,
   Uuid,
   UuidV7IdGenerator,
@@ -100,7 +96,43 @@ export class Workspace {
     }
   }
 
-  tenant(): Tenant {
+  /**
+   * The pack this workspace was set up from, null for one set up from a rules file. The version is
+   * read out of the stored bundle, which has carried it all along — the workspace itself wrote only
+   * the id until 0.19.0.
+   */
+  pack(): { id: string; version: string | null } | null {
+    const rules = this.config().rules;
+    const chosen = isRecord(rules) && isRecord(rules.pack) ? rules.pack : {};
+    if (typeof chosen.id !== 'string' || !isRecord(rules)) return null;
+    const bundled = isRecord(rules.ruleModules) ? new RuleBundle(rules.ruleModules).packIdentity() : null;
+    return { id: chosen.id, version: bundled?.version ?? null };
+  }
+
+  /**
+   * Put the rules of another pack version in place of the current ones. What the tenant brought
+   * itself (its fiscal years, its cost centres) stays, and the previous file is kept beside the new
+   * one. The returned function puts it back.
+   */
+  replacePackRules(packRules: Record<string, unknown>): () => void {
+    const config = this.config();
+    const previous = readFileSync(this.configPath(), 'utf8');
+    const version = this.pack()?.version ?? 'unknown';
+    writeFileSync(`${this.configPath()}.${version}.bak`, previous);
+
+    const rules = isRecord(config.rules) ? config.rules : {};
+    this.write(`${JSON.stringify({ ...config, rules: { ...rules, ...packRules } }, null, 2)}\n`);
+    return () => this.write(previous);
+  }
+
+  /** Written beside the file and moved over it: a workspace file that is half there opens nothing. */
+  private write(content: string): void {
+    const next = `${this.configPath()}.new`;
+    writeFileSync(next, content);
+    renameSync(next, this.configPath());
+  }
+
+  private config(): Record<string, unknown> {
     if (!this.exists()) {
       // A caller error with the caller's code, not `E_UNEXPECTED` — which the contract reserves for
       // "summae failed to classify this" and is a bug report (IMPL-060). The message already told
@@ -109,7 +141,11 @@ export class Workspace {
         dir: this.directory,
       });
     }
-    const config = JSON.parse(readFileSync(this.configPath(), 'utf8')) as Record<string, unknown>;
+    return JSON.parse(readFileSync(this.configPath(), 'utf8')) as Record<string, unknown>;
+  }
+
+  tenant(): Tenant {
+    const config = this.config();
 
     // Every field used to fall back to a default and the tenantId was regenerated when missing,
     // so a damaged-but-parseable config opened the same database under a different identity and
@@ -125,11 +161,7 @@ export class Workspace {
       typeCode: String(v.typeCode),
       code: String(v.code),
     }));
-    const dimensionRules: DimensionRuleData[] = recordList(ruleModules.dimensionRules).map((r) => {
-      const range = isRecord(r.accountRange) ? r.accountRange : {};
-      return { accountRange: { from: String(range.from), to: String(range.to) }, requiredDimension: String(r.requiredDimension) };
-    });
-
+    const bundle = new RuleBundle(ruleModules);
     const clock = new SystemClock();
 
     // Seed values (name, currency, profile, dimension master data) are written on the first open
@@ -138,24 +170,18 @@ export class Workspace {
     const tenant = DatabaseTenantFactory.build(new SyncDb(this.dbPath()), clock, new UuidV7IdGenerator(clock), {
       tenantId: parseTenantId(tenantId),
       name,
-      baseCurrency: Currency.of(baseCurrency),
-      taxProfile: TaxProfile.fromData(isRecord(rules.taxProfile) ? rules.taxProfile : {}),
-      dimensions: DimensionRegistry.fromData(dimensionTypes, dimensionValues, dimensionRules),
+      baseCurrency: bundle.currency(baseCurrency),
+      taxProfile: bundle.taxProfile(isRecord(rules.taxProfile) ? rules.taxProfile : {}),
+      dimensions: bundle.dimensions(dimensionTypes, dimensionValues),
       taxCodes: TaxCodeRegistry.fromData(recordList(rules.taxCodes)),
-      mappings: MappingRegistry.fromRuleModules(Array.isArray(ruleModules.mappings) ? ruleModules.mappings : []),
+      // Everything else a bundle holds is taken from here rather than listed: the parts that were
+      // listed until 0.19.0 were the only ones in force (IMPL-064).
+      ruleModules,
       // What this workspace declares about who is behind `actor` (SPEC-020). The CLI itself proves
       // nobody's identity, so the field is absent unless somebody writing summae.json puts it
       // there — and absent stays null, which is not the same as "no".
       actorAuthentication: actorAuthentication(config),
     });
-    tenant.assetService.setRuleModule(ruleModules);
-    tenant.costing.setRuleModule(ruleModules);
-    tenant.resultAppropriation.setRuleModule(ruleModules);
-    tenant.legalForms.setRuleModule(ruleModules);
-    tenant.inventory.setRuleModule(ruleModules);
-    tenant.provisionService.setRuleModule(ruleModules);
-    tenant.deferralService.setRuleModule(ruleModules);
-    tenant.inputTaxAdjustment.setRuleModule(ruleModules);
     return tenant;
   }
 

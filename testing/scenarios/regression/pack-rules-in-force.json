@@ -1,0 +1,136 @@
+{
+  "id": "pack-rules-in-force",
+  "description": "IMPL-064: the CLI opened its books with the tax codes, mappings and mandatory dimensions of a pack and left out everything else the bundle holds — the rules about which accounts must or must not meet in one entry, and which an entity may not use at all. `init --pack de` therefore gave books that accepted a cash discount without its VAT correction (§ 17 UStG) and a private withdrawal from a GmbH, while every fixture that pins those refusals was green: fixtures build a tenant through the core, not through the CLI. And the books could not say which pack they were on.",
+  "init": {
+    "pack": "de",
+    "currency": "EUR",
+    "firstFiscalYear": 2026
+  },
+  "expect": {
+    "initialized": true
+  },
+  "steps": [
+    {
+      "name": "a discount without its VAT correction is refused",
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "SK-1",
+          "voucherDate": "2026-02-01"
+        },
+        "entryDate": "2026-02-01",
+        "text": "Skonto ohne Steuerkorrektur",
+        "lines": [
+          {
+            "account": "4020",
+            "side": "debit",
+            "money": {
+              "amount": "10.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1200",
+            "side": "credit",
+            "money": {
+              "amount": "10.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expectError": "E_COMBINATION_REQUIRED"
+    },
+    {
+      "name": "the same discount with it goes through",
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "SK-1",
+          "voucherDate": "2026-02-01"
+        },
+        "entryDate": "2026-02-01",
+        "text": "Skonto",
+        "lines": [
+          {
+            "account": "4020",
+            "side": "debit",
+            "money": {
+              "amount": "10.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "3100",
+            "side": "debit",
+            "money": {
+              "amount": "1.90",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1200",
+            "side": "credit",
+            "money": {
+              "amount": "11.90",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "entry.sequenceNumber": 1
+      }
+    },
+    {
+      "name": "the entity is a GmbH from here on",
+      "op": "setEntityProfile",
+      "input": {
+        "legalForm": "gmbh",
+        "sizeClass": "small"
+      },
+      "expect": {
+        "legalForm": "gmbh"
+      }
+    },
+    {
+      "name": "a GmbH has no private account — and the next process knows it",
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "P-1",
+          "voucherDate": "2026-02-02"
+        },
+        "entryDate": "2026-02-02",
+        "text": "Privatentnahme",
+        "lines": [
+          {
+            "account": "2400",
+            "side": "debit",
+            "money": {
+              "amount": "10.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1200",
+            "side": "credit",
+            "money": {
+              "amount": "10.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expectError": "E_ACCOUNT_USE_FORBIDDEN"
+    },
+    {
+      "name": "the books name the pack they are kept under",
+      "report": "systemDescription",
+      "params": {},
+      "expect": {
+        "pack.id": "de"
+      }
+    }
+  ]
+}

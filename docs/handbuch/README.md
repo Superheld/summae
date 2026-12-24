@@ -201,6 +201,18 @@ described by its own row, and `build(tenantId: $id)` is the whole call. What you
 pass on an open that finds an existing tenant is ignored — see
 [what is stored and what you store](#what-summae-stores-and-what-you-store).
 
+**Pass the resolved pack as one piece**, as `ruleModules: $bundle` (Node: `options.ruleModules`),
+where `$bundle` is what the pack resolver returns:
+
+```php
+$tenant = app(DatabaseTenantFactory::class)->build('Example Ltd', Currency::of('EUR'), ruleModules: $bundle);
+```
+
+Tax codes, mappings, mandatory dimensions, account combination and usage rules, rounding, filing
+periods, depreciation and closing rules and the pack's identity all come from it. The individual
+parameters remain and win over the bundle. Handing the parts over one by one works too, but a part
+you do not know about is silently not in force; that happened to summae's own CLI (IMPL-064).
+
 ### Knex adapter (Node, persistent)
 
 ```ts
@@ -214,7 +226,8 @@ const clock  = new SystemClock();
 const tenant = DatabaseTenantFactory.build(db, clock, new UuidV7IdGenerator(clock), {
   name: 'Example Ltd',          // seed: used when this tenant is created, ignored afterwards
   baseCurrency: Currency.of('USD'),
-  // taxCodes, mappings, taxProfile, dimensions, packIdentity, tenantId
+  ruleModules: bundle,          // the resolved pack, on every open — see above
+  // taxCodes, mappings, taxProfile, dimensions, packIdentity: win over the bundle; tenantId
 });
 const ops = new TenantOperations(tenant);
 ```
@@ -270,6 +283,21 @@ not as an inline-maintained `rules.json`. `rules.json` (§ 5) remains the route
 for your own/deviating rules. Every subsequent call loads the tenant from the
 workspace, executes, and the SQLite file persists.
 
+**Moving to a newer pack version.** `init` writes the *resolved* rules into `summae.json`, so
+installing a newer CLI does not change what existing books are kept under. That step is yours:
+
+```bash
+summae pack show    --dir ./accounting   # {"pack":{"id":"de","version":"…"},"available":"…","upgradable":true}
+summae pack upgrade --dir ./accounting   # --to <version> for a particular one
+```
+
+`upgrade` puts the new version's rules in place, creates the accounts the chart did not have, and
+records the change in the audit trail (`pack` / `changed`, from and to). What is in the books stays:
+an entry keeps the tax code version it was posted with, and an account that exists keeps its name and
+type. Where the pack says something else now, the account is listed under `accountsDiffering`, because
+only you know whether the difference is yours. The previous rules are kept beside the workspace as
+`summae.json.<version>.bak`. Books set up from a `rules.json` have no pack to upgrade.
+
 ### What summae stores, and what you store
 
 The first question every embedding runs into, and the one that used to have no written
@@ -308,8 +336,9 @@ should not: a copy that cannot be compared is a copy that drifts.
 rule bundle) — the chart template, tax codes, mapping definitions, depreciation rules,
 `packPolicy`. It is versioned product data that you pin and ship, so summae takes it on
 every open and never stores a copy: two answers to "which rules is this tenant on" is
-one answer too many. `summae_tenants` records *which* pack and version a tenant was
-created from, as provenance for `systemDescription` — not as a substitute for having it.
+one answer too many. `summae_tenants` records *which* pack and version the tenant is kept
+under, as provenance for `systemDescription` — not as a substitute for having it. Open it with
+another version and the audit trail says so (`pack` / `changed`).
 
 You also choose the `tenantId` (or let the IdGenerator name one) and remember it, the way
 you remember any primary key.

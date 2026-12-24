@@ -36,22 +36,28 @@ final class PackLibrary
      *
      * @return array<string, mixed>
      */
-    public static function packToRules(string $packId, string $libDir): array
+    public static function packToRules(string $packId, string $libDir, ?string $version = null): array
     {
         [$modules, $manifests] = self::load($libDir);
 
         // Selection is the core's rule (highest version wins when none is pinned), so `summae init
         // --pack de` picks the same manifest the conformance runner would.
         try {
-            $manifest = PackResolver::findManifest($manifests, $packId);
+            $manifest = PackResolver::findManifest($manifests, $packId, $version);
         } catch (DomainError) {
-            $available = array_values(array_unique(array_filter(array_column($manifests, 'id'), is_string(...))));
+            $versions = array_column(
+                array_filter($manifests, static fn (array $m): bool => ($m['id'] ?? null) === $packId),
+                'version',
+            );
+            $candidates = $versions === [] ? array_column($manifests, 'id') : $versions;
+            $available = array_values(array_unique(array_filter($candidates, is_string(...))));
             usort($available, StringOrder::compare(...));
+            $wanted = $versions === [] ? $packId : sprintf('%s@%s', $packId, $version ?? '');
 
             throw new DomainError(
                 'E_INPUT_INVALID',
-                sprintf('Pack "%s" not found in the library (%s)', $packId, $libDir),
-                ['pack' => $packId, 'available' => $available],
+                sprintf('Pack "%s" not found in the library (%s)', $wanted, $libDir),
+                ['pack' => $wanted, 'available' => $available],
             );
         }
 
@@ -62,7 +68,7 @@ final class PackLibrary
         $profile = is_array($profileList[0] ?? null) ? $profileList[0] : [];
 
         return [
-            'pack' => ['id' => $packId],
+            'pack' => ['id' => $manifest['id'], 'version' => $manifest['version']],
             'ruleModules' => $rm,
             'accounts' => is_array($coa['accounts'] ?? null) ? $coa['accounts'] : [],
             'taxCodes' => $rm['taxCodes'] ?? [],
