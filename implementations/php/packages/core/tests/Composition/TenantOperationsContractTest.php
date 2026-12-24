@@ -29,7 +29,7 @@ final class TenantOperationsContractTest extends TestCase
         'expandTax', 'setTaxProfile', 'postVoucher', 'createVoucher', 'post', 'correct',
         'finalize', 'reverse', 'settle', 'closePeriod', 'reopenPeriod', 'closeFiscalYear',
         'createAccount', 'createFiscalYear', 'createPartner', 'updatePartner', 'acquireAsset',
-        'disposeAsset', 'runDepreciation', 'allocate', 'setAllocationScheme', 'runCosting',
+        'disposeAsset', 'runDepreciation', 'allocate', 'setAllocationScheme', 'setReconciliationRules', 'runCosting',
         'releaseCosting', 'lockAccount', 'unlockAccount', 'importChartOfAccounts', 'importMapping',
         'writeDownAsset', 'writeUpAsset', 'reclassifyAsset', 'bookSpecialDepreciation', 'reportAssetUsage', 'valuateInventory', 'valuateReceivables',
         'recognizeProvision', 'useProvision', 'releaseProvision', 'remeasureProvision',
@@ -46,7 +46,7 @@ final class TenantOperationsContractTest extends TestCase
         'cashBasisReport', 'journalExport', 'datevExport', 'auditDataExport', 'systemDescription',
         'overheadRates', 'productionCost', 'measurementConsistency', 'inventoryValuation', 'receivablesValuation', 'provisionRegister', 'deferralRegister', 'accounts', 'fiscalYears', 'journal', 'costingRuns',
         'tenantConfiguration', 'unappropriatedResult',
-            'partners', 'personalData', 'personalDataDescription',
+            'partners', 'reconciliationBridge', 'personalData', 'personalDataDescription',
     ];
 
     private function freshOps(): TenantOperations

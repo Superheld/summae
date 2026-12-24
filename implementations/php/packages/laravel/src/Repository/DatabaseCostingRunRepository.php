@@ -104,6 +104,8 @@ final readonly class DatabaseCostingRunRepository implements CostingRunRepositor
             is_array($data['rateWarnings'] ?? null) ? array_values($data['rateWarnings']) : [],
             /** @phpstan-ignore-next-line shape restored from the payload it was written from */
             is_array($data['productionCost'] ?? null) ? $data['productionCost'] : null,
+            /** @phpstan-ignore-next-line shape restored from the payload it was written from */
+            is_array($data['reconciliation'] ?? null) ? $data['reconciliation'] : null,
         );
     }
 
@@ -130,9 +132,10 @@ final readonly class DatabaseCostingRunRepository implements CostingRunRepositor
 
         $out = [];
         foreach ($raw as $code => $value) {
-            if (is_string($code) && is_array($value)) {
+            // Never ask whether the code is a string: "4711" is an int as soon as it is an array key.
+            if (is_array($value)) {
                 /** @var array<string, mixed> $value */
-                $out[$code] = Hydrator::money($value, $this->currency);
+                $out[(string) $code] = Hydrator::money($value, $this->currency);
             }
         }
 

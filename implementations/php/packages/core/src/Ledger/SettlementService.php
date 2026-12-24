@@ -208,7 +208,7 @@ final readonly class SettlementService
                         $available->abs()->amountAsString(),
                     ),
                     [
-                        'account' => $account,
+                        'account' => (string) $account,
                         'claimed' => $needed->abs()->amountAsString(),
                         'available' => $available->abs()->amountAsString(),
                     ],

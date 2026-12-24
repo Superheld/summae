@@ -323,14 +323,16 @@ cross-test proves a database written by one is read identically by the other):
 | `summae_costing_runs` | costing runs, versioned per period |
 | `summae_audit_log` | the trail |
 
-**What the tenant's configuration covers.** Four things live in `summae_tenants.config`,
-and they are exactly what the four configuration operations change:
+**What the tenant's configuration covers.** Six things live in `summae_tenants.config`,
+and they are exactly what the seven configuration operations change:
 
 | | changed by | seeded from |
 |---|---|---|
 | tax profile | `setTaxProfile` | the pack's `profile.defaults`, or what you pass at creation |
 | dimension types and values | `defineDimensionType` / `defineDimensionValue` | nothing — cost centres are yours, not a jurisdiction's |
 | allocation scheme and rates | `setAllocationScheme` | nothing |
+| where costs differ from expenses | `setReconciliationRules` | nothing |
+| legal form and size | `setEntityProfile` | nothing |
 | imported mappings | `importMapping` | the pack's mappings are the base; imports layer on top |
 
 **Reading it back.** All of it, plus the pack's mandatory-dimension rules, comes out of the
@@ -2217,10 +2219,45 @@ mechanism of its own: it is the step ladder with a scheme in which auxiliary cen
 only to main ones. Leaving the auxiliary-to-auxiliary edges out of the scheme *is* the
 method.
 
+#### setReconciliationRules
+
+Says where costs differ from the expenses in the books. Without a rule an expense is a cost. `rules` (yes)
+replaces the whole set, `[]` removes it. Every rule has a `kind`, a name of your choice in `costType`, and:
+
+| `kind` | `accounts` | `amounts` | meaning |
+|---|---|---|---|
+| `exclude` | expense or revenue accounts | none | neutral: a loss from selling a machine is no cost of production |
+| `replace` | expense accounts | yes | another amount: depreciation over the real life of the machine instead of the tax one |
+| `add` | none | yes | a cost the books do not have: the owner's own work, rent for one's own building |
+
+`amounts[]` is `{costCenter, money}` **per period**. The figures are yours: summae does not work out imputed
+interest, it counts what you give. `validFrom` and `validTo` (optional, both inclusive) limit a rule; the first
+day of the period decides. Two rules for the same account must not overlap.
+
+```json
+{ "rules": [
+    { "kind": "exclude", "costType": "neutral", "accounts": ["2310"] },
+    { "kind": "replace", "costType": "imputedDepreciation", "accounts": ["4830"],
+      "amounts": [ { "costCenter": "FERT", "money": { "amount": "5000.00", "currency": "EUR" } } ] },
+    { "kind": "add", "costType": "ownerSalary", "validFrom": "2026-01-01",
+      "amounts": [ { "costCenter": "VW", "money": { "amount": "4000.00", "currency": "EUR" } } ] } ] }
+```
+
+Output: `{ "ruleCount": 3 }`. Errors: `E_RECONCILIATION_RULE_INVALID` (its `details.field` names the place),
+`E_ACCOUNT_UNKNOWN`.
+
+The rules hold for runs made from now on; a run made earlier keeps its figures. Three things they never touch:
+
+- **The journal.** Nothing is posted; balance sheet, income statement and VAT return do not change.
+- **Production cost.** It goes into the balance sheet and is made of expenses, so `productionCost` takes
+  replaced accounts at their book amount and leaves added costs out. What is excluded is out there as well,
+  as far as it stands on a cost centre.
+- **The base of an overhead rate that names accounts.** Material and wages count as booked.
+
 #### runCosting
 
-Costing run: primary costs from expense lines carrying a `costCenter` dimension,
-then allocation by the method the scheme was set with. `fiscalYear` (yes), `period`
+Costing run: primary costs from expense lines carrying a `costCenter` dimension, as changed by
+`setReconciliationRules`, then allocation by the method the scheme was set with. `fiscalYear` (yes), `period`
 (yes). Output: `{ "runId", "status": "draft", "version" }`. Errors:
 `E_COSTING_UNSOLVABLE` (see `setAllocationScheme`).
 
@@ -2721,13 +2758,40 @@ than the run's own period returned under someone else's label. Output: `runId`,
 `status`, `version`, `method` (which procedure produced these numbers — the two answer
 the same question differently, so a sheet that does not say cannot be checked against
 anything), `primary[]` and `afterAllocation[]` (each `{costCenter, total}`),
-`grandTotal` (strings).
+`primaryByOrigin[]` (`{costCenter, financial, imputed}`: what of `primary` comes from the books and what
+from a `replace` or `add` rule; `null` for a run made before 0.20), `grandTotal` (strings).
 
 ```json
 // clearing total 4000 is preserved, sender VW ends at 0
 { "primary": [ { "costCenter": "VW", "total": "1000.00" } ],
   "afterAllocation": [ { "costCenter": "VW", "total": "0.00" } ], "grandTotal": "4000.00" }
 ```
+
+### reconciliationBridge — from the result in the books to the operating result
+
+`runId` (yes; unknown → `E_COSTING_RUN_UNKNOWN`; a run made before 0.20 → `E_INPUT_INVALID`, run the costing
+again). Output: `runId`, `status`, `version`, `fiscalYear`, `period`, and
+
+- `financial`: `{revenue, expense, result}` of the period as booked;
+- `adjustments[]`: one per rule in force, `{kind, costType, accounts, financial, imputed, effect}`. `financial`
+  is what stands on the accounts, `imputed` what counts instead, `effect` what that does to the result;
+- `costing`: `{revenue, costs, result}`.
+
+`financial.result` plus every `effect` is `costing.result`. Both ends are added up from the postings on their
+own, so this is a check and not a definition.
+
+```json
+// 29,500 + 2,500 + 2,000 − 4,000 = 30,000
+{ "financial": { "revenue": "100500.00", "expense": "71000.00", "result": "29500.00" },
+  "adjustments": [
+    { "kind": "exclude", "costType": "neutral", "accounts": ["2310", "2700"], "financial": "2500.00", "imputed": "0.00", "effect": "2500.00" },
+    { "kind": "replace", "costType": "imputedDepreciation", "accounts": ["4830"], "financial": "8000.00", "imputed": "6000.00", "effect": "2000.00" },
+    { "kind": "add", "costType": "ownerSalary", "accounts": [], "financial": "0.00", "imputed": "4000.00", "effect": "-4000.00" } ],
+  "costing": { "revenue": "100000.00", "costs": "70000.00", "result": "30000.00" } }
+```
+
+`costing.costs` counts every expense of the period. The cost allocation sheet only has what stands on a cost
+centre, so its total is lower by the direct costs.
 
 ### overheadRates — overhead rates (Zuschlagssätze)
 
@@ -3431,12 +3495,13 @@ hand-written inventory never catches.
 No parameters: a tenant has exactly one configuration, so there is nothing to select. Output:
 `taxProfile`, `taxCodes[]`, `dimensionTypes[]`, `dimensionValues[]`, `dimensionRules[]`,
 `accountCombinationRules[]`, `accountUsageRules[]`, `allocationScheme`
-(raw, exactly as `setAllocationScheme` accepts it, or `null`), `mappings[]`
+(raw, exactly as `setAllocationScheme` accepts it, or `null`), `reconciliationRules[]` (raw, as
+`setReconciliationRules` accepts them), `mappings[]`
 (`{id, kind, version}` each), `appropriationTargets[]`, `entityProfile`, `legalForms[]` and
 `sizeClasses[]`.
 
-This is the read side of [what summae stores](#what-summae-stores-and-what-you-store). Five
-things live in `summae_tenants.config`, six operations change them, and until 0.13.0 exactly
+This is the read side of [what summae stores](#what-summae-stores-and-what-you-store). Six
+things live in `summae_tenants.config`, seven operations change them, and until 0.13.0 exactly
 one of them was reported back — the tax profile, through `systemDescription`. The rest could be
 written and never read.
 
@@ -3634,7 +3699,7 @@ built), `E_PROFILE_RETROACTIVE_CONFLICT`.
 **Assets:** `E_ASSET_UNKNOWN`, `E_ASSET_DISPOSED`.
 
 **Costing (cost accounting):** `E_COSTING_RUN_UNKNOWN`,
-`E_COSTING_RUN_RELEASED`, `E_COSTING_CYCLE`.
+`E_COSTING_RUN_RELEASED`, `E_COSTING_CYCLE`, `E_RECONCILIATION_RULE_INVALID`.
 
 **Partner:** `E_PARTNER_UNKNOWN`.
 

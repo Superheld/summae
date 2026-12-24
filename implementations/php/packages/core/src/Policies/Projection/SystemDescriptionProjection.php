@@ -53,8 +53,9 @@ final readonly class SystemDescriptionProjection
         'post', 'postVoucher', 'reactivatePartner', 'reclassifyAsset', 'recognizeDeferral',
         'recognizeProvision', 'releaseCosting', 'releaseProvision', 'remeasureProvision', 'reopenPeriod',
         'reportAssetUsage', 'reverse', 'runCosting', 'runDeferralRelease', 'runDepreciation',
-        'setAllocationScheme', 'setEntityProfile', 'setTaxProfile', 'settle', 'unlockAccount', 'updatePartner',
-        'useProvision', 'valuateInventory', 'valuateReceivables', 'writeDownAsset', 'writeUpAsset',
+        'setAllocationScheme', 'setEntityProfile', 'setReconciliationRules', 'setTaxProfile', 'settle',
+        'unlockAccount', 'updatePartner', 'useProvision', 'valuateInventory', 'valuateReceivables',
+        'writeDownAsset', 'writeUpAsset',
     ];
 
     /** @var list<string> */
@@ -65,8 +66,8 @@ final readonly class SystemDescriptionProjection
         'gdpduExport', 'incomeStatement', 'inventoryValuation', 'journal', 'journalExport',
         'measurementConsistency', 'openItems', 'overheadRates', 'partners', 'personalData',
         'personalDataDescription', 'productionCost', 'provisionRegister', 'receivablesValuation',
-        'systemDescription', 'tenantConfiguration', 'trialBalance', 'unappropriatedResult',
-        'unfinalizedEntries', 'vatReturn',
+        'reconciliationBridge', 'systemDescription', 'tenantConfiguration', 'trialBalance',
+        'unappropriatedResult', 'unfinalizedEntries', 'vatReturn',
     ];
 
     /**
@@ -157,6 +158,7 @@ final readonly class SystemDescriptionProjection
         ['objectType' => 'entityProfile', 'actions' => ['changed']],
         ['objectType' => 'mapping', 'actions' => ['imported']],
         ['objectType' => 'allocationScheme', 'actions' => ['changed']],
+        ['objectType' => 'reconciliationRules', 'actions' => ['changed']],
         ['objectType' => 'pack', 'actions' => ['changed']],
         ['objectType' => 'asset', 'actions' => ['acquired', 'disposed', 'usageReported', 'specialDepreciationBooked', 'writtenDown', 'writtenUp', 'reclassified']],
         ['objectType' => 'dimensionType', 'actions' => ['created']],

@@ -352,6 +352,7 @@ export class Tenant {
       baseCurrency,
       accounts,
       journal,
+      fiscalYears,
       costingRuns,
       ids,
       tenantId,

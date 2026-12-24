@@ -60,6 +60,7 @@ export function heldState(tenant: Tenant): unknown[] {
     tenant.mappings,
     tenant.legalForms,
     tenant.costing.allocationScheme(),
+    tenant.costing.reconciliationRules(),
     tenant.configStore?.snapshot(),
   ];
 }

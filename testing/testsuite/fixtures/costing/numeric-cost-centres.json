@@ -1,0 +1,127 @@
+{
+  "fixture": "numeric-cost-centres",
+  "description": "Cost centres are numbered in most companies, and until 2026-12-24 every fixture here gave them letters. A code like 4711 is a string in the books and stays one: through the allocation in both methods, the sheet, the rates and a run read back from storage. The two that are no array index for JavaScript, 0100 and VW, are here for the order of the stored document. PHP turns such a string into an integer as soon as it is an array key, so a run read back from a database had lost every one of them, and its sheet showed no costs at all under a correct total.",
+  "covers": ["F-KLR-001", "F-KLR-003", "F-KLR-004"],
+  "setup": {
+    "tenant": { "name": "Fixture GmbH", "baseCurrency": "EUR" },
+    "accounts": [
+      { "number": "1200", "name": "Bank", "type": "asset", "subtype": "bank" },
+      { "number": "4000", "name": "Fertigungsmaterial", "type": "expense" },
+      { "number": "4120", "name": "Gehälter", "type": "expense" }
+    ],
+    "fiscalYears": [ { "year": 2026, "start": "2026-01-01", "end": "2026-12-31" } ],
+    "vouchers": [ { "id": "$V1", "voucherNumber": "LOHN-2026-01", "voucherDate": "2026-01-31" } ],
+    "dimensionTypes": [ { "code": "costCenter", "name": "Kostenstelle" } ],
+    "dimensionValues": [
+      { "typeCode": "costCenter", "code": "100", "name": "Verwaltung (Hilfsstelle)" },
+      { "typeCode": "costCenter", "code": "200", "name": "Fertigung" },
+      { "typeCode": "costCenter", "code": "1000", "name": "Vertrieb" },
+      { "typeCode": "costCenter", "code": "0100", "name": "Lager" },
+      { "typeCode": "costCenter", "code": "VW", "name": "Verwaltung" }
+    ]
+  },
+  "steps": [
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-31", "voucherId": "$V1", "text": "Kosten Januar",
+        "lines": [
+          { "account": "4000", "side": "debit", "money": { "amount": "13000.00", "currency": "EUR" } },
+          { "account": "4120", "side": "debit", "money": { "amount": "1000.00", "currency": "EUR" },
+            "dimensions": [ { "type": "costCenter", "code": "100" } ] },
+          { "account": "4120", "side": "debit", "money": { "amount": "2000.00", "currency": "EUR" },
+            "dimensions": [ { "type": "costCenter", "code": "200" } ] },
+          { "account": "4120", "side": "debit", "money": { "amount": "1000.00", "currency": "EUR" },
+            "dimensions": [ { "type": "costCenter", "code": "1000" } ] },
+          { "account": "4120", "side": "debit", "money": { "amount": "300.00", "currency": "EUR" },
+            "dimensions": [ { "type": "costCenter", "code": "VW" } ] },
+          { "account": "4120", "side": "debit", "money": { "amount": "200.00", "currency": "EUR" },
+            "dimensions": [ { "type": "costCenter", "code": "0100" } ] },
+          { "account": "1200", "side": "credit", "money": { "amount": "17500.00", "currency": "EUR" } }
+        ]
+      },
+      "expect": { "result": { "sequenceNumber": 1 } }
+    },
+    {
+      "op": "setAllocationScheme",
+      "input": {
+        "method": "step_ladder",
+        "steps": [
+          { "sender": "100", "receivers": [ { "code": "200", "share": "60" }, { "code": "1000", "share": "40" } ] }
+        ],
+        "rates": [ { "costCenter": "200", "label": "Fertigungsgemeinkosten", "base": { "accounts": ["4000"] } } ]
+      },
+      "expect": { "result": { "valid": true } }
+    },
+    {
+      "op": "runCosting",
+      "input": { "fiscalYear": 2026, "period": 1 },
+      "expect": { "result": { "runId": "$R1", "status": "draft", "version": 1 } }
+    },
+    {
+      "op": "setAllocationScheme",
+      "input": {
+        "method": "simultaneous",
+        "steps": [
+          { "sender": "100", "receivers": [ { "code": "200", "share": "60" }, { "code": "1000", "share": "40" } ] }
+        ],
+        "rates": [ { "costCenter": "200", "label": "Fertigungsgemeinkosten", "base": { "accounts": ["4000"] } } ]
+      },
+      "expect": { "result": { "valid": true } }
+    },
+    {
+      "op": "runCosting",
+      "input": { "fiscalYear": 2026, "period": 1 },
+      "expect": { "result": { "runId": "$R2", "status": "draft", "version": 2 } }
+    }
+  ],
+  "projections": [
+    {
+      "name": "costAllocationSheet",
+      "params": { "runId": "$R1" },
+      "expect": {
+        "primary": [
+          { "costCenter": "0100", "total": "200.00" },
+          { "costCenter": "100", "total": "1000.00" },
+          { "costCenter": "1000", "total": "1000.00" },
+          { "costCenter": "200", "total": "2000.00" },
+          { "costCenter": "VW", "total": "300.00" }
+        ],
+        "afterAllocation": [
+          { "costCenter": "0100", "total": "200.00" },
+          { "costCenter": "100", "total": "0.00" },
+          { "costCenter": "1000", "total": "1400.00" },
+          { "costCenter": "200", "total": "2600.00" },
+          { "costCenter": "VW", "total": "300.00" }
+        ],
+        "grandTotal": "4500.00"
+      }
+    },
+    {
+      "name": "overheadRates",
+      "params": { "runId": "$R1" },
+      "expect": { "rates": [ { "costCenter": "200", "overhead": "2600.00", "base": "13000.00", "rate": "20.0000" } ] }
+    },
+    {
+      "name": "costAllocationSheet",
+      "params": { "runId": "$R2" },
+      "expect": {
+        "primary": [
+          { "costCenter": "0100", "total": "200.00" },
+          { "costCenter": "100", "total": "1000.00" },
+          { "costCenter": "1000", "total": "1000.00" },
+          { "costCenter": "200", "total": "2000.00" },
+          { "costCenter": "VW", "total": "300.00" }
+        ],
+        "afterAllocation": [
+          { "costCenter": "0100", "total": "200.00" },
+          { "costCenter": "100", "total": "0.00" },
+          { "costCenter": "1000", "total": "1400.00" },
+          { "costCenter": "200", "total": "2600.00" },
+          { "costCenter": "VW", "total": "300.00" }
+        ],
+        "grandTotal": "4500.00"
+      }
+    }
+  ]
+}

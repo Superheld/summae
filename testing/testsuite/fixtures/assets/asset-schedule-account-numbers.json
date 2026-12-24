@@ -1,0 +1,35 @@
+{
+  "fixture": "asset-schedule-account-numbers",
+  "description": "An account number is a string, also where it totals something. The rows per asset had it right; the totals per asset account came out of PHP as the number 1500 instead of the string \"1500\", because PHP turns such a string into an integer as soon as it is an array key. Every fixture before this one had an asset account with a leading zero, and those survive.",
+  "covers": ["F-CORE-055"],
+  "setup": {
+    "tenant": { "name": "Fixture GmbH", "baseCurrency": "EUR" },
+    "accounts": [
+      { "number": "1500", "name": "Machinery", "type": "asset", "subtype": "fixed_asset" },
+      { "number": "200", "name": "Bank", "type": "asset", "subtype": "bank" },
+      { "number": "6200", "name": "Depreciation", "type": "expense" }
+    ],
+    "fiscalYears": [{"year": 2026, "start": "2026-01-01", "end": "2026-12-31"}],
+    "vouchers": [{"id": "$V1", "voucherNumber": "AN-1", "voucherDate": "2026-01-01"}],
+    "ruleModule": {
+      "usefulLife": [{"assetClass": "machinery", "months": 24}],
+      "assetAccounts": { "acquisitionCounterAccount": "200", "depreciationExpenseAccount": "6200", "gwgExpenseAccount": "6200" }
+    }
+  },
+  "steps": [
+    {
+      "op": "acquireAsset",
+      "input": {
+        "name": "Machine",
+        "assetClass": "machinery",
+        "assetAccount": "1500",
+        "acquisitionCost": { "amount": "24000.00", "currency": "EUR" },
+        "acquiredOn": "2026-01-01",
+        "voucherId": "$V1",
+        "usefulLifeMonths": 24
+      },
+      "expect": { "result": {"route": "capitalize"} }
+    }
+  ],
+  "projections": [{"name": "assetSchedule", "params": {"fiscalYear": 2026}, "expect": {"byAccount": [{"account": "1500"}]}}]
+}

@@ -1,0 +1,370 @@
+{
+  "fixture": "reconciliation-bridge",
+  "description": "From the expenses in the books to the costs in the costing run, and back. Without a rule an expense is a cost, so the first run and the books agree. Then three things part them: a loss on a sale and an odd income are neutral and leave (`exclude`), depreciation is counted at another amount (`replace`: 6,000.00 for 8,000.00), and the owner's own work, which no posting carries, comes in (`add`: 4,000.00). The bridge says all of it in one place: the result in the books, 29,500.00, plus the effect of each rule is the operating result, 30,000.00, and both ends are added up from the postings on their own. A rule holds from a date to a date, so February has a rent that January had not, in a month without a single posting. Two things stay as they were. The journal: the trial balance is the one from before, because nothing of this is posted. And production cost, which goes into the balance sheet and is made of expenses: it counts the 8,000.00 of the books and no owner's salary. A run made earlier keeps its figures.",
+  "covers": ["F-KLR-002", "F-KLR-005"],
+  "setup": {
+    "tenant": { "name": "Fixture GmbH", "baseCurrency": "EUR" },
+    "accounts": [
+      { "number": "1200", "name": "Bank", "type": "asset", "subtype": "bank" },
+      { "number": "2310", "name": "Verluste aus Anlagenabgang", "type": "expense" },
+      { "number": "2700", "name": "Periodenfremde Erträge", "type": "revenue" },
+      { "number": "4000", "name": "Fertigungsmaterial", "type": "expense" },
+      { "number": "4120", "name": "Gehälter", "type": "expense" },
+      { "number": "4830", "name": "Abschreibungen", "type": "expense" },
+      { "number": "8400", "name": "Erlöse", "type": "revenue" }
+    ],
+    "fiscalYears": [{"year": 2026, "start": "2026-01-01", "end": "2026-12-31"}],
+    "vouchers": [{"id": "$V1", "voucherNumber": "KOST-2026-01", "voucherDate": "2026-01-31"}],
+    "dimensionTypes": [{"code": "costCenter", "name": "Kostenstelle"}],
+    "dimensionValues": [{"typeCode": "costCenter", "code": "FERT", "name": "Fertigung"}, {"typeCode": "costCenter", "code": "VW", "name": "Verwaltung"}],
+    "ruleModule": {
+      "productionCost": {
+        "treatments": [
+          { "component": "materialDirect", "treatment": "mandatory" },
+          { "component": "productionOverhead", "treatment": "mandatory" },
+          { "component": "administration", "treatment": "optional" }
+        ]
+      }
+    }
+  },
+  "steps": [
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-31",
+        "voucherId": "$V1",
+        "text": "Kosten Januar",
+        "lines": [
+          { "account": "1200", "side": "debit", "money": {"amount": "29500.00", "currency": "EUR"} },
+          { "account": "4000", "side": "debit", "money": {"amount": "20000.00", "currency": "EUR"} },
+          {
+            "account": "4120",
+            "side": "debit",
+            "money": { "amount": "30000.00", "currency": "EUR" },
+            "dimensions": [{"type": "costCenter", "code": "FERT"}]
+          },
+          {
+            "account": "4120",
+            "side": "debit",
+            "money": { "amount": "10000.00", "currency": "EUR" },
+            "dimensions": [{"type": "costCenter", "code": "VW"}]
+          },
+          {
+            "account": "4830",
+            "side": "debit",
+            "money": { "amount": "8000.00", "currency": "EUR" },
+            "dimensions": [{"type": "costCenter", "code": "FERT"}]
+          },
+          {
+            "account": "2310",
+            "side": "debit",
+            "money": { "amount": "3000.00", "currency": "EUR" },
+            "dimensions": [{"type": "costCenter", "code": "VW"}]
+          },
+          { "account": "8400", "side": "credit", "money": {"amount": "100000.00", "currency": "EUR"} },
+          { "account": "2700", "side": "credit", "money": {"amount": "500.00", "currency": "EUR"} }
+        ]
+      },
+      "expect": { "result": {"sequenceNumber": 1} }
+    },
+    {
+      "op": "setAllocationScheme",
+      "input": {
+        "steps": [],
+        "productionCost": {
+          "include": ["administration"],
+          "components": [
+            { "id": "materialDirect", "base": {"accounts": ["4000"]} },
+            { "id": "productionOverhead", "base": {"costCenters": ["FERT"]} },
+            { "id": "administration", "base": {"costCenters": ["VW"]} }
+          ]
+        }
+      },
+      "expect": { "result": {"valid": true} }
+    },
+    { "op": "runCosting", "input": {"fiscalYear": 2026, "period": 1}, "expect": {"result": {"runId": "$R0", "version": 1}} },
+    {
+      "op": "setReconciliationRules",
+      "input": { "rules": [{"kind": "adopt", "costType": "x", "accounts": ["4120"]}] },
+      "expect": { "comment": "Eine Art, die es nicht gibt", "error": "E_RECONCILIATION_RULE_INVALID" }
+    },
+    {
+      "op": "setReconciliationRules",
+      "input": {
+        "rules": [
+          {
+            "kind": "exclude",
+            "costType": "neutral",
+            "accounts": ["2310", "2700"],
+            "amounts": [{"costCenter": "VW", "money": {"amount": "4000.00", "currency": "EUR"}}]
+          }
+        ]
+      },
+      "expect": { "comment": "Ausschließen heißt weglassen, da gehört kein Betrag hin", "error": "E_RECONCILIATION_RULE_INVALID" }
+    },
+    {
+      "op": "setReconciliationRules",
+      "input": { "rules": [{"kind": "replace", "costType": "imputedDepreciation", "accounts": ["4830"]}] },
+      "expect": { "comment": "Ersetzen ohne Betrag wäre ausschließen", "error": "E_RECONCILIATION_RULE_INVALID" }
+    },
+    {
+      "op": "setReconciliationRules",
+      "input": {
+        "rules": [
+          {
+            "kind": "add",
+            "costType": "ownerSalary",
+            "amounts": [{"costCenter": "VW", "money": {"amount": "4000.00", "currency": "EUR"}}],
+            "validFrom": "2026-01-01",
+            "accounts": ["4120"]
+          }
+        ]
+      },
+      "expect": { "comment": "Zusatzkosten haben kein Konto", "error": "E_RECONCILIATION_RULE_INVALID" }
+    },
+    {
+      "op": "setReconciliationRules",
+      "input": { "rules": [{"kind": "exclude", "costType": "neutral", "accounts": ["1200"]}] },
+      "expect": { "comment": "Ein Bankkonto ist kein Aufwand", "error": "E_RECONCILIATION_RULE_INVALID" }
+    },
+    {
+      "op": "setReconciliationRules",
+      "input": {
+        "rules": [
+          {
+            "kind": "replace",
+            "costType": "imputedDepreciation",
+            "accounts": ["8400"],
+            "amounts": [
+              { "costCenter": "FERT", "money": {"amount": "5000.00", "currency": "EUR"} },
+              { "costCenter": "VW", "money": {"amount": "1000.00", "currency": "EUR"} }
+            ]
+          }
+        ]
+      },
+      "expect": { "comment": "Erträge lassen sich ausschließen, aber nicht ersetzen", "error": "E_RECONCILIATION_RULE_INVALID" }
+    },
+    {
+      "op": "setReconciliationRules",
+      "input": { "rules": [{"kind": "add", "costType": "x", "amounts": [{"costCenter": "VW", "money": {"amount": "0.00", "currency": "EUR"}}]}] },
+      "expect": { "comment": "Null ist kein Kostenbetrag", "error": "E_RECONCILIATION_RULE_INVALID" }
+    },
+    {
+      "op": "setReconciliationRules",
+      "input": { "rules": [{"kind": "add", "costType": "x", "amounts": [{"costCenter": "VW", "money": {"amount": "1.00", "currency": "USD"}}]}] },
+      "expect": { "comment": "Eine fremde Währung", "error": "E_RECONCILIATION_RULE_INVALID" }
+    },
+    {
+      "op": "setReconciliationRules",
+      "input": {
+        "rules": [
+          {
+            "kind": "add",
+            "costType": "ownerSalary",
+            "amounts": [{"costCenter": "VW", "money": {"amount": "4000.00", "currency": "EUR"}}],
+            "validFrom": "2026-02-01",
+            "validTo": "2026-01-31"
+          }
+        ]
+      },
+      "expect": { "comment": "Endet vor dem Beginn", "error": "E_RECONCILIATION_RULE_INVALID" }
+    },
+    {
+      "op": "setReconciliationRules",
+      "input": {
+        "rules": [
+          {
+            "kind": "replace",
+            "costType": "imputedDepreciation",
+            "accounts": ["4830"],
+            "amounts": [
+              { "costCenter": "FERT", "money": {"amount": "5000.00", "currency": "EUR"} },
+              { "costCenter": "VW", "money": {"amount": "1000.00", "currency": "EUR"} }
+            ],
+            "validTo": "2026-03-31"
+          },
+          { "kind": "exclude", "costType": "neutral", "accounts": ["4830"], "validFrom": "2026-03-31" }
+        ]
+      },
+      "expect": { "comment": "Zwei Regeln für ein Konto am selben Tag", "error": "E_RECONCILIATION_RULE_INVALID" }
+    },
+    {
+      "op": "setReconciliationRules",
+      "input": { "rules": [{"kind": "exclude", "costType": "neutral", "accounts": ["9999"]}] },
+      "expect": { "comment": "Ein Konto, das es nicht gibt", "error": "E_ACCOUNT_UNKNOWN" }
+    },
+    {
+      "op": "setReconciliationRules",
+      "input": {
+        "rules": [
+          {
+            "kind": "replace",
+            "costType": "imputedDepreciation",
+            "accounts": ["4830"],
+            "amounts": [
+              { "costCenter": "FERT", "money": {"amount": "5000.00", "currency": "EUR"} },
+              { "costCenter": "VW", "money": {"amount": "1000.00", "currency": "EUR"} }
+            ],
+            "validTo": "2026-03-31"
+          },
+          { "kind": "exclude", "costType": "neutral", "accounts": ["4830"], "validFrom": "2026-04-01" }
+        ]
+      },
+      "expect": { "comment": "Nacheinander dürfen sie", "result": {"ruleCount": 2} }
+    },
+    {
+      "op": "setReconciliationRules",
+      "input": {
+        "rules": [
+          { "kind": "exclude", "costType": "neutral", "accounts": ["2310", "2700"] },
+          {
+            "kind": "replace",
+            "costType": "imputedDepreciation",
+            "accounts": ["4830"],
+            "amounts": [
+              { "costCenter": "FERT", "money": {"amount": "5000.00", "currency": "EUR"} },
+              { "costCenter": "VW", "money": {"amount": "1000.00", "currency": "EUR"} }
+            ]
+          },
+          {
+            "kind": "add",
+            "costType": "ownerSalary",
+            "amounts": [{"costCenter": "VW", "money": {"amount": "4000.00", "currency": "EUR"}}],
+            "validFrom": "2026-01-01"
+          },
+          {
+            "kind": "add",
+            "costType": "imputedRent",
+            "amounts": [{"costCenter": "VW", "money": {"amount": "900.00", "currency": "EUR"}}],
+            "validFrom": "2026-02-01",
+            "validTo": "2026-02-28"
+          }
+        ]
+      },
+      "expect": { "result": {"ruleCount": 4} }
+    },
+    { "op": "runCosting", "input": {"fiscalYear": 2026, "period": 1}, "expect": {"result": {"runId": "$R1", "version": 2}} },
+    { "op": "runCosting", "input": {"fiscalYear": 2026, "period": 2}, "expect": {"result": {"runId": "$R2", "version": 1}} }
+  ],
+  "projections": [
+    {
+      "name": "reconciliationBridge",
+      "params": { "runId": "$R0" },
+      "expect": {
+        "comment": "Ohne Regeln ist das Betriebsergebnis das Ergebnis der Bücher, auch nachdem es Regeln gibt",
+        "version": 1,
+        "financial": { "revenue": "100500.00", "expense": "71000.00", "result": "29500.00" },
+        "adjustments": [],
+        "costing": { "revenue": "100500.00", "costs": "71000.00", "result": "29500.00" }
+      }
+    },
+    {
+      "name": "reconciliationBridge",
+      "params": { "runId": "$R1" },
+      "expect": {
+        "comment": "29.500 + 2.500 + 2.000 − 4.000 = 30.000",
+        "status": "draft",
+        "version": 2,
+        "fiscalYear": 2026,
+        "period": 1,
+        "financial": { "revenue": "100500.00", "expense": "71000.00", "result": "29500.00" },
+        "adjustments": [
+          { "kind": "exclude", "costType": "neutral", "accounts": ["2310", "2700"], "financial": "2500.00", "imputed": "0.00", "effect": "2500.00" },
+          {
+            "kind": "replace",
+            "costType": "imputedDepreciation",
+            "accounts": ["4830"],
+            "financial": "8000.00",
+            "imputed": "6000.00",
+            "effect": "2000.00"
+          },
+          { "kind": "add", "costType": "ownerSalary", "accounts": [], "financial": "0.00", "imputed": "4000.00", "effect": "-4000.00" }
+        ],
+        "costing": { "revenue": "100000.00", "costs": "70000.00", "result": "30000.00" }
+      }
+    },
+    {
+      "name": "reconciliationBridge",
+      "params": { "runId": "$R2" },
+      "expect": {
+        "comment": "Ein Monat ohne Buchung, mit Miete ab Februar",
+        "financial": { "revenue": "0.00", "expense": "0.00", "result": "0.00" },
+        "adjustments": [
+          { "kind": "exclude", "costType": "neutral", "effect": "0.00" },
+          { "kind": "replace", "costType": "imputedDepreciation", "effect": "-6000.00" },
+          { "kind": "add", "costType": "ownerSalary", "effect": "-4000.00" },
+          { "kind": "add", "costType": "imputedRent", "effect": "-900.00" }
+        ],
+        "costing": { "revenue": "0.00", "costs": "10900.00", "result": "-10900.00" }
+      }
+    },
+    {
+      "name": "costAllocationSheet",
+      "params": { "runId": "$R0" },
+      "expect": {
+        "primary": [{"costCenter": "FERT", "total": "38000.00"}, {"costCenter": "VW", "total": "13000.00"}],
+        "primaryByOrigin": [{"costCenter": "FERT", "financial": "38000.00", "imputed": "0.00"}, {"costCenter": "VW", "financial": "13000.00", "imputed": "0.00"}],
+        "grandTotal": "51000.00"
+      }
+    },
+    {
+      "name": "costAllocationSheet",
+      "params": { "runId": "$R1" },
+      "expect": {
+        "comment": "FERT 30.000 + 5.000, VW 10.000 + 1.000 + 4.000",
+        "primary": [{"costCenter": "FERT", "total": "35000.00"}, {"costCenter": "VW", "total": "15000.00"}],
+        "primaryByOrigin": [{"costCenter": "FERT", "financial": "30000.00", "imputed": "5000.00"}, {"costCenter": "VW", "financial": "10000.00", "imputed": "5000.00"}],
+        "grandTotal": "50000.00"
+      }
+    },
+    {
+      "name": "productionCost",
+      "params": { "runId": "$R1" },
+      "expect": {
+        "comment": "Aufwand, keine kalkulatorischen Kosten: FERT mit den 8.000 der Bücher, VW ohne Unternehmerlohn und ohne den Verlust",
+        "total": "68000.00",
+        "components": [
+          { "id": "materialDirect", "amount": "20000.00" },
+          { "id": "productionOverhead", "amount": "38000.00" },
+          { "id": "administration", "amount": "10000.00" }
+        ]
+      }
+    },
+    {
+      "name": "trialBalance",
+      "params": { "fiscalYear": 2026 },
+      "expect": { "comment": "Nichts davon ist gebucht", "rows": [ { "account": "1200", "balance": "29500.00" }, { "account": "2310", "balance": "3000.00" }, { "account": "2700", "balance": "-500.00" }, { "account": "4000", "balance": "20000.00" }, { "account": "4120", "balance": "40000.00" }, { "account": "4830", "balance": "8000.00" }, { "account": "8400", "balance": "-100000.00" } ] }
+    },
+    {
+      "name": "tenantConfiguration",
+      "params": {},
+      "expect": {
+        "reconciliationRules": [
+          { "kind": "exclude", "costType": "neutral", "accounts": ["2310", "2700"] },
+          {
+            "kind": "replace",
+            "costType": "imputedDepreciation",
+            "accounts": ["4830"],
+            "amounts": [
+              { "costCenter": "FERT", "money": {"amount": "5000.00", "currency": "EUR"} },
+              { "costCenter": "VW", "money": {"amount": "1000.00", "currency": "EUR"} }
+            ]
+          },
+          {
+            "kind": "add",
+            "costType": "ownerSalary",
+            "amounts": [{"costCenter": "VW", "money": {"amount": "4000.00", "currency": "EUR"}}],
+            "validFrom": "2026-01-01"
+          },
+          {
+            "kind": "add",
+            "costType": "imputedRent",
+            "amounts": [{"costCenter": "VW", "money": {"amount": "900.00", "currency": "EUR"}}],
+            "validFrom": "2026-02-01",
+            "validTo": "2026-02-28"
+          }
+        ]
+      }
+    }
+  ]
+}

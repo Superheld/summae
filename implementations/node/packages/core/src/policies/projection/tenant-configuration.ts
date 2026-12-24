@@ -43,6 +43,8 @@ export class TenantConfigurationProjection {
     private readonly dimensions: DimensionRegistry,
     /** Raw, as `setAllocationScheme` accepts it. */
     private readonly allocationScheme: Record<string, unknown> | null,
+    /** Raw, as `setReconciliationRules` accepts them. */
+    private readonly reconciliationRules: readonly unknown[],
     private readonly mappings: MappingRegistry,
     /**
      * Which appropriation targets the pack offers. Same reason as `dimensionRules`: it is the
@@ -84,6 +86,7 @@ export class TenantConfigurationProjection {
       // because the alternative is inferring it from postings that go through.
       accountUsageRules: this.combinations.usageRulesInForce(),
       allocationScheme: this.allocationScheme,
+      reconciliationRules: this.reconciliationRules,
       mappings: this.mappings.summaries(),
       appropriationTargets: [...this.appropriationTargets],
       entityProfile: this.entityProfile,

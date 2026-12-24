@@ -121,6 +121,7 @@ export { AssetService } from './policies/expansion/assets/asset-service.js';
 
 // Costing
 export { CostingRun } from './policies/expansion/costing/costing-run.js';
+export type { Reconciliation } from './policies/expansion/costing/reconciliation-rules.js';
 export {
   InventoryValuation,
   type InventoryCategoryRow,

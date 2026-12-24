@@ -39,6 +39,20 @@ versioning per SemVer (0.x: minor may break).
 - `systemDescription` lists operations and reports in alphabetical order. The two implementations had
   different ones.
 
+### Imputed costs, and the way from the books to the operating result
+
+- **`setReconciliationRules`** says where costs differ from expenses: `exclude` what is neutral, `replace`
+  depreciation with another amount, `add` the owner's salary. The rules hold for costing runs and never reach
+  the journal. Production cost keeps counting what is booked.
+- **`reconciliationBridge`** goes from the result in the books to the operating result, one line per rule.
+- `costAllocationSheet` has `primaryByOrigin`: what comes from the books and what from a rule.
+
+### Cost centres and accounts made of digits (PHP, IMPL-084)
+
+- **The cost allocation sheet of a stored run was empty when cost centres are numbers** (`"4711"`), above a
+  correct total. The stored run is complete; this version shows it.
+- `assetSchedule.byAccount[].account` was a number instead of a string for accounts without a leading zero.
+
 ### Moving an asset to another account
 
 - **`reclassifyAsset`** moves the book value and lets the depreciation run on. `assetSchedule` shows it under

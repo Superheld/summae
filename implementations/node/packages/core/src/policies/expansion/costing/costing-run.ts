@@ -1,4 +1,5 @@
 import { DomainError } from '../../../domain-error.js';
+import type { Reconciliation } from './reconciliation-rules.js';
 import type { OverheadRate, ProductionCostResult, RateWarning } from './costing-service.js';
 import type { Money } from '../../../substrate/money.js';
 import type { PeriodRef } from '../../../substrate/period-ref.js';
@@ -28,6 +29,8 @@ export class CostingRun {
     readonly rates: OverheadRate[] = [],
     readonly rateWarnings: RateWarning[] = [],
     readonly productionCost: ProductionCostResult | null = null,
+    /** Null for a run made before there were rules (0.20). */
+    readonly reconciliation: Reconciliation | null = null,
   ) {}
 
   status(): string {
@@ -67,6 +70,7 @@ export class CostingRun {
       rates: this.rates,
       rateWarnings: this.rateWarnings,
       productionCost: this.productionCost,
+      reconciliation: this.reconciliation,
     };
   }
 
@@ -83,6 +87,7 @@ export class CostingRun {
     rates: OverheadRate[],
     rateWarnings: RateWarning[],
     productionCost: ProductionCostResult | null,
+    reconciliation: Reconciliation | null,
   ): CostingRun {
     const run = new CostingRun(
       id,
@@ -95,6 +100,7 @@ export class CostingRun {
       rates,
       rateWarnings,
       productionCost,
+      reconciliation,
     );
     run.runStatus = status;
     return run;

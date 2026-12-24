@@ -1,6 +1,6 @@
 import { DomainError, rejectedValue } from '../../../domain-error.js';
 import type { AccountRepository,
-  CostingRunRepository, JournalRepository } from '../../../port.js';
+  CostingRunRepository, FiscalYearRepository, JournalRepository } from '../../../port.js';
 import type { Currency } from '../../../substrate/currency.js';
 import { InvalidValue } from '../../../substrate/errors.js';
 import type { AuditWriter } from '../../../ledger/audit-writer.js';
@@ -12,6 +12,7 @@ import { Uuid } from '../../../substrate/uuid.js';
 import { AccountNumber } from '../../../substrate/account-number.js';
 import { Rational } from '../../../substrate/rational.js';
 import { CostingRun } from './costing-run.js';
+import { ReconciliationRules } from './reconciliation-rules.js';
 import { solveSimultaneously } from './simultaneous-allocation.js';
 import { compareStrings } from '../../../substrate/string-order.js';
 
@@ -131,10 +132,15 @@ export class CostingService {
    * second serializer can drift from the first one.
    */
   private schemeData: Record<string, unknown> | null = null;
+  private reconciliation = ReconciliationRules.none();
+  /** As given, for the same reason as `schemeData`. */
+  private reconciliationData: readonly unknown[] = [];
+
   constructor(
     private readonly baseCurrency: Currency,
     private readonly accounts: AccountRepository,
     private readonly journal: JournalRepository,
+    private readonly fiscalYears: FiscalYearRepository,
     /**
      * Where the runs live (F-KLR-001/004).
      *
@@ -175,6 +181,38 @@ export class CostingService {
    */
   restoreAllocationScheme(input: Record<string, unknown>): void {
     this.pendingScheme = CostingService.schemeOf(input);
+  }
+
+  /**
+   * Say where costs differ from the expenses in the books (`setReconciliationRules`, F-KLR-002).
+   *
+   * The whole set at once, like the allocation scheme. It holds for the runs made from now on; the ones
+   * already made keep the figures they were made with.
+   */
+  setReconciliationRules(input: Record<string, unknown>): Record<string, unknown> {
+    const data = Array.isArray(input.rules) ? (input.rules as readonly unknown[]) : [];
+    const rules = ReconciliationRules.fromData(data, this.baseCurrency);
+    rules.assertAccounts(this.accounts);
+    const before = this.reconciliation.count();
+    this.reconciliation = rules;
+    this.reconciliationData = data;
+    if (this.audit !== null && this.tenantId !== null) {
+      this.audit.record(this.audit.actorOf(input), 'reconciliationRules', this.tenantId, 'changed', {
+        ruleCount: { from: before, to: rules.count() },
+      });
+    }
+    this.configStore?.rememberReconciliationRules(data);
+
+    return { ruleCount: rules.count() };
+  }
+
+  restoreReconciliationRules(data: readonly unknown[]): void {
+    this.reconciliation = ReconciliationRules.fromData(data, this.baseCurrency);
+    this.reconciliationData = data;
+  }
+
+  reconciliationRules(): readonly unknown[] {
+    return this.reconciliationData;
   }
 
   /** Applies what `restoreAllocationScheme` handed back, once, at the moment it is first needed. */
@@ -330,7 +368,10 @@ export class CostingService {
     const periodRef = new PeriodRef(fiscalYear, period);
 
     const zero = Money.zero(this.baseCurrency);
-    const primary = new Map<string, Money>();
+    const reconciliation = this.reconciliation.forPeriod(
+      this.fiscalYears.byYear(fiscalYear)?.periods().find((candidate) => candidate.number === period) ?? null,
+      this.baseCurrency,
+    );
     const accountTotals = new Map<string, Money>();
 
     for (const entry of this.journal.forFiscalYear(fiscalYear)) {
@@ -345,27 +386,24 @@ export class CostingService {
         const number = account.number.toString();
         const signedLine = line.side === 'debit' ? line.money : line.money.negate();
         accountTotals.set(number, (accountTotals.get(number) ?? zero).add(signedLine));
-
-        if (account.type !== 'expense') continue;
-        for (const dimension of line.dimensions) {
-          if (dimension.type !== 'costCenter') continue;
-          const signed = line.side === 'debit' ? line.money : line.money.negate();
-          primary.set(dimension.code, (primary.get(dimension.code) ?? zero).add(signed));
-        }
+        reconciliation.take(number, account.type, line, signedLine);
       }
     }
 
     // Allocation: distribute, never create — by either method.
-    const after =
-      this.method === 'simultaneous'
-        ? this.allocateSimultaneously(primary)
-        : this.allocateByStepLadder(primary);
+    const primary = reconciliation.costs;
+    const after = this.allocateTotals(primary);
 
     let grandTotal = zero;
     for (const total of after.values()) grandTotal = grandTotal.add(total);
 
     const computed = this.computeRates(after, accountTotals);
-    const productionCost = this.computeProductionCost(after, accountTotals);
+    // Production cost goes into the balance sheet and is made of expenses, never of imputed costs
+    // (F-KLR-005). So it gets an allocation of its own as soon as the two differ.
+    const productionCost = this.computeProductionCost(
+      reconciliation.departsFromTheBooks() ? this.allocateTotals(reconciliation.bookCosts) : after,
+      accountTotals,
+    );
 
     // The next version comes from what is stored, not from a counter in this object: a counter
     // starts at zero in every new process, so the second run of a period would have claimed to be
@@ -383,6 +421,7 @@ export class CostingService {
       computed.rates,
       computed.warnings,
       productionCost,
+      reconciliation.toJSON(),
     );
     this.runs.add(run);
     if (this.audit !== null) {
@@ -434,8 +473,39 @@ export class CostingService {
       version: run.version,
       method: run.method,
       primary: this.serializeTotals(run.primary),
+      // What of `primary` comes from the books and what from a rule. Null for a run made before 0.20.
+      primaryByOrigin: run.reconciliation?.costCenters ?? null,
       afterAllocation: this.serializeTotals(run.afterAllocation),
       grandTotal: run.grandTotal.amountAsString(),
+    };
+  }
+
+  /**
+   * From the result in the books to the operating result, step by step (`reconciliationBridge`).
+   *
+   * Both ends are added up from the postings on their own, so that the steps between them have something
+   * to be right about: `financial.result` plus every `effect` is `costing.result`.
+   */
+  reconciliationBridge(params: Record<string, unknown>): Record<string, unknown> {
+    const run = this.requireRun(params.runId);
+    if (run.reconciliation === null) {
+      throw new DomainError(
+        'E_INPUT_INVALID',
+        `run ${run.id.value} was made before the reconciliation existed — run the costing again`,
+        { runId: run.id.value },
+      );
+    }
+    const { financial, adjustments, costing } = run.reconciliation;
+
+    return {
+      runId: run.id.value,
+      status: run.status(),
+      version: run.version,
+      fiscalYear: run.period.fiscalYear,
+      period: run.period.period,
+      financial,
+      adjustments,
+      costing,
     };
   }
 
@@ -719,6 +789,10 @@ export class CostingService {
     }
 
     return { rates, warnings };
+  }
+
+  private allocateTotals(primary: Map<string, Money>): Map<string, Money> {
+    return this.method === 'simultaneous' ? this.allocateSimultaneously(primary) : this.allocateByStepLadder(primary);
   }
 
   /**

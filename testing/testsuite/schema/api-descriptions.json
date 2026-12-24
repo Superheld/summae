@@ -462,6 +462,21 @@
       },
       "example": {"assetId": "$press", "assetAccount": "0110", "date": "2026-12-31"}
     },
+    "setReconciliationRules": {
+      "summary": "Says where costs differ from the expenses in the books. Replaces the rules set before.",
+      "fields": {
+        "rules": "All rules. An empty list removes them.",
+        "rules[].kind": "\"exclude\" (no cost at all), \"replace\" (another amount) or \"add\" (a cost the books do not have).",
+        "rules[].costType": "A name of your choice, shown in reconciliationBridge.",
+        "rules[].accounts": "The accounts it is about. Not with \"add\".",
+        "rules[].amounts": "What counts instead or on top, per period. Not with \"exclude\".",
+        "rules[].amounts[].costCenter": "The cost centre that carries it.",
+        "rules[].amounts[].money": "The amount per period.",
+        "rules[].validFrom": "First day it holds. Default: always.",
+        "rules[].validTo": "Last day it holds. Default: no end."
+      },
+      "example": {"rules": [{"kind": "add", "costType": "ownerSalary", "amounts": [{"costCenter": "ADMIN", "money": {"amount": "4000.00", "currency": "EUR"}}], "validFrom": "2026-01-01"}]}
+    },
     "setAllocationScheme": {
       "summary": "Says how costs move from one cost centre to others, and what overhead rates to work out.",
       "fields": {
@@ -681,6 +696,10 @@
     "auditDataExport": {
       "summary": "General ledger and trial balance in the AICPA format for US audits.",
       "example": {"fiscalYear": 2026}
+    },
+    "reconciliationBridge": {
+      "summary": "From the result in the books to the operating result of a costing run, one line per rule.",
+      "example": {"runId": "$run"}
     },
     "costAllocationSheet": {
       "summary": "The costs of a run by cost centre, before and after allocation.",

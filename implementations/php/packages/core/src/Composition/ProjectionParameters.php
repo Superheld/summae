@@ -144,6 +144,9 @@ final class ProjectionParameters
             'fiscalYear' => ['type' => 'integer', 'required' => true],
             'asOf' => ['type' => 'date'],
         ],
+        'reconciliationBridge' => [
+            'runId' => ['type' => 'string', 'required' => true],
+        ],
         'costAllocationSheet' => [
             'runId' => ['type' => 'string', 'required' => true],
             'fiscalYear' => ['type' => 'integer'],

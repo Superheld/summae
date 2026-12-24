@@ -56,7 +56,7 @@ status, so scanning the list no longer suggests open work that is long done. Res
 keep their original text under the resolution note: why a decision was made is worth more than
 a short file.
 
-**Highest number issued: `IMPL-083`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
+**Highest number issued: `IMPL-084`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
 reused, so this table lists open findings too — as one line with a pointer, never with their text,
 which stays in `FINDINGS-OPEN.md` until the finding is closed.
 
@@ -128,7 +128,7 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-040 `E_AMOUNT_SCALE_MISMATCH` has nothing behind it | ✅ **RESOLVED 2026-08-28** — built at the persistence boundary, where the catalogue always said it belonged ("Betrag im Bestand"), and it found a live defect on the way: both hydrators rebuilt the currency at its **ISO default** instead of the tenant's `currencyScale`, so a scale-3 tenant could not read its own books back (raw `InvalidValue` out of the adapter) and a scale-0 one had its amounts silently widened. Twelve thousand hydrations per suite run agreed with the wrong default because every fixture that re-hydrates money runs at scale 2 — exactly the "SF-15 passes because both runtimes agree" the entry named. Not a fixture: a store on the wrong scale cannot be produced by this engine, so the suite cannot build one. `AmountScaleTest`/`amount-scale.test.ts`, five cases each, both directions |
 | IMPL-041 F-KLR-002 (Abgrenzungsrechnung) is not built | ✅ **DECIDED 2026-08-28 — it is wanted, and the 2026-08-23 scope decision did not retire it.** That decision excluded three *decision-support* methods; the Abgrenzungsrechnung is the intake stage BAB and Umlage (both built) sit on, and `F-KLR-005` — kalkulatorische Kosten, the content of its *replace* and *add* rules — stands unretired in the same list. What its absence means is now written down rather than left implied: **in summae, Kosten == Aufwand**, so the ACL that justifies costing as its own bounded context does not exist. The requirement row says so, `lieferumfang.md` stops promising "Abgrenzung", and the design already exists (`costing-modell.md` § 2) — what is open is a build, not a question |
 | IMPL-042 F-IO-008 (DATEV import) is not built | ✅ **DECIDED 2026-08-28 — deferred, with the blocker named and verifiable in the shipped pack.** The way back needs BU key → `taxCode`, and `datevBu` maps forward only: five of ten `de` tax codes carry no `datevBu` at all, and `USt19`/`USt19WA` both carry `3`. The inverse is neither total nor unique, so an import would guess — and what it would guess is the **tax**. Unblocked by an injective reverse block in the pack plus a real batch to verify the format against; until then the way back is the app's, the same line CAMT and XRechnung already sit on |
-| IMPL-043 F-KLR-005 is covered by fixtures about the case it excludes | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
+| IMPL-043 F-KLR-005 is covered by fixtures about the case it excludes | ✅ **BUILT 2026-12-24** — imputed costs exist now: `setReconciliationRules` excludes, replaces and adds, `reconciliationBridge` ties the result in the books to the operating result. Fixture `costing/reconciliation-bridge` proves the requirement about its own subject, including that the trial balance and production cost do not move |
 | IMPL-044 the language-neutral API spec was held against nothing | ✅ **RESOLVED 2026-08-29** — `knowledge/50-spezifikation/api.md` calls its projection list *"the vollständige"* and was ten projections and sixteen operations behind, with two names (`writeDown`, `writeUp`) that no implementation ever carried and one (`systemDocumentation`) that was renamed before it shipped; the policy-kind census in `jurisdiction-profil.md` was fourteen expansions short and had **no bucket at all** for the nineteen master-data operations, which is how it could feel complete while proving nothing. Both documents completed and now held against `api-parameters.json` — the same contract the dispatcher validates against — by `ApiSpecDocTest`/`api-spec-doc.test.ts` in both languages. Same shape as IMPL-037 one folder over: the derived artefacts were guarded, the normative prose was not |
 | IMPL-045 the personal-data inventory stops at the exchange format | ✅ **RESOLVED 2026-08-29** — three fields on stored aggregates (`asset.name`, `provision.reason`, `deferral.reason`) were in neither §1 of the GDPR census nor `personalDataDescription`, because both lists had silently inherited the boundary of the *exchange* format. Added to both, once IMPL-046 made them declarable; the fixture that pinned the complete list is superseded by `personal-data-description-claims` on the same reading as `system-description-claims`, and the two lists now hold **each other** — the GDPR doc test compares the document's inventory with what the projection publishes, in both languages. Two neighbours stay open on purpose: whether an account name belongs in the inventory (§7 row 7) and the two columnar stores (IMPL-047) |
 | IMPL-046 five persisted record kinds are a shared format no oracle covers | ✅ **RESOLVED 2026-08-29, format 0.10** — six `$defs` (`asset`, `assetState`, `costingRun`, `provision`, `deferral`, `inventoryValuation`), a `## v0.10` section, and two new guards: the cross-test now compares **the stored documents themselves** between the two engines and validates each against the schema (358 documents), and `PersistedDocumentContractTest`/`persisted-document-contract.test.ts` hold every table the adapter creates against a declared document type. **The first run found a real defect** — PHP encoded an empty map as `[]`, Node as `{}`, so two engines on one database wrote two different documents; same idiom as `auditRecord.changes`, same fix. Two columnar tables stay declared-by-exception (IMPL-047) |
@@ -149,6 +149,7 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-081 answers differed between the implementations | ✅ **RESOLVED 2026-12-24** — empty maps as `[]` in PHP, `taxPeriod` missing from its `journal`, two orders in `systemDescription`. The cross-test compares every report now |
 | IMPL-082 assets with a deviating or short fiscal year | ✅ **RESOLVED 2026-12-24** — depreciation of unopened years filed under the calendar year, usage and special depreciation dated 31 December, a pool shortened with its year, and a movement schedule that did not match its accounts |
 | IMPL-083 blank text made of other spaces | ✅ **RESOLVED 2026-12-24** — PHP trimmed ASCII spaces, Node all of them; a name of no-break spaces was refused by one and stored by the other |
+| IMPL-084 a code made of digits is an integer as soon as it is an array key | ✅ **RESOLVED 2026-12-24** — PHP lost every numbered cost centre when it read a costing run from the database; `assetSchedule` gave account numbers as numbers |
 | IMPL-047 two persisted stores are columnar and undeclared | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
 | IMPL-048 the adapters agree on row order and stored bytes by coincidence | ✅ **RESOLVED 2026-08-30** — the order of a repository read is a contract now, stated on the ports in both languages and established in application code after hydration, never by `ORDER BY`. Nine Node reads ordered by `rowid`; three PHP reads ordered by nothing; `open_items.all()` and `assets.all()` were sorted in **neither** language's application code and agreed only because UUIDv7 is time-ordered. `RepositoryOrderContractTest` / `repository-order-contract.test.ts` make the store adversarial — every `summae_*` table emptied and re-inserted backwards, so SQLite's scan order is the exact opposite of the documented one — and thirteen reads plus the audit chain have to come back unchanged. The document columns are pinned to `text` (MySQL's native `JSON` is binary and reorders keys), guarded by recording the schema builder itself, since SQLite maps both spellings to the same column and cannot answer the question. **Pinning the type found a live Postgres defect the memo had not predicted:** the audit filter reads into the payload with `->>`, which needs a json value, so nine fixtures crashed on Postgres the moment the column stopped being one — `AuditSql` casts per row now, in the predicate, where it is visible |
 | IMPL-049 a posting is several statements and no transaction | ✅ **RESOLVED 2026-12-24** — and it did not need the crash the entry assumed: any *refused* `postVoucher` left its voucher in the books, and the corrected retry then read as a duplicate. A `UnitOfWork` port, required by `Tenant`, and `Tenant.atomically` around every dispatched operation; undo log in memory, transaction in the adapters. Proven by breaking all state-changing operations at every id they draw |
@@ -3444,3 +3445,56 @@ The reason of a write-down was stored with them in PHP and without in Node.
 
 `Substrate\Text::trim` in PHP does what JavaScript does, and `TextTest` keeps the core from using the other
 one. Fixture `core/blank-is-blank-in-every-space`.
+
+## IMPL-043 — F-KLR-005 is covered by three fixtures about the one case it excludes — ✅ BUILT 2026-12-24
+
+**Found 2026-08-28** while deciding IMPL-041.
+
+`F-KLR-005` requires kalkulatorische Kosten to be carried as their own entries in the costing
+circle, never in the financial-accounting journal. Three fixtures name it in `covers`:
+`costing/production-cost`, `pack/de-pack/de-herstellungskosten` and
+`pack/us-pack/us-inventory-costing`. All three are about **production cost** — and production cost
+per § 255 Abs. 2 HGB is built from *Aufwendungen*, so kalkulatorische Kosten are the one thing that
+may **not** be counted into it. The fixtures are correct about their own subject; they simply prove
+the opposite case to the one the requirement states.
+
+**What is actually true today:** summae has no kalkulatorische Kosten at all — see IMPL-041, where
+the same gap shows from the other side (`Kosten == Aufwand`, because the Abgrenzungsrechnung that
+would introduce them is not built). F-KLR-005's "never in the Fibu journal" is therefore satisfied
+**vacuously**: nothing is in the journal because nothing exists. A requirement satisfied by the
+absence of its own subject is not covered, it is unfalsifiable.
+
+**Why this is its own entry and not part of IMPL-041.** It is a different defect. IMPL-041 is a
+capability that was never built; this is a `covers` claim that does not hold, in a fixture that is
+otherwise right. And it is the concrete demonstration of what the IMPL-039 guard **cannot** do:
+that guard checks an ID is *declared*, which `F-KLR-005` is. Whether the fixture behind an ID proves
+the requirement is not mechanically checkable, and pretending otherwise would be the more dangerous
+outcome — a green guard reading as "every requirement is proven".
+
+**What would close it.** Either F-KLR-005 loses the citations and joins F-KLR-002 as an
+explicitly unbuilt requirement (the honest reading of the evidence), or its "never in the Fibu
+journal" half is restated as what it really guards — that `runCosting` writes no journal entry —
+and a fixture proves *that*, which is checkable today. **Built in the meantime: nothing**, and
+deliberately: it is a decision about what the requirement means, and the same pass has already
+decided two of those.
+
+**Closed by building it.** Imputed costs are rules of a costing run: `setReconciliationRules` says which
+expenses are no costs, which count at another amount, and what comes in on top. They are frozen into the run and
+never posted. "Never in the journal" is no longer true for want of a subject: the fixture has imputed
+depreciation and an owner's salary, and its trial balance is the one from before. Production cost is worked out
+from the book amounts, with an allocation of its own where the two differ.
+
+## IMPL-084 — a code made of digits is an integer as soon as it is an array key
+
+**Found and closed 2026-12-24**, while reading the PHP costing run for the reconciliation.
+
+PHP turns the array key `"4711"` into the integer 4711. Three places forgot:
+
+- **`DatabaseCostingRunRepository` kept only string keys.** A costing run read back from the database had lost every
+  cost centre with a number for a name. The cost allocation sheet showed no lines above a correct total. What was
+  stored is complete, so a fixed version shows old runs correctly.
+- **`assetSchedule.byAccount[].account`** was the number 1500 instead of the string `"1500"`.
+- The `details.account` of `E_SETTLEMENT_EXCEEDS_ENTRY` likewise.
+
+Nothing noticed, because every fixture gave cost centres letters and asset accounts a leading zero. Both are rare
+in practice. Fixtures `costing/numeric-cost-centres` and `assets/asset-schedule-account-numbers`.

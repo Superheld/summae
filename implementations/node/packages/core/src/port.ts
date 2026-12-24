@@ -311,6 +311,7 @@ export interface TenantRecordData {
     dimensionTypes: Array<{ code: string }>;
     dimensionValues: Array<{ typeCode: string; code: string }>;
     allocationScheme: Record<string, unknown> | null;
+    reconciliationRules: readonly unknown[];
     mappings: Record<string, unknown>[];
     /** What the entity IS — legal form and, where a jurisdiction knows one, size class (F-CORE-039). */
     entityProfile: { legalForm: string; sizeClass: string | null } | null;

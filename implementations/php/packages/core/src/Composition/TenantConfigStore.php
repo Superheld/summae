@@ -12,7 +12,7 @@ use Summae\Core\Substrate\Uuid;
 /**
  * Keeps a tenant's configuration where the books already live (SPEC-015).
  *
- * Six operations change configuration — `setTaxProfile`, `defineDimensionType`,
+ * Seven operations change configuration — `setTaxProfile`, `defineDimensionType`,
  * `defineDimensionValue`, `setAllocationScheme`, `importMapping` and `setEntityProfile` — and until
  * this existed each of them changed a live object and nothing else. They audited the change durably all the same,
  * which is the part that made it a defect rather than a limitation: the trail stated something the
@@ -106,6 +106,14 @@ final class TenantConfigStore
     {
         $config = $this->stored();
         $config['allocationScheme'] = $scheme;
+        $this->keep($config);
+    }
+
+    /** @param list<mixed> $rules */
+    public function rememberReconciliationRules(array $rules): void
+    {
+        $config = $this->stored();
+        $config['reconciliationRules'] = $rules;
         $this->keep($config);
     }
 

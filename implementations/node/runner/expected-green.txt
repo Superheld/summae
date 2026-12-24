@@ -257,3 +257,6 @@ de-ausserplanmaessige-abschreibung
 resolver-receivables-accounts
 personal-data-of-one-person
 blank-is-blank-in-every-space
+reconciliation-bridge
+numeric-cost-centres
+asset-schedule-account-numbers

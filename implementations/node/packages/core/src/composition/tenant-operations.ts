@@ -186,6 +186,8 @@ export class TenantOperations {
         const parts = total.allocate(...weights);
         return { parts: parts.map((part) => part.toJSON()), total: total.toJSON() };
       }
+      case 'setReconciliationRules':
+        return this.tenant.costing.setReconciliationRules(input);
       case 'setAllocationScheme':
         return this.tenant.costing.setAllocationScheme(input);
       case 'runCosting': {
@@ -294,6 +296,7 @@ export class TenantOperations {
           tenant.tax.profile().toJSON(),
           tenant.ledger.dimensionRegistry(),
           tenant.costing.allocationScheme(),
+          tenant.costing.reconciliationRules(),
           tenant.mappings,
           tenant.resultAppropriation.offeredTargets(),
           tenant.legalForms.declared(),
@@ -312,6 +315,8 @@ export class TenantOperations {
         return new AssetScheduleProjection(tenant.baseCurrency, tenant.assets, new FiscalCalendar(tenant.fiscalYears), (asset) =>
           tenant.assetService.leavesAccountOn(asset),
         ).compute(params);
+      case 'reconciliationBridge':
+        return tenant.costing.reconciliationBridge(params);
       case 'costAllocationSheet':
         return tenant.costing.costAllocationSheet(params);
       case 'overheadRates':
