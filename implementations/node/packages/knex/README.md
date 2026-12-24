@@ -2,7 +2,7 @@
 
 Database adapter (Node) for [`@superheld/summae-core`](../core) — persists
 tenants into the **shared `summae_*` schema** of the PHP reference, via Knex
-(query/schema builder) + better-sqlite3 (SQLite) or pg (Postgres). This lets
+(query/schema builder) + better-sqlite3. SQLite only. This lets
 PHP and Node packages share the same data set (SF-15).
 
 ```bash
