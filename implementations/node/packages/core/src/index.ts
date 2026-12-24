@@ -226,3 +226,4 @@ export {
 // (`TaxMechanisms::all()`, `TaxBases::all()`) have always been reachable. Symmetry, not new surface.
 export { allTaxMechanisms } from './policies/expansion/tax/tax-mechanisms.js';
 export { allTaxBaseKinds, type TaxBaseKind } from './policies/expansion/tax/tax-bases.js';
+export { DECLARED_ADDRESS_KEYS } from './policies/projection/personal-data-description.js';

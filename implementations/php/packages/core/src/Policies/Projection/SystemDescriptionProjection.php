@@ -63,9 +63,10 @@ final readonly class SystemDescriptionProjection
         'auditTrailIntegrity', 'balanceSheet', 'cashBasisReport', 'cashJournal', 'costAllocationSheet',
         'costingRuns', 'datevExport', 'deferralRegister', 'duplicateVouchers', 'ecSalesList', 'fiscalYears',
         'gdpduExport', 'incomeStatement', 'inventoryValuation', 'journal', 'journalExport',
-        'measurementConsistency', 'openItems', 'overheadRates', 'personalDataDescription', 'productionCost',
-        'provisionRegister', 'receivablesValuation', 'systemDescription', 'tenantConfiguration',
-        'trialBalance', 'unappropriatedResult', 'unfinalizedEntries', 'vatReturn',
+        'measurementConsistency', 'openItems', 'overheadRates', 'partners', 'personalData',
+        'personalDataDescription', 'productionCost', 'provisionRegister', 'receivablesValuation',
+        'systemDescription', 'tenantConfiguration', 'trialBalance', 'unappropriatedResult',
+        'unfinalizedEntries', 'vatReturn',
     ];
 
     /**

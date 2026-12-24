@@ -14,6 +14,8 @@ import { AuditLogProjection } from '../policies/projection/audit-log.js';
 import { CashJournalProjection } from '../policies/projection/cash-journal.js';
 import { CostingRunsProjection } from '../policies/projection/costing-runs.js';
 import { MeasurementConsistencyProjection } from '../policies/projection/measurement-consistency.js';
+import { PartnersProjection } from '../policies/projection/partners.js';
+import { PersonalDataProjection } from '../policies/projection/personal-data.js';
 import { PersonalDataDescriptionProjection } from '../policies/projection/personal-data-description.js';
 import { SystemDescriptionProjection } from '../policies/projection/system-description.js';
 import { TenantConfigurationProjection } from '../policies/projection/tenant-configuration.js';
@@ -243,6 +245,21 @@ export class TenantOperations {
         return new AuditLogProjection(tenant.audit).compute(params);
       case 'unfinalizedEntries':
         return new UnfinalizedEntriesProjection(tenant.journal, tenant.clock, tenant.audit).compute(params);
+      case 'partners':
+        return new PartnersProjection(tenant.partners).compute(params);
+      case 'personalData':
+        return new PersonalDataProjection(
+          tenant.accounts,
+          tenant.partners,
+          tenant.vouchers,
+          tenant.openItems,
+          tenant.journal,
+          tenant.assets,
+          tenant.provisions ?? null,
+          tenant.deferrals ?? null,
+          tenant.receivablesValuations ?? null,
+          tenant.audit,
+        ).compute(params);
       case 'personalDataDescription':
         return new PersonalDataDescriptionProjection(
           tenant.partners,
@@ -252,6 +269,7 @@ export class TenantOperations {
           tenant.provisions,
           tenant.deferrals,
           tenant.receivablesValuations,
+          tenant.accounts,
         ).compute(params);
       case 'auditTrailIntegrity':
         return new AuditTrailIntegrityProjection(tenant.audit).run();

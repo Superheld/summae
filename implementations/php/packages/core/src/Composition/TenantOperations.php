@@ -29,7 +29,9 @@ use Summae\Core\Policies\Projection\JournalProjection;
 use Summae\Core\Policies\Projection\Mapping\MappingImporter;
 use Summae\Core\Policies\Projection\MeasurementConsistencyProjection;
 use Summae\Core\Policies\Projection\OpenItemsProjection;
+use Summae\Core\Policies\Projection\PartnersProjection;
 use Summae\Core\Policies\Projection\PersonalDataDescriptionProjection;
+use Summae\Core\Policies\Projection\PersonalDataProjection;
 use Summae\Core\Policies\Projection\SystemDescriptionProjection;
 use Summae\Core\Policies\Projection\TenantConfigurationProjection;
 use Summae\Core\Policies\Projection\TrialBalanceProjection;
@@ -223,6 +225,19 @@ final readonly class TenantOperations
                 ->compute($params),
             'auditLog' => (new AuditLogProjection($tenant->audit))->compute($params),
             'unfinalizedEntries' => (new UnfinalizedEntriesProjection($tenant->journal, $tenant->clock, $tenant->audit))->compute($params),
+            'partners' => (new PartnersProjection($tenant->partners))->compute($params),
+            'personalData' => (new PersonalDataProjection(
+                $tenant->accounts,
+                $tenant->partners,
+                $tenant->vouchers,
+                $tenant->openItems,
+                $tenant->journal,
+                $tenant->assets,
+                $tenant->provisions,
+                $tenant->deferrals,
+                $tenant->receivablesValuations,
+                $tenant->audit,
+            ))->compute($params),
             'personalDataDescription' => (new PersonalDataDescriptionProjection(
                 $tenant->partners,
                 $tenant->vouchers,
@@ -231,6 +246,7 @@ final readonly class TenantOperations
                 $tenant->provisions,
                 $tenant->deferrals,
                 $tenant->receivablesValuations,
+                $tenant->accounts,
             ))->compute($params),
             'auditTrailIntegrity' => (new AuditTrailIntegrityProjection($tenant->audit))->run(),
             'duplicateVouchers' => (new DuplicateVouchersProjection(

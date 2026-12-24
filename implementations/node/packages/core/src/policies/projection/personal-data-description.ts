@@ -1,4 +1,5 @@
 import type {
+  AccountRepository,
   AssetRepository,
   AuditTrail,
   DeferralRepository,
@@ -9,6 +10,9 @@ import type {
 } from '../../port.js';
 import { FORMAT_VERSION } from '../../substrate/format-version.js';
 import { compareStrings } from '../../substrate/string-order.js';
+
+/** `partner.address` in format.schema.json; the test of docs/gdpr-conformance.md compares the two. */
+export const DECLARED_ADDRESS_KEYS: readonly string[] = ['line1', 'line2', 'postalCode', 'city', 'region', 'country'];
 
 /**
  * Where identifying data can sit in these books, and how much of it is actually there (F-CORE-041).
@@ -50,6 +54,7 @@ export class PersonalDataDescriptionProjection {
     private readonly provisions?: ProvisionRepository,
     private readonly deferrals?: DeferralRepository,
     private readonly receivablesValuations?: ReceivablesValuationRepository,
+    private readonly accounts?: AccountRepository,
   ) {}
 
   compute(_params: Record<string, unknown>): Record<string, unknown> {
@@ -107,6 +112,7 @@ export class PersonalDataDescriptionProjection {
         // about a named party: a dispute, a warranty claim, a severance.
         { holder: 'asset', field: 'name', freeText: true, required: true, present: this.assets?.all().length ?? null },
         { holder: 'provision', field: 'reason', freeText: true, required: true, present: this.provisions?.all().length ?? null },
+        { holder: 'account', field: 'name', freeText: true, required: true, present: this.accounts?.all().length ?? null },
         { holder: 'deferral', field: 'reason', freeText: true, required: true, present: this.deferrals?.all().length ?? null },
         {
           holder: 'receivablesValuation',
@@ -120,6 +126,8 @@ export class PersonalDataDescriptionProjection {
       // shape and does not forbid others, so the only truthful answer to "what is in there" is to
       // look — which is exactly the question a hand-written inventory cannot answer.
       addressKeys: [...addressKeys].sort(compareStrings),
+      // Those of them the format does not declare. Something put them there that nobody planned for.
+      undeclaredAddressKeys: [...addressKeys].filter((key) => !DECLARED_ADDRESS_KEYS.includes(key)).sort(compareStrings),
       counts: {
         partners: partners.length,
         vouchers: vouchers.length,

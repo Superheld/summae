@@ -89,6 +89,14 @@ final class ProjectionParameters
         ],
         // Takes no parameters: the description is a property of the software, not of a query.
         'personalDataDescription' => [],
+        'personalData' => [
+            'partnerId' => ['type' => 'string'],
+            'text' => ['type' => 'string'],
+            'actor' => ['type' => 'string'],
+        ],
+        'partners' => [
+            'status' => ['type' => 'string'],
+        ],
         'systemDescription' => [],
         'auditTrailIntegrity' => [],
         // No parameters, and a date window in particular is refused on purpose: an invoice

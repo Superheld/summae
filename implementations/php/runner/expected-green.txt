@@ -255,3 +255,5 @@ de-appropriate-result-current
 de-profit-appropriation-current
 de-ausserplanmaessige-abschreibung
 resolver-receivables-accounts
+personal-data-of-one-person
+blank-is-blank-in-every-space

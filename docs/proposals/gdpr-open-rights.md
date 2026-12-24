@@ -1,4 +1,11 @@
-# The four GDPR rows that are still ⚠️ — ⚠️ OPEN
+# The four GDPR rows that were still ⚠️ — ✅ DECIDED 2026-12-24
+
+> **Outcome.** §1 is built: `personalData` and `partners`. §3/§4: `personalDataDescription` names the address
+> keys the format does not declare; a switch that refuses free text is not built, because every such field has
+> a purpose and the application decides what users are asked for. §2 (restriction) is decided too: not in the
+> library. Bookkeeping duties are the reason most processing goes on (Art. 18(2) allows it for legal claims,
+> § 147 AO requires the keeping), and what is left is showing or not showing a record, which happens in the
+> application. The text below is as it was written.
 
 > Written 2026-08-28, immediately after the erasure work, so the remainder does not evaporate with
 > the session that found it. `docs/gdpr-conformance.md` carries these as rows; this says what each

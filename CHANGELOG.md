@@ -44,6 +44,14 @@ versioning per SemVer (0.x: minor may break).
 - **`reclassifyAsset`** moves the book value and lets the depreciation run on. `assetSchedule` shows it under
   `transfers` and the new `depreciationOnTransfers`.
 
+### Data protection
+
+- **`personalData`** returns everything the books hold about one person, for a request under Art. 15 GDPR:
+  through the partner, through a name in any text, through the name of a user.
+- **`partners`** lists the business partners.
+- `personalDataDescription` has `account.name`, `receivablesValuation.items` and `undeclaredAddressKeys`.
+- PHP: a name or reason made of no-break spaces is blank, as in Node (IMPL-083).
+
 ### Balance sheet: receivables, equity, write-downs
 
 - **`valuateReceivables`** writes open receivables down to what will probably come in: single ones with a rate

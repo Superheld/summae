@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { DECLARED_ADDRESS_KEYS } from '@superheld/summae-core';
 import { supersededFixtures } from '../src/fixture-loader.js';
 import { CoreSubject } from '../src/subject/core-subject.js';
 
@@ -165,6 +166,18 @@ describe('docs/gdpr-conformance.md keeps its promises', () => {
       missing,
       'personalDataDescription reports these places where operator text sits and § 1 does not name them (IMPL-045)',
     ).toEqual([]);
+  });
+
+  it('personalData looks into every place the description names, and the address keys are the declared ones', () => {
+    const subject = new CoreSubject();
+    subject.setup({ tenant: { name: 'Auskunft GmbH', baseCurrency: 'EUR' }, accounts: [], fiscalYears: [] });
+    const description = subject.project('personalDataDescription', {}) as { fields: Array<{ holder: string }> };
+    const answer = subject.project('personalData', { text: 'nobody' }) as { counts: Record<string, number> };
+
+    expect(description.fields.map((field) => field.holder).filter((holder) => !(holder in answer.counts))).toEqual([]);
+
+    const address = schemaDefs().partner?.properties?.address as { properties: Record<string, unknown> };
+    expect([...DECLARED_ADDRESS_KEYS].sort()).toEqual(Object.keys(address.properties).sort());
   });
 
   it('every status marker is one of the three defined ones', () => {

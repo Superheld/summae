@@ -83,7 +83,7 @@ Each policy kind is a **socket** (the law-free mechanism in the core) fed by a
 - **Projection** — journal → view (never from stored balances), *for example*
   `trialBalance`, `balanceSheet`, `incomeStatement`, `cashBasisReport`/EÜR,
   `vatReturn`, `ecSalesList`/ZM, `openItems`, `assetRegister`, `assetSchedule`,
-  `provisionRegister`, `deferralRegister`, `inventoryValuation`, `receivablesValuation`,
+  `provisionRegister`, `deferralRegister`, `inventoryValuation`, `receivablesValuation`, `partners`, `personalData`,
   `measurementConsistency`, `auditLog`, `costAllocationSheet`/BAB,
   `journalExport`/Z3, `gdpduExport`, `datevExport`. Mechanism in the core,
   **mapping** (plug) from the pack.

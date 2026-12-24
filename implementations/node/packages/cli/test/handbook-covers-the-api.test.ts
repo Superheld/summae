@@ -74,7 +74,9 @@ describe('the manual covers the published API surface', () => {
   function sectionOf(name: string): string | null {
     const lines = readFileSync(manual, 'utf8').split('\n');
     const heads = lines.map((l, i) => [i, l] as const).filter(([, l]) => /^#{3,4} /.test(l));
-    for (let idx = 0; idx < heads.length; idx++) {
+    // Its own section first: "partners" is also a word in the heading of a chapter.
+    const own = heads.findIndex(([, l]) => new RegExp(`^#{3,4} ${name}\\b`).test(l));
+    for (let idx = Math.max(own, 0); idx < heads.length; idx++) {
       const entry = heads[idx];
       if (entry === undefined) continue;
       const [start, line] = entry;
