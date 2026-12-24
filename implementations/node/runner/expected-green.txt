@@ -260,3 +260,5 @@ blank-is-blank-in-every-space
 reconciliation-bridge
 numeric-cost-centres
 asset-schedule-account-numbers
+resolver-duplicate-contributions
+xx-14-currency-without-decimals

@@ -24,6 +24,8 @@ import { compareStrings } from '../substrate/string-order.js';
  */
 
 const MODULE_KINDS = ['accounts', 'tax', 'mapping', 'depreciation', 'policy', 'assetAccounts', 'productionCost', 'constraint', 'resultAppropriation', 'legalForms', 'inventory', 'provisions', 'deferrals', 'inputTaxAdjustment', 'receivables'] as const;
+/** The kinds that add up. Of every other a pack has at most one, or the later would silently win (I7). */
+const ADDING_KINDS: readonly string[] = ['accounts', 'tax', 'mapping', 'constraint'];
 const ASSET_ACCOUNT_KEYS = [
   'acquisitionCounterAccount',
   'depreciationExpenseAccount',
@@ -230,6 +232,11 @@ export function resolvePack(manifest: PackManifest, moduleSource: PackModule[]):
     }
   }
   const sorted = topoSort(resolved, present);
+  const single = sorted.map((m) => m.kind).filter((kind) => !ADDING_KINDS.includes(kind));
+  const twice = single.find((kind, index) => single.indexOf(kind) !== index);
+  if (twice !== undefined) {
+    throw new DomainError('E_PACK_INCOHERENT', `More than one ${twice} module (I7)`, { kind: twice });
+  }
 
   // 4. Fold (topological). Colliding contributions → INCOHERENT (no silent overwrite).
   const accounts: Record<string, unknown>[] = [];
@@ -345,9 +352,6 @@ export function resolvePack(manifest: PackManifest, moduleSource: PackModule[]):
         depreciation = m.data;
         break;
       case 'policy':
-        if (packPolicyModule !== null) {
-          throw new DomainError('E_PACK_INCOHERENT', 'More than one policy module');
-        }
         packPolicyModule = isRecord(m.data.packPolicy) ? m.data.packPolicy : {};
         break;
     }

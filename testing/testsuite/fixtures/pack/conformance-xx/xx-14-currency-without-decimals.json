@@ -1,0 +1,151 @@
+{
+  "fixture": "xx-14-currency-without-decimals",
+  "description": "A currency without decimal places. An amount in yen is stored and answered as `1234`. `1234.0` says the same and is taken for it, as `100` is taken for `100.00` in euros; `1234.5` is no amount in yen, and `1234.` is none at all. Tax rounds to whole yen, away from zero at the half: 10 % of 1,235 is 123.5 and becomes 124. Splitting 1,000 in three leaves one yen over, and it goes to the first. Until here the suite had books with two and with three places, and none without.",
+  "covers": ["F-CORE-001", "F-TAX-001", "F-PACK-POLICY-001"],
+  "setup": {
+    "pack": {
+      "modules": [
+        {
+          "formatVersion": "0.11",
+          "kind": "accounts",
+          "id": "jp",
+          "version": "1.0",
+          "name": "jp",
+          "contributes": ["accounts"],
+          "dependsOn": [],
+          "data": {
+            "accounts": [
+              { "number": "100", "name": "Bank", "type": "asset", "subtype": "bank" },
+              { "number": "120", "name": "Receivables", "type": "asset", "subtype": "ar" },
+              { "number": "150", "name": "Machinery", "type": "asset", "subtype": "fixed_asset" },
+              { "number": "210", "name": "Consumption tax", "type": "liability", "subtype": "tax_out" },
+              { "number": "400", "name": "Sales", "type": "revenue" }
+            ]
+          }
+        },
+        {
+          "formatVersion": "0.11",
+          "kind": "tax",
+          "id": "jp-tax",
+          "version": "1.0",
+          "name": "jp-tax",
+          "contributes": ["tax"],
+          "dependsOn": [{"kind": "accounts", "id": "jp"}],
+          "data": {
+            "taxCodes": [
+              {
+                "code": "CT10",
+                "versions": [{"validFrom": "2019-10-01", "validTo": null, "rate": "10.00", "taxAccount": "210", "reportingKey": "C1", "mechanism": "standard"}]
+              }
+            ]
+          }
+        },
+        {
+          "formatVersion": "0.11",
+          "kind": "policy",
+          "id": "jp-policy",
+          "version": "1.0",
+          "name": "jp-policy",
+          "contributes": ["policy"],
+          "dependsOn": [],
+          "data": { "packPolicy": {"roundingMode": "halfUpAwayFromZero", "taxRoundingGranularity": "perVoucher", "currencyScale": 0} }
+        }
+      ],
+      "manifest": {
+        "formatVersion": "0.11",
+        "id": "xx-yen",
+        "name": "xx-yen",
+        "version": "1.0",
+        "modules": [
+          { "kind": "accounts", "id": "jp", "version": "1.0" },
+          { "kind": "tax", "id": "jp-tax", "version": "1.0" },
+          { "kind": "policy", "id": "jp-policy", "version": "1.0" }
+        ],
+        "overrides": [],
+        "defaults": { "taxationMethod": "accrual" },
+        "packPolicy": { "roundingMode": "halfUpAwayFromZero", "taxRoundingGranularity": "perVoucher", "currencyScale": 0 }
+      }
+    }
+  },
+  "steps": [
+    {
+      "op": "createTenant",
+      "input": { "name": "Yen KK", "baseCurrency": "JPY", "pack": {"id": "xx-yen", "version": "1.0"}, "firstFiscalYear": 2026 },
+      "expect": { "result": {"id": "$T1"} }
+    },
+    { "op": "createVoucher", "input": {"voucher": {"voucherNumber": "S-1", "voucherDate": "2026-03-01"}}, "expect": {"result": {"id": "$V1"}} },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-03-01",
+        "voucherId": "$V1",
+        "text": "Sale",
+        "lines": [
+          { "account": "100", "side": "debit", "money": {"amount": "1234.5", "currency": "JPY"} },
+          { "account": "400", "side": "credit", "money": {"amount": "1234.5", "currency": "JPY"} }
+        ]
+      },
+      "expect": { "error": "E_ENTRY_INVALID_AMOUNT" }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-03-01",
+        "voucherId": "$V1",
+        "text": "Sale",
+        "lines": [
+          { "account": "100", "side": "debit", "money": {"amount": "1234.", "currency": "JPY"} },
+          { "account": "400", "side": "credit", "money": {"amount": "1234.", "currency": "JPY"} }
+        ]
+      },
+      "expect": { "error": "E_ENTRY_INVALID_AMOUNT" }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-03-01",
+        "voucherId": "$V1",
+        "text": "Sale",
+        "lines": [
+          { "account": "100", "side": "debit", "money": {"amount": "1234.0", "currency": "JPY"} },
+          { "account": "400", "side": "credit", "money": {"amount": "1234.0", "currency": "JPY"} }
+        ]
+      },
+      "expect": {
+        "result": { "sequenceNumber": 1, "lines": [{"money": {"amount": "1234", "currency": "JPY"}}, {"money": {"amount": "1234", "currency": "JPY"}}] }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": { "voucherNumber": "S-2", "voucherDate": "2026-03-02" },
+        "text": "Sale with tax",
+        "taxCode": "CT10",
+        "direction": "output",
+        "netLines": [{"account": "400", "money": {"amount": "1235", "currency": "JPY"}}],
+        "counterAccount": "120"
+      },
+      "expect": { "result": {} }
+    },
+    {
+      "op": "allocate",
+      "input": { "total": {"amount": "1000", "currency": "JPY"}, "weights": ["1", "1", "1"] },
+      "expect": { "result": {"parts": [{"amount": "334", "currency": "JPY"}, {"amount": "333", "currency": "JPY"}, {"amount": "333", "currency": "JPY"}]} }
+    }
+  ],
+  "projections": [
+    {
+      "name": "trialBalance",
+      "params": { "fiscalYear": 2026 },
+      "expect": {
+        "rows": [
+          { "account": "100", "balance": "1234" },
+          { "account": "120", "balance": "1359" },
+          { "account": "210", "balance": "-124" },
+          { "account": "400", "balance": "-2469" }
+        ]
+      }
+    },
+    { "name": "openItems", "params": {}, "expect": {"items": [{"money": {"amount": "1359", "currency": "JPY"}}]} }
+  ]
+}

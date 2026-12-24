@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Summae\Laravel\Repository;
 
 use Illuminate\Database\ConnectionInterface;
+use Summae\Core\DomainError;
 use Summae\Core\Substrate\EntryLine;
 use Summae\Core\Substrate\EntryStatus;
 use Summae\Core\Substrate\JournalEntry;
@@ -27,6 +28,29 @@ final readonly class DatabaseJournalRepository implements JournalRepository
         private Uuid $tenantId,
         private Currency $currency,
     ) {
+    }
+
+    /**
+     * Do the books use the decimal places this tenant is opened with? The scale is the pack's and arrives on
+     * every open; what is posted cannot follow it. One posting tells, since every other is on the same scale.
+     */
+    public function assertScaleOfTheBooks(): void
+    {
+        $row = $this->table()->where('tenant_id', $this->tenantId->value)->first(['lines']);
+        $money = $row !== null && is_string($row->lines) ? Hydrator::decodeList($row->lines)[0]['money'] ?? null : null;
+        $amount = is_array($money) ? $money['amount'] ?? null : null;
+        if (!is_string($amount)) {
+            return;
+        }
+        $point = strpos($amount, '.');
+        $stored = $point === false ? 0 : strlen($amount) - $point - 1;
+        if ($stored !== $this->currency->scale) {
+            throw new DomainError(
+                'E_POLICY_INVALID',
+                sprintf('The books are kept with %d decimal places and cannot be opened with %d', $stored, $this->currency->scale),
+                ['stored' => $stored, 'currencyScale' => $this->currency->scale],
+            );
+        }
     }
 
     public function append(JournalEntry $entry): void

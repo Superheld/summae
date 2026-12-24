@@ -24,6 +24,9 @@ use Summae\Core\Substrate\StringOrder;
  */
 final class PackResolver
 {
+    /** The kinds that add up. Of every other a pack has at most one, or the later would silently win (I7). */
+    private const array ADDING_KINDS = ['accounts', 'tax', 'mapping', 'constraint'];
+
     private const array MODULE_KINDS = ['accounts', 'tax', 'mapping', 'depreciation', 'policy', 'assetAccounts', 'productionCost', 'constraint', 'resultAppropriation', 'legalForms', 'inventory', 'provisions', 'deferrals', 'inputTaxAdjustment', 'receivables'];
     private const array ASSET_ACCOUNT_KEYS = [
         'acquisitionCounterAccount',
@@ -212,6 +215,14 @@ final class PackResolver
             }
         }
         $sorted = self::topoSort($resolved, $present);
+        $seen = [];
+        foreach ($sorted as $module) {
+            $kind = self::str($module['kind'] ?? null);
+            if (isset($seen[$kind]) && !in_array($kind, self::ADDING_KINDS, true)) {
+                throw new DomainError('E_PACK_INCOHERENT', sprintf('More than one %s module (I7)', $kind), ['kind' => $kind]);
+            }
+            $seen[$kind] = true;
+        }
 
         // 4. Fold (topological); collisions → INCOHERENT.
         /** @var list<array<mixed>> $accounts */
@@ -352,9 +363,6 @@ final class PackResolver
                     }
                     break;
                 case 'policy':
-                    if ($packPolicyModule !== null) {
-                        throw new DomainError('E_PACK_INCOHERENT', 'More than one policy module');
-                    }
                     $packPolicyModule = is_array($data['packPolicy'] ?? null) ? $data['packPolicy'] : [];
                     break;
             }

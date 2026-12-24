@@ -193,6 +193,7 @@ final readonly class DatabaseTenantFactory
         $fiscalYears = new DatabaseFiscalYearRepository($this->connection, $tenantId);
         $vouchers = new DatabaseVoucherRepository($this->connection, $tenantId);
         $journal = new DatabaseJournalRepository($this->connection, $tenantId, $baseCurrency);
+        $journal->assertScaleOfTheBooks();
         $openItems = new DatabaseOpenItemRepository($this->connection, $tenantId, $baseCurrency);
         $partners = new DatabasePartnerRepository($this->connection, $tenantId);
         $costingRuns = new DatabaseCostingRunRepository($this->connection, $tenantId, $baseCurrency);
