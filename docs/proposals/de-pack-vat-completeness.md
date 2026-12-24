@@ -1,4 +1,8 @@
-# § 15a, § 14c and OSS in the `de` pack — ⚠️ OPEN, and deliberately not called a GoBD gap
+# § 15a, § 14c and OSS in the `de` pack — OSS is ⚠️ OPEN, and deliberately not called a GoBD gap
+
+> **2026-12-24: two of the three are built.** § 14c as proposed below, with a third base kind (`none`,
+> codes `USt14c` and `EUSt`, fixture `de-ust-ohne-bemessungsgrundlage`); § 15a as `adjustInputTax`
+> (F-CORE-056). What remains is OSS, with the question at the end of its section.
 
 > Written 2026-08-28, when the GoBD census row about the `de` pack's VAT coverage was corrected. The
 > row is ⚠️ and stays ⚠️; this says why it is not a compliance defect and what each of the three

@@ -1,0 +1,257 @@
+{
+  "fixture": "reverse-charge-reduction",
+  "description": "A credit note for a service under reverse charge. Every line of the original changes sides, the two tax halves included. They stayed where they were, so the reduction ADDED tax to both keys while the base went down.",
+  "covers": [
+    "F-TAX-006",
+    "F-TAX-014"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "Fixture GmbH",
+      "baseCurrency": "EUR",
+      "taxProfile": {
+        "taxationMethod": "accrual"
+      }
+    },
+    "accounts": [
+      {
+        "number": "1200",
+        "name": "Bank",
+        "type": "asset",
+        "subtype": "bank"
+      },
+      {
+        "number": "1600",
+        "name": "Verbindlichkeiten",
+        "type": "liability",
+        "subtype": "ap"
+      },
+      {
+        "number": "1400",
+        "name": "Input tax",
+        "type": "asset",
+        "subtype": "tax_in"
+      },
+      {
+        "number": "1776",
+        "name": "Tax owed",
+        "type": "liability",
+        "subtype": "tax_out"
+      },
+      {
+        "number": "4900",
+        "name": "Services received",
+        "type": "expense"
+      },
+      {
+        "number": "4950",
+        "name": "Services received, other",
+        "type": "expense"
+      },
+      {
+        "number": "8400",
+        "name": "Sales",
+        "type": "revenue"
+      }
+    ],
+    "fiscalYears": [
+      {
+        "year": 2026,
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      }
+    ],
+    "vouchers": [],
+    "taxCodes": [
+      {
+        "code": "OUT",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "taxAccount": "1776",
+            "reportingKey": "81"
+          }
+        ]
+      },
+      {
+        "code": "IN",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "taxAccount": "1400",
+            "reportingKey": "66"
+          }
+        ]
+      },
+      {
+        "code": "RC",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "mechanism": "reverse_charge",
+            "taxAccount": "1776",
+            "reportingKey": "47",
+            "inputTaxAccount": "1400",
+            "inputReportingKey": "67",
+            "baseReportingKey": "46"
+          }
+        ]
+      },
+      {
+        "code": "SHOWN",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "0.00",
+            "taxBase": "none",
+            "taxAccount": "1776",
+            "reportingKey": "69"
+          }
+        ]
+      },
+      {
+        "code": "IMPORT",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "0.00",
+            "taxBase": "none",
+            "taxAccount": "1400",
+            "reportingKey": "62"
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "ER-1",
+          "voucherDate": "2026-05-02"
+        },
+        "entryDate": "2026-05-02",
+        "text": "ER-1",
+        "taxCode": "RC",
+        "direction": "input",
+        "counterAccount": "1600",
+        "netLines": [
+          {
+            "account": "4900",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "1000.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "GS-1",
+          "voucherDate": "2026-05-02"
+        },
+        "entryDate": "2026-05-02",
+        "text": "GS-1",
+        "taxCode": "RC",
+        "direction": "input",
+        "counterAccount": "1600",
+        "netLines": [
+          {
+            "account": "4900",
+            "money": {
+              "amount": "200.00",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "reduction": true
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "200.00",
+            "currency": "EUR"
+          },
+          "entry": {
+            "lines": [
+              {
+                "account": "1600",
+                "side": "debit"
+              },
+              {
+                "account": "4900",
+                "side": "credit"
+              },
+              {
+                "account": "1776",
+                "side": "debit",
+                "money": {
+                  "amount": "38.00",
+                  "currency": "EUR"
+                }
+              },
+              {
+                "account": "1400",
+                "side": "credit",
+                "money": {
+                  "amount": "38.00",
+                  "currency": "EUR"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "quarter": 2
+      },
+      "expect": {
+        "keys": {
+          "46": {
+            "base": "800.00",
+            "tax": "0.00"
+          },
+          "47": {
+            "base": "800.00",
+            "tax": "152.00"
+          },
+          "67": {
+            "base": "800.00",
+            "tax": "152.00"
+          }
+        },
+        "payload": {
+          "amount": "0.00",
+          "currency": "EUR"
+        },
+        "gapWarnings": []
+      }
+    }
+  ]
+}

@@ -9,8 +9,15 @@ function asString(value: unknown): string | null {
 }
 
 /** Loaded, validated form of the tax-code rule-module data. */
-function parseTaxBase(value: unknown): TaxBaseKind {
+function parseTaxBase(value: unknown, version: Record<string, unknown>): TaxBaseKind {
   if (value === undefined || value === null) return 'net';
+  if (value === 'none' && ((version.mechanism ?? 'standard') !== 'standard' || (asString(version.taxAccount) ?? '') === '')) {
+    // The amount IS the tax: without an account it has nowhere to go, and every other mechanism
+    // either drops the tax or books it twice.
+    throw new DomainError('E_TAXCODE_INVALID', 'taxBase "none" needs a tax account and the standard mechanism', {
+      taxBase: value,
+    });
+  }
   if (isTaxBaseKind(value)) return value;
   throw new DomainError('E_TAXCODE_INVALID', `unknown taxBase "${String(value)}"`, { taxBase: String(value) });
 }
@@ -47,7 +54,7 @@ export class TaxCodeRegistry {
             // Unknown values are refused rather than defaulted: a pack that misspells its base kind
             // would otherwise silently get `net`, which is a wrong number in the books rather than a
             // missing feature.
-            parseTaxBase(v.taxBase),
+            parseTaxBase(v.taxBase, v),
           ),
         );
       }

@@ -1,7 +1,7 @@
 # Modul 2 — USt Deutschland 2026 (`tax`)
 
 ```
-kind: tax · id: de-ust · version: 2026.4 · formatVersion: 0.6
+kind: tax · id: de-ust · version: 2026.5 · formatVersion: 0.6
 contributes: ["taxCodes"] · dependsOn: [{kind: accounts, id: de-konten}]
 data.taxCodes[]  (TaxCode = {code, versions[], datevBu?}; tax-modell.md §1)
 ```
@@ -10,8 +10,7 @@ data.taxCodes[]  (TaxCode = {code, versions[], datevBu?}; tax-modell.md §1)
 
 Die deutschen Steuerschlüssel als versionierte Regeldaten. Jeder Code bündelt Satz +
 Konten + VA-Kennzahl(en) + Mechanismus. Konten werden **per `number`** im DE-Konten-Modul
-(Modul 1) referenziert. `mechanism` ist ein offener String (real belegt: `standard`,
-`reverse_charge`, `intra_community_supply`).
+(Modul 1) referenziert. `mechanism` stammt aus dem geschlossenen Repertoire des Cores.
 
 ## TaxCode-Version — Felder (aus datenformat.md)
 
@@ -30,6 +29,9 @@ Konten + VA-Kennzahl(en) + Mechanismus. Konten werden **per `number`** im DE-Kon
 | **RC13b** | 19,00 | reverse_charge | 3100 | **47** | 1500 / **67** | **46** | `tax/reverse-charge` |
 | **igL** | 0,00 | intra_community_supply | — (null) | **41** | — | — | `core/partner-and-ec-sales` |
 | **USt19WA** | 19,00 | standard | 3100 | **81** | — | — | `tax/non-cash-benefit` |
+| **RC13b2** | 19,00 | reverse_charge | 3100 | **85** | 1500 / **67** | **84** | `de-ust-ohne-bemessungsgrundlage` |
+| **EUSt** | — (`taxBase: none`) | standard | 1500 | **62** | — | — | `de-ust-ohne-bemessungsgrundlage` |
+| **USt14c** | — (`taxBase: none`) | standard | 3100 | **69** | — | — | `de-ust-ohne-bemessungsgrundlage` |
 
 - Alle Kennzahlen entsprechen exakt den Fixtures (geprüft: 81, 86, 66, 47/67/46, 41).
 - **Vorsteuer-Kennzahl 66** bündelt abziehbare Vorsteuer satzunabhängig → VSt19 **und**
@@ -37,6 +39,14 @@ Konten + VA-Kennzahl(en) + Mechanismus. Konten werden **per `number`** im DE-Kon
   Build mit Fachstand bestätigen.
 - `igL`: steuerfrei, **kein** `taxAccount` (null); nur Bemessungsgrundlage auf Kz 41. Erlös
   bucht auf Konto **4030** (Modul 1).
+- **Kennzahlen gegen den amtlichen Vordruck USt 1 A 2026 geprüft** (BMF-Schreiben vom 29.12.2025):
+  46/47 = sonstige Leistungen eines **EU**-Unternehmers (§ 13b Abs. 1), 84/85 = alle anderen Fälle des
+  § 13b Abs. 2, also auch Dienstleister im Drittland. Beide Schlüssel buchen gleich und melden getrennt.
+- `EUSt` und `USt14c` haben **keine Bemessungsgrundlage**: der übergebene Betrag *ist* die Steuer
+  (Zollbescheid; zu viel oder zu Unrecht ausgewiesene Steuer, § 14c UStG). Das Konto der Position darf
+  fehlen, es steht im Schlüssel. Gegenkonto bei `USt14c` ist der Aufwand, nicht die Forderung.
+- **Kleinunternehmer** schulden Steuer nach § 13b Abs. 5 und § 14c UStG trotz § 19 (Anleitung zum
+  Vordruck). Die Expansion bucht sie; die nicht abziehbare Vorsteuer wird Teil der Kosten.
 - `RC13b`: erzeugt **zwei** Steuerpositionen aus einem Sachverhalt — USt (3100, Kz 47,
   credit) **und** Vorsteuer (1500, Kz 67, debit), `baseReportingKey` 46; Zahlbetrag = Netto.
 

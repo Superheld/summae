@@ -27,6 +27,10 @@ Rechtsstand 06/2026 maßgeblich.
 - **RQ-1 — Storno-VA-Zeitraum.** Aktuell: ein Storno zählt im VA-Zeitraum seines **eigenen
   Buchungsdatums** (§ 17 Abs. 1 S. 7 UStG). Trägt das auch reine Fehlbuchungen und § 14c-Fälle,
   oder ist dann die Original-VA zu **berichtigen**? Muss `reverse` den Anlass unterscheiden?
+  **Beantwortet 2026-12-24:** beides ist gebaut, der Aufrufer wählt (`reverse` mit `taxPeriod:
+  "reversal"` oder `"original"`); § 14c hat einen eigenen Schlüssel (`USt14c`), dessen Berichtigung mit
+  `reduction: true` im Zeitraum der Berichtigung zählt (§ 14c Abs. 1 S. 2, § 17 Abs. 1 UStG). Offen für
+  den Steuerberater bleibt nur, *welcher* Vorgang welcher Fall ist.
 - **RQ-2 — Euro-Abrundung der VA-Basis.** Aktuell: Bemessungsgrundlage je Kennzahl auf volle Euro
   **abgerundet** (nicht kaufmännisch), Steuer centgenau. Richtung und Anwendung auf die
   Kennzahlen-Summe bestätigen; die Abrundung ist **nicht summenerhaltend** — wie behandelt das die

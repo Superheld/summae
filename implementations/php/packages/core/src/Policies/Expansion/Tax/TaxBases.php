@@ -22,7 +22,7 @@ use Summae\Core\Substrate\Money;
  * could not reach it. Every tax system that quotes prices with the tax already inside was therefore
  * inexpressible, and that is most of them.
  *
- * **The two kinds, and what separates them.**
+ * **The kinds, and what separates them.**
  *
  * - `net` — the amount handed in is the base. `tax = amount x rate / 100`. What summae has always
  *   done, and the default when a tax code says nothing, so no shipped pack changes behaviour.
@@ -31,6 +31,10 @@ use Summae\Core\Substrate\Money;
  *   the tax, and the base is derived by subtraction — the other order lets base and tax fail to add
  *   up to the amount the caller actually posted, which is the one property an inclusive regime
  *   cannot give up: the gross is a fact, the split is arithmetic.
+ * - `none` — there is no base; the amount handed in **is** the tax. `rate` says nothing here. Tax that
+ *   somebody else assessed (import VAT, on the customs notice) or that is owed only because an
+ *   invoice shows it. Neither is computed from anything in the books, so a code that insists on a
+ *   base forced the caller to post past the code, and the amount never reached its reporting key.
  *
  * **What this seam deliberately does not reach**, because a socket's limits are part of its
  * contract. A *compound* base (Canadian PST computed on a GST-inclusive amount) needs the result of
@@ -45,6 +49,7 @@ final class TaxBases
 {
     public const NET = 'net';
     public const INCLUSIVE = 'inclusive';
+    public const NONE = 'none';
 
     private function __construct()
     {
@@ -57,7 +62,7 @@ final class TaxBases
      */
     public static function all(): array
     {
-        return [self::NET, self::INCLUSIVE];
+        return [self::NET, self::INCLUSIVE, self::NONE];
     }
 
     public static function isKind(mixed $value): bool
@@ -70,6 +75,10 @@ final class TaxBases
      */
     public static function split(string $kind, Money $amount, string $rate, Currency $currency): array
     {
+        if ($kind === self::NONE) {
+            return ['base' => Money::zero($currency), 'tax' => $amount];
+        }
+
         if ($kind === self::NET) {
             return [
                 'base' => $amount,

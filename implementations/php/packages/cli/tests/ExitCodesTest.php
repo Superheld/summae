@@ -73,6 +73,31 @@ final class ExitCodesTest extends TestCase
         self::assertSame([], $uncataloged, 'these codes have an exit code but no catalogue row');
     }
 
+    /**
+     * And the third list, which is the one that counts: what the code really throws. Two lists that
+     * agree with each other say nothing about a code missing from both. `E_TAXCODE_INVALID` was
+     * thrown from 0.15.1 on and stood in neither, so a script saw exit 1, "unknown error" (IMPL-071).
+     */
+    public function testCataloguesEveryCodeTheSourcesName(): void
+    {
+        $named = [];
+        foreach (glob(__DIR__ . '/../../*/src', GLOB_ONLYDIR) ?: [] as $source) {
+            $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($source, \FilesystemIterator::SKIP_DOTS));
+            foreach ($files as $file) {
+                if (!$file instanceof \SplFileInfo || $file->getExtension() !== 'php') {
+                    continue;
+                }
+                preg_match_all('/[\'"](E_[A-Z_]+)[\'"]/', (string) file_get_contents($file->getPathname()), $matches);
+                array_push($named, ...$matches[1]);
+            }
+        }
+        // The CLI's own word for a failure that is no domain error, which is why it has no number.
+        $named = array_diff(array_unique($named), ['E_UNEXPECTED']);
+
+        self::assertGreaterThan(30, count($named));
+        self::assertSame([], array_values(array_diff($named, $this->catalogCodes())));
+    }
+
     public function testNoTwoErrorCodesShareAnExitCode(): void
     {
         $codes = $this->catalogCodes();

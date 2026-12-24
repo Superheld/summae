@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Summae\Core\Policies\Projection;
 
 use Summae\Core\DomainError;
-use Summae\Core\Substrate\EntryLine;
 use Summae\Core\Substrate\JournalEntry;
+use Summae\Core\Substrate\Money;
+use Summae\Core\Substrate\Side;
 use Summae\Core\Partner\Partner;
 use Summae\Core\Port\AccountRepository;
 use Summae\Core\Port\JournalRepository;
@@ -20,8 +21,7 @@ use Summae\Core\Policies\Expansion\Tax\TaxCodeRegistry;
  *
  * Batch lines: tax lines arise on the DATEV side from the BU key
  * (alias column of the tax-code module — own codes stay
- * authoritative) and are therefore folded into the base line; composite
- * postings are resolved into sub-lines (position order).
+ * authoritative) and are therefore folded into the base line where there is one.
  * Exact EXTF header format: to be verified against current DATEV docs.
  */
 final readonly class DatevExportProjection
@@ -104,81 +104,137 @@ final readonly class DatevExportProjection
     }
 
     /**
-     * Splits a posting into DATEV batch lines: tax lines are added
-     * to the tagged base line (BU generates them on the DATEV side);
-     * the first untagged line is the (money) account of the row.
+     * A batch row knows two accounts, one amount and one key. So an entry is taken apart in two
+     * steps: the tax goes back into the line it belongs to wherever a key will recreate it, and what
+     * is left is matched, debits against credits, in the order it was posted.
+     *
+     * **The rows of an entry move every account by exactly what the entry did** (IMPL-070). It used
+     * to put the first line without a tag against each of the others whatever side they were on: an
+     * entry with two debits and one credit reached the recipient with one of its expenses CREDITED.
      *
      * @return list<array<string, mixed>>
      */
     private function splitEntry(JournalEntry $entry): array
     {
-        $lead = null;
-        /** @var list<EntryLine> $contraLines */
-        $contraLines = [];
-        /** @var list<EntryLine> $taxLines */
-        $taxLines = [];
-
-        foreach ($entry->lines() as $line) {
-            $account = $this->accounts->byId($line->accountId);
-            $isTaxLine = in_array($account?->subtype, ['tax_in', 'tax_out'], true) && $line->taxTag !== null;
-
-            if ($isTaxLine) {
-                $taxLines[] = $line;
-                continue;
-            }
-
-            if ($lead === null && $line->taxTag === null) {
-                $lead = $line;
-                continue;
-            }
-
-            $contraLines[] = $line;
-        }
-
-        if ($lead === null || $contraLines === []) {
-            return [];
-        }
-
         $voucher = $this->vouchers->byId($entry->voucherId);
-        $rows = [];
+        // A reversal negates every amount and keeps the sides. The batch wants the original once
+        // more, marked as Generalumkehr — unmarked it would double the turnover instead of clearing
+        // it.
+        $generalReversal = $entry->reverses !== null;
 
-        foreach ($contraLines as $contra) {
-            // Gross of the sub-line: base + associated tax (same tag code).
-            $gross = $contra->money;
-            $buKey = null;
-
-            $contraCode = $contra->taxTag['code'] ?? null;
-            if (is_string($contraCode)) {
-                $buKey = $this->registry->datevBuFor($contraCode);
-
-                foreach ($taxLines as $taxLine) {
-                    if (($taxLine->taxTag['code'] ?? null) === $contraCode) {
-                        $gross = $gross->add($taxLine->money);
-                    }
-                }
+        $debits = [];
+        $credits = [];
+        foreach ($this->foldTax($entry) as $posting) {
+            $amount = $generalReversal ? $posting['amount']->negate() : $posting['amount'];
+            if ($amount->isPositive()) {
+                $debits[] = [...$posting, 'amount' => $amount];
+            } elseif ($amount->isNegative()) {
+                $credits[] = [...$posting, 'amount' => $amount->negate()];
             }
+        }
 
+        $rows = [];
+        while ($debits !== [] && $credits !== []) {
+            $debit = $debits[0];
+            $credit = $credits[0];
+            $amount = $debit['amount']->subtract($credit['amount'])->isPositive() ? $credit['amount'] : $debit['amount'];
+            // The key works on the contra account, so the line that carries one goes there.
+            $debitIsContra = $debit['tagged'] === $credit['tagged']
+                ? $debit['index'] > $credit['index']
+                : $debit['tagged'];
+            [$account, $contra] = $debitIsContra ? [$credit, $debit] : [$debit, $credit];
             $rows[] = [
-                // The batch carries the amount without a sign ("Umsatz ohne Soll/Haben-Kz"): direction
-                // comes from the indicator, and a cancellation is marked as Generalumkehr rather than
-                // by flipping the side or sending a negative number. Since this core reverses by
-                // general reversal (negated amount, unchanged side), abs() alone made the reversal
-                // byte-identical to the posting it cancels — an import doubled the turnover instead of
-                // clearing it. The marker is what tells the two apart.
-                'generalReversal' => $entry->reverses !== null,
-                'amount' => $gross->abs()->amountAsString(),
-                'debitCredit' => $lead->side->value === 'debit' ? 'S' : 'H',
-                'account' => $lead->account->value,
-                'contraAccount' => $contra->account->value,
-                'buKey' => $buKey,
+                'generalReversal' => $generalReversal,
+                'amount' => $amount->amountAsString(),
+                'debitCredit' => $debitIsContra ? 'H' : 'S',
+                'account' => $account['account'],
+                'contraAccount' => $contra['account'],
+                'buKey' => $contra['buKey'],
                 'documentField1' => $voucher === null ? '' : $voucher->voucherNumber,
                 'date' => sprintf('%02d%02d', $entry->entryDate->month(), (int) substr($entry->entryDate->iso, 8, 2)),
                 'text' => $entry->text(),
                 'finalized' => $entry->isFinalized(),
             ];
+            $debits[0]['amount'] = $debit['amount']->subtract($amount);
+            $credits[0]['amount'] = $credit['amount']->subtract($amount);
+            if ($debits[0]['amount']->isZero()) {
+                array_shift($debits);
+            }
+            if ($credits[0]['amount']->isZero()) {
+                array_shift($credits);
+            }
         }
 
         return $rows;
+    }
+
+    /**
+     * The lines of an entry as signed movements (debit positive), tax folded in where a key exists.
+     *
+     * @return array<int, array{index: int, code: string|null, isTax: bool, tagged: bool, account: string, amount: Money, buKey: string|null}>
+     */
+    private function foldTax(JournalEntry $entry): array
+    {
+        $lines = [];
+        $codes = [];
+        foreach ($entry->lines() as $index => $line) {
+            $code = $line->taxTag['code'] ?? null;
+            $code = is_string($code) ? $code : null;
+            $isTax = $line->taxTag !== null
+                && in_array($this->accounts->byId($line->accountId)?->subtype, ['tax_in', 'tax_out'], true);
+            $lines[$index] = [
+                'index' => $index,
+                'code' => $code,
+                'isTax' => $isTax,
+                'tagged' => $code !== null && !$isTax,
+                'account' => $line->account->value,
+                'amount' => $line->side === Side::Debit ? $line->money : $line->money->negate(),
+                'buKey' => null,
+            ];
+            if ($code !== null && !in_array($code, $codes, true)) {
+                $codes[] = $code;
+            }
+        }
+
+        $keyedSide = null;
+        foreach ($codes as $code) {
+            $buKey = $this->registry->datevBuFor($code);
+            $base = array_values(array_filter($lines, static fn (array $l): bool => $l['code'] === $code && !$l['isTax']));
+            $tax = array_values(array_filter($lines, static fn (array $l): bool => $l['code'] === $code && $l['isTax']));
+            if ($buKey === null || $base === []) {
+                continue;
+            }
+
+            $onDebit = $base[0]['amount']->isPositive();
+            $owed = $base[0]['amount']->subtract($base[0]['amount']);
+            foreach ($tax as $line) {
+                $owed = $owed->add($line['amount']);
+            }
+            // Without a key, or where the lines are not what the key would recreate, everything
+            // stays visible: the recipient then sees the tax posted instead of a gross amount
+            // without any. The same goes for a second key facing the first, because a row has room
+            // for one.
+            $oneSide = array_filter($base, static fn (array $l): bool => $l['amount']->isPositive() !== $onDebit) === [];
+            if (!$oneSide
+                || (!$owed->isZero() && $owed->isPositive() !== $onDebit)
+                || ($keyedSide !== null && $keyedSide !== $onDebit)) {
+                continue;
+            }
+
+            $keyedSide = $onDebit;
+            $shares = $owed->allocate(...array_map(
+                static fn (array $l): string => $l['amount']->abs()->amountAsString(),
+                $base,
+            ));
+            foreach ($base as $position => $line) {
+                $lines[$line['index']] = [...$line, 'amount' => $line['amount']->add($shares[$position]), 'buKey' => $buKey];
+            }
+            foreach ($tax as $line) {
+                unset($lines[$line['index']]);
+            }
+        }
+
+        return $lines;
     }
 
     /**

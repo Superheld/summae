@@ -48,7 +48,7 @@ not review — forbids `policies/` and everything above it from being imported t
 
 ## Where the two seams sit
 
-- **The tax expansion has TWO seams.** `taxBase` (`net`|`inclusive`) decides how an amount splits into base and
+- **The tax expansion has TWO seams.** `taxBase` (`net`|`inclusive`|`none`) decides how an amount splits into base and
   tax — pack data, closed enum, `tax-bases.ts` / `TaxBases.php`; the mechanism then decides which accounts and
   keys the tax lands on. Base first, assembly second.
 - **Tax mechanisms are a registry, not a switch:** `TaxService.php` delegates to
@@ -80,7 +80,7 @@ is four registered lines.
 **What would reopen it — and what happened to half of it on 2026-08-28.** This seam covers only *line
 assembly*: the mechanism receives an already-computed, already-rounded tax amount. The variance that actually
 differs between jurisdictions sits **before** it, and used to have no socket at all. It has one now for the
-commonest case: `taxBase` (`net` | `inclusive`, F-TAX-010, `tax-bases.ts` / `TaxBases.php`) lets a pack say
+commonest case: `taxBase` (`net` | `inclusive` | `none`, F-TAX-010, `tax-bases.ts` / `TaxBases.php`) lets a pack say
 that the amount handed in is the gross, which is how most of the world quotes prices.
 
 **That does not reopen the repertoire, and saying why is the point.** The remaining variance still has no

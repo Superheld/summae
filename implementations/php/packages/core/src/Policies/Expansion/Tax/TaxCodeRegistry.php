@@ -54,7 +54,7 @@ final readonly class TaxCodeRegistry
                     // Unknown values are refused rather than defaulted: a pack that misspells its
                     // base kind would otherwise silently get `net`, which is a wrong number in the
                     // books rather than a missing feature.
-                    self::parseTaxBase($versionData['taxBase'] ?? null),
+                    self::parseTaxBase($versionData['taxBase'] ?? null, $versionData),
                 );
             }
 
@@ -71,11 +71,23 @@ final readonly class TaxCodeRegistry
     /**
      * A pack that misspells its base kind must not silently get `net` — that is a wrong number in
      * the books rather than a missing feature.
+     *
+     * @param array<mixed> $version
      */
-    private static function parseTaxBase(mixed $value): string
+    private static function parseTaxBase(mixed $value, array $version): string
     {
         if ($value === null) {
             return TaxBases::NET;
+        }
+        if ($value === TaxBases::NONE
+            && (($version['mechanism'] ?? 'standard') !== 'standard' || ($version['taxAccount'] ?? '') === '')) {
+            // The amount IS the tax: without an account it has nowhere to go, and every other
+            // mechanism either drops the tax or books it twice.
+            throw new DomainError(
+                'E_TAXCODE_INVALID',
+                'taxBase "none" needs a tax account and the standard mechanism',
+                ['taxBase' => $value],
+            );
         }
         if (!is_string($value) || !TaxBases::isKind($value)) {
             throw new DomainError(

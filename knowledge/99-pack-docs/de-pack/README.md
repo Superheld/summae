@@ -31,7 +31,7 @@ neuer Packs.
 | # | Datei | `kind` | `id` | Version |
 |---|---|---|---|---|
 | 1 | `modul-1-konten-de.md` | `accounts` | `de-konten` | 2026.4 |
-| 2 | `modul-2-tax-de-ust-2026.md` | `tax` | `de-ust` | 2026.4 |
+| 2 | `modul-2-tax-de-ust-2026.md` | `tax` | `de-ust` | 2026.5 |
 | 3 | `modul-3-mapping-bilanz-hgb-266.md` | `mapping` | `de-bilanz` | 2026.3 |
 | 4 | `modul-4-mapping-guv-275.md` | `mapping` | `de-guv` | 2026.1 |
 | 5 | `modul-5-mapping-euer.md` | `mapping` | `de-euer` | 2026.4 |

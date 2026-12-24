@@ -607,6 +607,7 @@ A code bundles time-staggered versions.
 | `versions[].validTo` | string\|null | — | end; `null` = open |
 | `versions[].rate` | string (decimal) | — | tax rate, e.g. `"19.00"`; default `"0"` |
 | `versions[].taxAccount` | string | — | tax account |
+| `versions[].taxBase` | string | — | `net` (default: the amount is the base) · `inclusive` (the amount is the gross) · `none` (the amount **is** the tax, see below) |
 | `versions[].reportingKey` | string\|null | — | VAT-return key (e.g. `"81"`, `"66"`, `"41"`) |
 | `versions[].mechanism` | string | — | default `"standard"`; see the mechanism table below |
 | `versions[].inputTaxAccount` | string\|null | — | input-tax account (e.g. reverse charge) |
@@ -623,6 +624,22 @@ A code bundles time-staggered versions.
 ```
 
 Accessing an undefined key → `E_TAXCODE_UNKNOWN`.
+
+**Tax without a base** (`taxBase: "none"`). Some tax is not computed from anything in your books: import
+VAT stands on the customs notice, and tax shown on an invoice by mistake is owed because it was shown.
+Hand in the tax itself; the line needs no `account`, the code has it (another one is refused).
+
+```json
+// 1190.00 invoiced at 19 % where 7 % was right: 77.85 is owed anyway, 112.15 because it was shown
+{ "op": "postVoucher", "input": {
+    "voucher": { "voucherNumber": "AR-1-14c", "voucherDate": "2026-04-10" },
+    "taxCode": "USt14c", "direction": "output", "counterAccount": "6000",
+    "netLines": [ { "money": { "amount": "112.15", "currency": "EUR" } } ] } }
+// → 6000 debit 112.15 · 3100 credit 112.15 · VAT return key 69: base 0.00, tax 112.15
+```
+
+Once the invoice is corrected (and the customer has the money back), the same call with
+`"reduction": true` takes it out again, in the period in which that happened.
 
 #### Tax mechanisms
 
@@ -1282,7 +1299,10 @@ lines including tax lines, tax tags, and the gross total (the precursor to
 
 Calculation: tax **per voucher and per rate** (net total per key, rounded
 half-up once — not per position); groups sorted by tax account (codepoints).
-Small business → no `taxLines`, `taxTag` = null, `grossTotal` = net. Reverse
+Small business → no `taxLines`, `taxTag` = null, `grossTotal` = net, **except for tax it owes itself**: under
+reverse charge the tax line stays, and since it cannot be deducted an extra line per net line adds it to
+the cost; a `taxBase: "none"` code with `direction: "output"` posts as usual, with `"input"` it is
+refused (nothing to deduct). Reverse
 charge → VAT credit + input-tax debit, `grossTotal` = net. Intra-community
 supply → tax-free, only a key tag.
 
@@ -3052,6 +3072,12 @@ additionally `fiscalYear`/`fromPeriod`/`throughPeriod`. Output:
 `date` (MMDD), `text`, `finalized`). ⚠ The exact EXTF header format still to be
 verified against current DATEV documentation.
 
+**The rows of an entry move every account by exactly what the entry did.** An entry with several lines
+on both sides becomes several rows, amounts split where they have to be. Tax is folded into the gross
+amount only where the tax code has a DATEV key (`datevBu`) that recreates it on the other side;
+otherwise it is a row of its own. The recipient's software computes the folded tax again, per row, so
+a cent of rounding can differ on an invoice with many lines.
+
 ```json
 // params { "fiscalYear": 2026, "fromPeriod": 1, "throughPeriod": 12 }
 { "rows": [ { "amount": "119.00", "debitCredit": "S", "account": "1200", "contraAccount": "8400",
@@ -3378,7 +3404,8 @@ catch (e) { if (e instanceof DomainError) { e.errorCode; e.details; e.message; }
 `E_FISCALYEAR_UNFINALIZED_ENTRIES`.
 
 **Tax:** `E_TAXCODE_UNKNOWN`, `E_TAXCODE_NO_VALID_VERSION`,
-`E_PROFILE_RETROACTIVE_CONFLICT`.
+`E_TAXCODE_INVALID` (a pack's tax code that cannot mean anything, refused when the tenant is
+built), `E_PROFILE_RETROACTIVE_CONFLICT`.
 
 **Open items:** `E_OPENITEM_UNKNOWN`, `E_SETTLEMENT_EXCEEDS_ITEM`,
 `E_SETTLEMENT_EXCEEDS_ENTRY`, `E_SETTLEMENT_DIFFERENCE_INVALID`.

@@ -35,10 +35,22 @@ interface TaxMechanism
     public function vatReturnDirection(): ?string;
 
     /**
+     * @param bool $reduction  a consideration reduction: everything a mechanism posts sits on the
+     *                         other side
+     * @param bool $deductible may the tenant deduct input tax? Only a mechanism that books both
+     *                         halves has to ask
      * @param \Closure(string|null): array<string, mixed> $tag builds a tax tag for this
      *                                                          code/version/base with the given key
      *
      * @return array{taxLines: list<array<string, mixed>>, baseTag: array<string, mixed>, grossDelta: Money}
      */
-    public function contribute(TaxCodeVersion $version, Money $tax, string $outputSide, \Closure $tag, Money $zero): array;
+    public function contribute(
+        TaxCodeVersion $version,
+        Money $tax,
+        string $outputSide,
+        \Closure $tag,
+        Money $zero,
+        bool $reduction,
+        bool $deductible,
+    ): array;
 }

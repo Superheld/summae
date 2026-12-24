@@ -1,0 +1,432 @@
+{
+  "fixture": "tax-without-base",
+  "description": "Some tax is not computed from anything in the books: import VAT stands on a customs notice, and tax shown on an invoice by mistake is owed because it was shown. `taxBase: \"none\"` says the amount handed in IS the tax. The line needs no account of its own, the code has it; another one is refused rather than ignored. The reporting key gets the tax and a base of zero.",
+  "covers": [
+    "F-TAX-010"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "Fixture GmbH",
+      "baseCurrency": "EUR",
+      "taxProfile": {
+        "taxationMethod": "accrual"
+      }
+    },
+    "accounts": [
+      {
+        "number": "1200",
+        "name": "Bank",
+        "type": "asset",
+        "subtype": "bank"
+      },
+      {
+        "number": "1600",
+        "name": "Verbindlichkeiten",
+        "type": "liability",
+        "subtype": "ap"
+      },
+      {
+        "number": "1400",
+        "name": "Input tax",
+        "type": "asset",
+        "subtype": "tax_in"
+      },
+      {
+        "number": "1776",
+        "name": "Tax owed",
+        "type": "liability",
+        "subtype": "tax_out"
+      },
+      {
+        "number": "4900",
+        "name": "Services received",
+        "type": "expense"
+      },
+      {
+        "number": "4950",
+        "name": "Services received, other",
+        "type": "expense"
+      },
+      {
+        "number": "8400",
+        "name": "Sales",
+        "type": "revenue"
+      }
+    ],
+    "fiscalYears": [
+      {
+        "year": 2026,
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      }
+    ],
+    "dimensionTypes": [
+      {
+        "code": "costCenter"
+      }
+    ],
+    "vouchers": [],
+    "taxCodes": [
+      {
+        "code": "OUT",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "taxAccount": "1776",
+            "reportingKey": "81"
+          }
+        ]
+      },
+      {
+        "code": "IN",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "taxAccount": "1400",
+            "reportingKey": "66"
+          }
+        ]
+      },
+      {
+        "code": "RC",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "mechanism": "reverse_charge",
+            "taxAccount": "1776",
+            "reportingKey": "47",
+            "inputTaxAccount": "1400",
+            "inputReportingKey": "67",
+            "baseReportingKey": "46"
+          }
+        ]
+      },
+      {
+        "code": "SHOWN",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "0.00",
+            "taxBase": "none",
+            "taxAccount": "1776",
+            "reportingKey": "69"
+          }
+        ]
+      },
+      {
+        "code": "IMPORT",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "0.00",
+            "taxBase": "none",
+            "taxAccount": "1400",
+            "reportingKey": "62"
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "op": "expandTax",
+      "input": {
+        "date": "2026-05-02",
+        "taxCode": "SHOWN",
+        "direction": "output",
+        "netLines": [
+          {
+            "money": {
+              "amount": "112.15",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "netLines": [],
+          "taxLines": [
+            {
+              "account": "1776",
+              "side": "credit",
+              "money": {
+                "amount": "112.15",
+                "currency": "EUR"
+              },
+              "taxTag": {
+                "code": "SHOWN",
+                "reportingKey": "69",
+                "baseMoney": {
+                  "amount": "0.00",
+                  "currency": "EUR"
+                }
+              }
+            }
+          ],
+          "grossTotal": {
+            "amount": "112.15",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "expandTax",
+      "input": {
+        "date": "2026-05-02",
+        "taxCode": "SHOWN",
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "8400",
+            "money": {
+              "amount": "112.15",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID"
+      }
+    },
+    {
+      "op": "expandTax",
+      "input": {
+        "date": "2026-05-02",
+        "taxCode": "OUT",
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "8400",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1776",
+            "money": {
+              "amount": "50.00",
+              "currency": "EUR"
+            },
+            "taxCode": "SHOWN"
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "netLines": [
+            {
+              "account": "8400",
+              "money": {
+                "amount": "1000.00",
+                "currency": "EUR"
+              }
+            }
+          ],
+          "taxLines": [
+            {
+              "account": "1776",
+              "money": {
+                "amount": "190.00",
+                "currency": "EUR"
+              },
+              "taxTag": {
+                "reportingKey": "81"
+              }
+            },
+            {
+              "account": "1776",
+              "money": {
+                "amount": "50.00",
+                "currency": "EUR"
+              },
+              "taxTag": {
+                "reportingKey": "69"
+              }
+            }
+          ],
+          "grossTotal": {
+            "amount": "1240.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "AR-1",
+          "voucherDate": "2026-05-02"
+        },
+        "entryDate": "2026-05-02",
+        "text": "AR-1",
+        "taxCode": "SHOWN",
+        "direction": "output",
+        "counterAccount": "4900",
+        "netLines": [
+          {
+            "money": {
+              "amount": "112.15",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "112.15",
+            "currency": "EUR"
+          },
+          "entry": {
+            "lines": [
+              {
+                "account": "4900",
+                "side": "debit",
+                "money": {
+                  "amount": "112.15",
+                  "currency": "EUR"
+                }
+              },
+              {
+                "account": "1776",
+                "side": "credit",
+                "money": {
+                  "amount": "112.15",
+                  "currency": "EUR"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "ZOLL-1",
+          "voucherDate": "2026-05-02"
+        },
+        "entryDate": "2026-05-02",
+        "text": "ZOLL-1",
+        "taxCode": "IMPORT",
+        "direction": "input",
+        "counterAccount": "1200",
+        "netLines": [
+          {
+            "money": {
+              "amount": "380.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "grossTotal": {
+            "amount": "380.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "AR-1K",
+          "voucherDate": "2026-08-01"
+        },
+        "entryDate": "2026-08-01",
+        "text": "AR-1K",
+        "taxCode": "SHOWN",
+        "direction": "output",
+        "counterAccount": "4900",
+        "netLines": [
+          {
+            "money": {
+              "amount": "112.15",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "reduction": true
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "lines": [
+              {
+                "account": "4900",
+                "side": "credit"
+              },
+              {
+                "account": "1776",
+                "side": "debit"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "quarter": 2
+      },
+      "expect": {
+        "keys": {
+          "62": {
+            "base": "0.00",
+            "tax": "380.00"
+          },
+          "69": {
+            "base": "0.00",
+            "tax": "112.15"
+          }
+        },
+        "payload": {
+          "amount": "-267.85",
+          "currency": "EUR"
+        },
+        "gapWarnings": []
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "quarter": 3
+      },
+      "expect": {
+        "keys": {
+          "69": {
+            "base": "0.00",
+            "tax": "-112.15"
+          }
+        },
+        "payload": {
+          "amount": "-112.15",
+          "currency": "EUR"
+        },
+        "gapWarnings": []
+      }
+    }
+  ]
+}

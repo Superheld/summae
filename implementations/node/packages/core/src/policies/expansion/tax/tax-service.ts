@@ -136,7 +136,7 @@ export class TaxService {
       throw new DomainError('E_ENTRY_TOO_FEW_LINES', 'expandTax without net lines');
     }
 
-    const netLines: NetLine[] = rawLines.map((rawLine) => {
+    const allLines: NetLine[] = rawLines.map((rawLine) => {
       if (!isRecord(rawLine)) {
         throw new DomainError('E_ENTRY_INVALID_AMOUNT', 'net line is not a structure');
       }
@@ -153,12 +153,18 @@ export class TaxService {
     });
 
     // Reference check fully before computation (order-independent).
-    for (const line of netLines) this.registry.get(line.code);
+    for (const line of allLines) this.registry.get(line.code);
 
     const versions = new Map<string, TaxCodeVersion>();
     const bases = new Map<string, Money>();
-    for (const line of netLines) {
+    for (const line of allLines) {
       if (!versions.has(line.code)) versions.set(line.code, this.registry.versionFor(line.code, date));
+    }
+    // Where the amount IS the tax there is no net line to build and nothing to round: these lines
+    // become tax lines as they are, and join the result at the end.
+    const taxOnly = allLines.filter((line) => versions.get(line.code)!.taxBase === 'none');
+    const netLines = allLines.filter((line) => versions.get(line.code)!.taxBase !== 'none');
+    for (const line of netLines) {
       bases.set(line.code, (bases.get(line.code) ?? Money.zero(this.baseCurrency)).add(line.money));
     }
 
@@ -176,23 +182,36 @@ export class TaxService {
     // convention `core/settlement-discount` has pinned by hand since v0.4.
     const tagBase = (base: Money): Money => (reduction ? base.negate() : base);
 
-    if (this.profileValue.smallBusinessAt(date)) {
+    const smallBusiness = this.profileValue.smallBusinessAt(date);
+    const taxOnlyLines = taxOnly.map((line) => {
+      const version = versions.get(line.code)!;
+      if (line.account !== '' && line.account !== version.taxAccount) {
+        throw new DomainError(
+          'E_INPUT_INVALID',
+          `the amount of a "${line.code}" line is the tax itself and goes to account ${version.taxAccount}`,
+          { account: line.account, taxAccount: version.taxAccount, taxCode: line.code },
+        );
+      }
+      if (smallBusiness && direction === 'input') {
+        throw new DomainError(
+          'E_INPUT_INVALID',
+          `a small business does not deduct input tax: post the amount of "${line.code}" as a cost`,
+          { taxCode: line.code },
+        );
+      }
       return {
-        netLines: netLines.map((line) => ({
-          account: line.account,
-          side: sideFor,
-          money: line.money.toJSON(),
-          taxTag: null,
-          dimensions: line.dimensions,
-        })),
-        taxLines: [],
-        grossTotal: netTotal.toJSON(),
+        account: version.taxAccount,
+        side: sideFor,
+        money: line.money.toJSON(),
+        taxTag: this.tag(line.code, version, version.reportingKey, Money.zero(this.baseCurrency)),
+        dimensions: line.dimensions,
       };
-    }
+    });
+    const taxOnlyTotal = taxOnly.reduce((sum, line) => sum.add(line.money), Money.zero(this.baseCurrency));
 
     // perLine (pack parameter): round tax per line, one tax line per
     // line. Standard mechanism only (perLine not combined with RC/IC).
-    if (this.taxRoundingGranularity === 'perLine') {
+    if (this.taxRoundingGranularity === 'perLine' && !smallBusiness) {
       const taxLines: Array<Record<string, unknown>> = [];
       let grossTotal = netTotal;
       // With an inclusive base the amount handed in is the gross, so the NET LINE moves too — the
@@ -222,8 +241,8 @@ export class TaxService {
           taxTag: lineTags[index] ?? null,
           dimensions: line.dimensions,
         })),
-        taxLines: withoutZeroTaxLines(taxLines, this.baseCurrency),
-        grossTotal: grossTotal.toJSON(),
+        taxLines: [...withoutZeroTaxLines(taxLines, this.baseCurrency), ...taxOnlyLines],
+        grossTotal: grossTotal.add(taxOnlyTotal).toJSON(),
       };
     }
 
@@ -237,24 +256,47 @@ export class TaxService {
     const taxLines: Array<Record<string, unknown>> = [];
     let grossTotal = netTotal;
     const baseTags = new Map<string, Record<string, unknown>>();
+    const costLines: Array<Record<string, unknown>> = [];
     const inclusiveNet = new Map<(typeof netLines)[number], Money>();
 
     for (const code of codes) {
       const version = versions.get(code)!;
+      const mechanism = mechanismFor(version.mechanism);
+      // What a small business is relieved of is the tax on what it SUPPLIES. Tax it owes as the
+      // recipient stays owed.
+      if (smallBusiness && !mechanism.requiresInputTaxAccount) continue;
       const split = splitByBase(version.taxBase, bases.get(code)!, version.rate, this.baseCurrency);
       const base = split.base;
       const tax = split.tax;
 
-      const contribution = mechanismFor(version.mechanism).contribute({
+      const contribution = mechanism.contribute({
         version,
         tax,
         outputSide: sideFor,
+        reduction,
+        deductible: !smallBusiness,
         tag: (reportingKey) => this.tag(code, version, reportingKey, tagBase(base)),
         zero: Money.zero(this.baseCurrency),
       });
       for (const line of contribution.taxLines) taxLines.push(line);
       baseTags.set(code, contribution.baseTag);
       grossTotal = grossTotal.add(contribution.grossDelta);
+
+      // Owed and not deductible, so it is part of the cost: the same account, on a line of its own,
+      // which keeps the base readable on the net line.
+      if (smallBusiness) {
+        const members = netLines.filter((line) => line.code === code);
+        const parts = tax.allocate(...members.map((line) => line.money.amountAsString()));
+        members.forEach((line, index) =>
+          costLines.push({
+            account: line.account,
+            side: sideFor,
+            money: parts[index]!.toJSON(),
+            taxTag: null,
+            dimensions: line.dimensions,
+          }),
+        );
+      }
 
       // With an inclusive base the group's amount was the gross, so the NET LINES have to shrink to
       // the base — and by the shared rule, not by a second rounding. `allocate` distributes the
@@ -278,8 +320,8 @@ export class TaxService {
         taxTag: baseTags.get(line.code) ?? null,
         dimensions: line.dimensions,
       })),
-      taxLines: withoutZeroTaxLines(taxLines, this.baseCurrency),
-      grossTotal: grossTotal.toJSON(),
+      taxLines: [...withoutZeroTaxLines([...taxLines, ...costLines], this.baseCurrency), ...taxOnlyLines],
+      grossTotal: grossTotal.add(taxOnlyTotal).toJSON(),
     };
   }
 

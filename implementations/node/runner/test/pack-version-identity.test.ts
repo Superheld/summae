@@ -50,4 +50,27 @@ describe('published pack identities', () => {
     ];
     expect(missing).toEqual([]);
   });
+
+  /**
+   * A bump leaves the version before it in `versions/`. One forgotten copy is a hole in the
+   * sequence, and the one published with 0.18.0 was missing for four months: whoever had pinned it
+   * could no longer open their books with it (IMPL-069).
+   */
+  it('has no hole in any sequence of versions', () => {
+    const sequences = new Map<string, number[]>();
+    for (const [key, version] of [
+      ...library.manifests.map((m) => [`manifest ${m.id}`, m.version] as const),
+      ...library.modules.map((m) => [`${m.kind} ${m.id}`, m.version] as const),
+    ]) {
+      const [year, number] = version.split('.');
+      const sequence = `${key}@${year}`;
+      sequences.set(sequence, [...(sequences.get(sequence) ?? []), Number(number)]);
+    }
+    const holes = [...sequences].flatMap(([key, numbers]) =>
+      Array.from({ length: Math.max(...numbers) - Math.min(...numbers) }, (_, i) => Math.min(...numbers) + i)
+        .filter((n) => !numbers.includes(n))
+        .map((n) => `${key}.${n}`),
+    );
+    expect(holes).toEqual([]);
+  });
 });

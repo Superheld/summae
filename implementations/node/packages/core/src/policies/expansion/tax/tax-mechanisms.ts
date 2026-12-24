@@ -26,6 +26,10 @@ export interface MechanismContext {
   readonly tax: Money;
   /** Posting side for an output/input voucher (`credit`/`debit`). */
   readonly outputSide: 'credit' | 'debit';
+  /** A consideration reduction: everything a mechanism posts sits on the other side. */
+  readonly reduction: boolean;
+  /** May the tenant deduct input tax? Only a mechanism that books both halves has to ask. */
+  readonly deductible: boolean;
   /** Builds a tax tag for this code/version/base with the given reporting key. */
   readonly tag: (reportingKey: string | null) => Record<string, unknown>;
   /** Zero in the base currency — the gross delta of a mechanism that does not raise gross. */
@@ -62,22 +66,29 @@ class StandardMechanism implements TaxMechanism {
   }
 }
 
-/** Reverse charge: VAT and input tax at once (credit + debit), each its own key; payable = net. */
+/**
+ * Reverse charge: VAT and input tax at once (credit + debit), each its own key; payable = net. A
+ * tenant without input-tax deduction still owes the first half.
+ */
 class ReverseChargeMechanism implements TaxMechanism {
   readonly requiresInputTaxAccount = true;
   readonly affectsEcSalesList = false;
   readonly vatReturnDirection: 'input' | null = 'input';
-  contribute({ version, tax, tag, zero }: MechanismContext): MechanismContribution {
+  contribute({ version, tax, reduction, deductible, tag, zero }: MechanismContext): MechanismContribution {
+    const owed = {
+      account: version.taxAccount,
+      side: reduction ? 'debit' : 'credit',
+      money: tax.toJSON(),
+      taxTag: tag(version.reportingKey),
+    };
+    const deducted = {
+      account: version.inputTaxAccount ?? version.taxAccount,
+      side: reduction ? 'credit' : 'debit',
+      money: tax.toJSON(),
+      taxTag: tag(version.inputReportingKey),
+    };
     return {
-      taxLines: [
-        { account: version.taxAccount, side: 'credit', money: tax.toJSON(), taxTag: tag(version.reportingKey) },
-        {
-          account: version.inputTaxAccount ?? version.taxAccount,
-          side: 'debit',
-          money: tax.toJSON(),
-          taxTag: tag(version.inputReportingKey),
-        },
-      ],
+      taxLines: deductible ? [owed, deducted] : [owed],
       baseTag: tag(version.baseReportingKey ?? version.reportingKey),
       grossDelta: zero,
     };

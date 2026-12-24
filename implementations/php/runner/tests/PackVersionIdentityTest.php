@@ -83,6 +83,35 @@ final class PackVersionIdentityTest extends TestCase
         self::assertSame([], $missing);
     }
 
+    /**
+     * A bump leaves the version before it in `versions/`. One forgotten copy is a hole in the
+     * sequence, and the one published with 0.18.0 was missing for four months: whoever had pinned it
+     * could no longer open their books with it (IMPL-069).
+     */
+    public function testNoSequenceOfVersionsHasAHole(): void
+    {
+        $library = PackLibrary::load();
+        $identities = [
+            ...array_map(static fn (array $m): string => sprintf('manifest %s@%s', self::text($m['id'] ?? null), self::text($m['version'] ?? null)), $library['manifests']),
+            ...array_map(static fn (array $m): string => sprintf('%s %s@%s', self::text($m['kind'] ?? null), self::text($m['id'] ?? null), self::text($m['version'] ?? null)), $library['modules']),
+        ];
+
+        $sequences = [];
+        foreach ($identities as $identity) {
+            $dot = (int) strrpos($identity, '.');
+            $sequences[substr($identity, 0, $dot)][] = (int) substr($identity, $dot + 1);
+        }
+
+        $holes = [];
+        foreach ($sequences as $key => $numbers) {
+            foreach (array_diff(range(min($numbers), max($numbers)), $numbers) as $number) {
+                $holes[] = $key . '.' . $number;
+            }
+        }
+
+        self::assertSame([], $holes);
+    }
+
     private static function text(mixed $value): string
     {
         return is_string($value) ? $value : '';

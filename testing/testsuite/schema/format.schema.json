@@ -624,8 +624,7 @@
       "properties": {
         "roundingMode": {
           "enum": [
-            "halfUpAwayFromZero",
-            "halfEven"
+            "halfUpAwayFromZero"
           ]
         },
         "taxRoundingGranularity": {
