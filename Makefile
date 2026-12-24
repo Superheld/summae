@@ -3,7 +3,7 @@ PHP     = $(COMPOSE) run --rm php
 NODE    = cd implementations/node &&
 
 .PHONY: build install test stan check shell fixtures fixtures-strict fixtures-db cross \
-        node-install node-test node-fixtures node-fixtures-db check-node check-all
+        node-install node-test node-fixtures node-fixtures-db check-node check-all check-packaging
 
 # ---------------------------------------------------------------------------
 # PHP (in Docker — no local PHP needed)
@@ -77,3 +77,7 @@ cross:        ## SF-15 cross-test (both directions): PHP <-> Node on one shared 
 	$(NODE) pnpm exec tsx runner/bin/cross-read.ts
 
 check-all: check check-node cross  ## The full Definition of Green: both gates and the cross-test
+
+check-packaging: ## Install the packages the way a user does, and use them (needs the network)
+	./bin/check-packaging.sh node
+	$(COMPOSE) run --rm -w /app php ./bin/check-packaging.sh php

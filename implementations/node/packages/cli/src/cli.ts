@@ -166,19 +166,22 @@ function initialize(opts: InitOptions): void {
     // way out is deleting files by hand.
     const created = { accounts: 0, fiscalYears: 0 };
     try {
-      const ops = new TenantOperations(workspace.tenant());
-      for (const account of Array.isArray(rules.accounts) ? rules.accounts : []) {
-        if (account !== null && typeof account === 'object') {
-          ops.execute('createAccount', account as Record<string, unknown>);
-          created.accounts++;
+      const tenant = workspace.tenant();
+      const ops = new TenantOperations(tenant);
+      tenant.atomically(() => {
+        for (const account of Array.isArray(rules.accounts) ? rules.accounts : []) {
+          if (account !== null && typeof account === 'object') {
+            ops.execute('createAccount', account as Record<string, unknown>);
+            created.accounts++;
+          }
         }
-      }
-      for (const fiscalYear of Array.isArray(rules.fiscalYears) ? rules.fiscalYears : []) {
-        if (fiscalYear !== null && typeof fiscalYear === 'object') {
-          ops.execute('createFiscalYear', fiscalYear as Record<string, unknown>);
-          created.fiscalYears++;
+        for (const fiscalYear of Array.isArray(rules.fiscalYears) ? rules.fiscalYears : []) {
+          if (fiscalYear !== null && typeof fiscalYear === 'object') {
+            ops.execute('createFiscalYear', fiscalYear as Record<string, unknown>);
+            created.fiscalYears++;
+          }
         }
-      }
+      });
     } catch (error) {
       workspace.discard();
       throw error;

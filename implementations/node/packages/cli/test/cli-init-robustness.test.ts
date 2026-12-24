@@ -36,6 +36,18 @@ function rulesFile(dir: string, rules: unknown): string {
   return path;
 }
 
+describe('IMPL-063 — an unknown pack is an input error that names the known ones', () => {
+  it('refuses with E_INPUT_INVALID and writes nothing', () => {
+    // It used to be E_UNEXPECTED, "a summae bug" by the handbook's own definition, for a typo.
+    const dir = freshDir();
+    const result = capture(['init', '--name', 'X', '--dir', dir, '--pack', 'ed']);
+
+    expect(result.error).toBe('E_INPUT_INVALID');
+    expect(result.details).toEqual({ pack: 'ed', available: ['de', 'default', 'us'] });
+    expect(readdirSync(dir)).toEqual([]);
+  });
+});
+
 describe('R-10 — --pack and --rules are alternatives, and saying so out loud', () => {
   it('rejects both instead of silently dropping --rules', () => {
     const dir = freshDir();

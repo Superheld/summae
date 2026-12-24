@@ -44,6 +44,15 @@ reports; the handbook says how to read one.
 Configuration operations no longer write back the whole record from memory, which let one long-lived
 process undo what another had configured.
 
+### The installed CLI contains the packs it offers (IMPL-063)
+
+`summae init --pack de` failed in every published version of both CLIs: the packs were looked up
+relative to the repository and were not part of the package. They ship inside it now. An unknown pack
+is `E_INPUT_INVALID` and names the known ones, instead of `E_UNEXPECTED`. The npm CLI can also be
+`require`d; its CommonJS build crashed on load.
+
+Both CLIs are now installed from their packed form and used, in CI and before anything is published.
+
 ### The pack layer runs against a database now, for the first time (IMPL-051)
 
 `--subject=database` swaps the conformance runner's port set by handing `CoreSubject` a builder. The

@@ -30,6 +30,11 @@ A git tag `vX.Y.Z` marks a release. Before tagging:
 > declare `typescript` themselves for exactly this reason; keep it that way, and treat a
 > `pnpm build` failure as a release blocker rather than a local quirk.
 
+> **Run `make check-packaging` before tagging.** It packs the packages, installs them into an empty
+> directory and uses them — the only check that sees a file missing from a package. The npm workflow
+> repeats it before it publishes. Up to 0.18.0 the CLI went out without its packs because nothing
+> ever looked at the installed form (IMPL-063).
+
 ## npm — `@superheld/summae-core`
 
 Publishing runs through GitHub Actions
