@@ -130,7 +130,7 @@ class AuditTrailContractTest extends TestCase
     /**
      * Every audit record every recipe produces, from a fresh tenant each time.
      *
-     * `reverseSettled` is in the list and is not an operation: `openItem/cancelled` is what
+     * `reverseSettled` is in the list and is not an operation (nor is `reopenSettledProvision`): `openItem/cancelled` is what
      * `reverse` leaves behind when the entry it undoes had created an open item. It is a published
      * audited event that no case observed, which is exactly the kind of hole the two tests below
      * are for.
@@ -139,7 +139,7 @@ class AuditTrailContractTest extends TestCase
      */
     private function allObservedRecords(): array
     {
-        $recipes = ['reverseSettled'];
+        $recipes = ['reverseSettled', 'reopenSettledProvision'];
         foreach (self::auditedOperations() as $case) {
             $recipes[] = $case[0];
         }

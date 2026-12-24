@@ -19,10 +19,9 @@ import { installSchema, SyncDb, TABLE_PREFIX } from '@superheld/summae-knex';
  * document types — a sixth aggregate arrives as a table, and a table nobody declared is exactly what
  * this must notice.
  *
- * Two tables are exceptions, and the exception carries its reason (IMPL-047). They are columnar
- * rather than one-document-per-row, and one of them (`tenants.config`) stores a shape that follows
- * its own input closely enough that declaring it is a decision rather than a paragraph. The
- * cross-test compares both byte-exact across engines, so they are unguarded only against a *schema*.
+ * Two tables are columnar rather than one-document-per-row — `fiscal_years.periods` and
+ * `tenants.config` — and were exceptions until format 0.11 declared both columns (IMPL-047). There
+ * are no exceptions left, and the map for them went with the last one.
  *
  * The SAME checks live in the PHP PersistedDocumentContractTest.
  */
@@ -42,11 +41,8 @@ const DECLARED: Readonly<Record<string, readonly string[]>> = {
   provisions: ['provision'],
   deferrals: ['deferral'],
   inventory_valuations: ['inventoryValuation'],
-};
-
-const EXCEPTIONS: Readonly<Record<string, string>> = {
-  fiscal_years: 'columnar; the `periods` column is JSON that no $defs entry describes — IMPL-047',
-  tenants: 'columnar; `config` carries the tenant configuration (SPEC-015) and follows the operation input closely — IMPL-047',
+  fiscal_years: ['fiscalYearPeriods'],
+  tenants: ['tenantConfiguration'],
 };
 
 function schemaDefs(): Set<string> {
@@ -78,11 +74,11 @@ describe('every persisted document is declared in the data format', () => {
 
   it('declares a document type for every table the adapter creates', () => {
     const undeclared = installedTables().filter(
-      (table) => DECLARED[table] === undefined && EXCEPTIONS[table] === undefined,
+      (table) => DECLARED[table] === undefined,
     );
     expect(
       undeclared,
-      'these tables store documents the format does not declare and no exception covers (IMPL-046)',
+      'these tables store documents the format does not declare (IMPL-046)',
     ).toEqual([]);
   });
 
@@ -94,9 +90,9 @@ describe('every persisted document is declared in the data format', () => {
     expect(missing, 'the map points at $defs the schema does not have').toEqual([]);
   });
 
-  it('keeps every exception attached to a table that exists', () => {
+  it('names only tables that exist', () => {
     const tables = new Set(installedTables());
-    const stale = Object.keys(EXCEPTIONS).filter((table) => !tables.has(table));
-    expect(stale, 'an exception outlived its table — delete it rather than carrying it').toEqual([]);
+    const stale = Object.keys(DECLARED).filter((table) => !tables.has(table));
+    expect(stale, 'the map names a table the schema installer does not create').toEqual([]);
   });
 });

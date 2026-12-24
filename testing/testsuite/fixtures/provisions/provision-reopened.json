@@ -1,0 +1,265 @@
+{
+  "fixture": "provision-reopened",
+  "description": "F-CORE-051: a provision that is settled — its carrying amount zero — and is given an amount again is REOPENED, not re-measured. The posting is the same and the operation is the same; what changes is the name of the movement, so that the register and the audit trail show the one case that looked like an ordinary change of estimate. It stays accepted, because it is the way to correct a provision released too early. A look at a settled provision that finds it still at zero stays `remeasured`: nothing was opened.",
+  "covers": [
+    "F-CORE-051",
+    "F-CORE-014"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "Fixture GmbH",
+      "baseCurrency": "EUR"
+    },
+    "accounts": [
+      {
+        "number": "1200",
+        "name": "Bank",
+        "type": "asset",
+        "subtype": "bank"
+      },
+      {
+        "number": "3600",
+        "name": "Sonstige Rückstellungen",
+        "type": "liability",
+        "subtype": "provision"
+      },
+      {
+        "number": "4900",
+        "name": "Sonstige betriebliche Erträge",
+        "type": "revenue"
+      },
+      {
+        "number": "6800",
+        "name": "Zuführung sonstige Rückstellungen",
+        "type": "expense"
+      }
+    ],
+    "fiscalYears": [
+      {
+        "year": 2026,
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      },
+      {
+        "year": 2027,
+        "start": "2027-01-01",
+        "end": "2027-12-31"
+      }
+    ],
+    "ruleModule": {
+      "provisions": {
+        "accounts": [
+          {
+            "account": "3600",
+            "expenseAccount": "6800",
+            "releaseAccount": "4900"
+          }
+        ],
+        "discounting": {
+          "fromMonths": 12,
+          "basis": "§ 253 Abs. 2 HGB"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "op": "recognizeProvision",
+      "input": {
+        "account": "3600",
+        "reason": "Prozessrisiko",
+        "amount": {
+          "amount": "5000.00",
+          "currency": "EUR"
+        },
+        "recognizedOn": "2026-06-30",
+        "dueDate": "2027-03-31"
+      },
+      "expect": {
+        "result": {
+          "provisionId": "$P1"
+        }
+      }
+    },
+    {
+      "op": "remeasureProvision",
+      "input": {
+        "provisionId": "$P1",
+        "amount": {
+          "amount": "6000.00",
+          "currency": "EUR"
+        },
+        "date": "2026-07-31"
+      },
+      "expect": {
+        "comment": "Open before and open after: an ordinary re-measurement",
+        "result": {
+          "change": {
+            "amount": "1000.00",
+            "currency": "EUR"
+          },
+          "status": "open"
+        }
+      }
+    },
+    {
+      "op": "releaseProvision",
+      "input": {
+        "provisionId": "$P1",
+        "date": "2026-09-30"
+      },
+      "expect": {
+        "result": {
+          "status": "settled"
+        }
+      }
+    },
+    {
+      "op": "remeasureProvision",
+      "input": {
+        "provisionId": "$P1",
+        "amount": {
+          "amount": "0.00",
+          "currency": "EUR"
+        },
+        "date": "2026-10-31"
+      },
+      "expect": {
+        "comment": "Looked at and still nothing: settled stays settled, and the movement stays `remeasured`",
+        "result": {
+          "change": {
+            "amount": "0.00",
+            "currency": "EUR"
+          },
+          "status": "settled",
+          "entryId": null
+        }
+      }
+    },
+    {
+      "op": "remeasureProvision",
+      "input": {
+        "provisionId": "$P1",
+        "amount": {
+          "amount": "2500.00",
+          "currency": "EUR"
+        },
+        "date": "2026-11-30"
+      },
+      "expect": {
+        "comment": "Released too early",
+        "result": {
+          "change": {
+            "amount": "2500.00",
+            "currency": "EUR"
+          },
+          "carryingAmount": {
+            "amount": "2500.00",
+            "currency": "EUR"
+          },
+          "status": "open"
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "provisionRegister",
+      "params": {},
+      "expect": {
+        "provisions": [
+          {
+            "status": "open",
+            "carryingAmount": "2500.00",
+            "movements": [
+              {
+                "kind": "recognized",
+                "date": "2026-06-30",
+                "amount": "5000.00"
+              },
+              {
+                "kind": "remeasured",
+                "date": "2026-07-31",
+                "amount": "1000.00"
+              },
+              {
+                "kind": "released",
+                "date": "2026-09-30",
+                "amount": "6000.00"
+              },
+              {
+                "kind": "remeasured",
+                "date": "2026-10-31",
+                "amount": "0.00"
+              },
+              {
+                "kind": "reopened",
+                "date": "2026-11-30",
+                "amount": "2500.00"
+              }
+            ]
+          }
+        ],
+        "total": "2500.00"
+      }
+    },
+    {
+      "name": "auditLog",
+      "params": {
+        "objectType": "provision"
+      },
+      "expect": {
+        "records": [
+          {
+            "action": "recognized"
+          },
+          {
+            "action": "remeasured"
+          },
+          {
+            "action": "released"
+          },
+          {
+            "action": "remeasured"
+          },
+          {
+            "action": "reopened",
+            "changes": {
+              "carryingAmount": {
+                "from": "0.00",
+                "to": "2500.00"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "trialBalance",
+      "params": {
+        "fiscalYear": 2026
+      },
+      "expect": {
+        "comment": "The release stands as income and the new provision is expense: neither is netted away",
+        "rows": [
+          {
+            "account": "3600",
+            "debitTotal": "6000.00",
+            "creditTotal": "8500.00",
+            "balance": "-2500.00"
+          },
+          {
+            "account": "4900",
+            "creditTotal": "6000.00",
+            "balance": "-6000.00"
+          },
+          {
+            "account": "6800",
+            "debitTotal": "8500.00",
+            "balance": "8500.00"
+          }
+        ]
+      }
+    }
+  ]
+}

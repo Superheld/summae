@@ -1,0 +1,215 @@
+{
+  "fixture": "parameter-contract-boundaries-current",
+  "description": "IMPL-058/IMPL-059: three ways a declared parameter can be present-but-wrong, and each of them used to come back as a plausible answer instead of a refusal. A REQUIRED parameter that is absent (`required: true` was declared on fifteen projections and enforced by nothing, so `trialBalance {}` answered with a complete, authoritative-looking, EMPTY set of books). An impossible DATE (the contract checked the shape `\\d{4}-\\d{2}-\\d{2}` and left whether the date exists to CalendarDate, where it detonated as a raw InvalidValue past the catalogue). A period number OUT OF RANGE (`quarter: 9` matched no entry and produced a VAT return with 0.00 in every box, while `month: 13` next to it was refused — the same parameter family, two different readings). Every negative step is paired with a positive one so the guard cannot forbid too much.",
+  "covers": [
+    "F-IO-003"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "Grenzfall GmbH",
+      "baseCurrency": "EUR"
+    },
+    "accounts": [
+      {
+        "number": "1200",
+        "name": "Bank",
+        "type": "asset",
+        "subtype": "bank"
+      },
+      {
+        "number": "8400",
+        "name": "Erlöse",
+        "type": "revenue"
+      }
+    ],
+    "fiscalYears": [
+      {
+        "year": 2026,
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      }
+    ],
+    "vouchers": [
+      {
+        "id": "$V1",
+        "voucherNumber": "AR-1",
+        "voucherDate": "2026-03-01"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-03-01",
+        "voucherId": "$V1",
+        "text": "so there is something to report on",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "119.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8400",
+            "side": "credit",
+            "money": {
+              "amount": "119.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "sequenceNumber": 1
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "trialBalance",
+      "params": {},
+      "expect": {
+        "error": "E_INPUT_INVALID",
+        "comment": "The empty-books case. `fiscalYear` is declared required; omitting it returned rows: [] and exit 0 in both engines."
+      }
+    },
+    {
+      "name": "trialBalance",
+      "params": {
+        "fiscalYear": 2026
+      },
+      "expect": {
+        "rows": [
+          {
+            "account": "1200",
+            "balance": "119.00"
+          },
+          {
+            "account": "8400",
+            "balance": "-119.00"
+          }
+        ],
+        "comment": "Positive: the same projection with the parameter still answers."
+      }
+    },
+    {
+      "name": "journalExport",
+      "params": {},
+      "expect": {
+        "manifest": {
+          "baseCurrency": "EUR"
+        },
+        "comment": "The one that is NOT required, and the pair is the point: `journalExport` without a fiscal year means the WHOLE LEDGER and always has — the projection defines the absent case, `gdpduExport` declares the same parameter optional with the same meaning, and the SF-15 cross-test's oracle is exactly this call. Enforcing `required` here broke that oracle, which is how the declaration turned out to be the thing that was wrong (IMPL-058). Pinned so the next pass at requiredness has to argue with a test rather than with a comment."
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "asOf": "2026-02-30"
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID",
+        "comment": "A date that passes the shape and does not exist. February never has 30 days; it used to reach CalendarDate and leave as a raw InvalidValue."
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "asOf": "2026-02-29"
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID",
+        "comment": "And the neighbouring trap: 2026 is not a leap year, so the 29th does not exist either."
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "asOf": "2026-02-28"
+      },
+      "expect": {
+        "payload": {
+          "amount": "0.00",
+          "currency": "EUR"
+        },
+        "comment": "Positive: a real date on the same projection is still a date."
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "quarter": 9
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID",
+        "comment": "quarter had no range check at all, while month right beside it did."
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "quarter": 0
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID",
+        "comment": "Zero is the sentinel for 'no quarter given', so an explicit 0 used to mean the whole year — a caller asking for a period that does not exist got an authoritative return for a different one."
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": {
+        "year": 2026,
+        "quarter": 1
+      },
+      "expect": {
+        "payload": {
+          "amount": "0.00",
+          "currency": "EUR"
+        },
+        "comment": "Positive: a real quarter still files."
+      }
+    },
+    {
+      "name": "trialBalance",
+      "params": {
+        "fiscalYear": 2026,
+        "throughPeriod": 0
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID",
+        "comment": "A period number starts at 1, so throughPeriod 0 names no period — and returned a complete, empty trial balance."
+      }
+    },
+    {
+      "name": "trialBalance",
+      "params": {
+        "fiscalYear": 2026,
+        "throughPeriod": 99
+      },
+      "expect": {
+        "rows": [
+          {
+            "account": "1200",
+            "balance": "119.00"
+          },
+          {
+            "account": "8400",
+            "balance": "-119.00"
+          }
+        ],
+        "comment": "Positive, and deliberately NOT bounded above: a fiscal year may have fewer or more than twelve periods, and a number past the last one honestly means 'all of them'."
+      }
+    }
+  ]
+}

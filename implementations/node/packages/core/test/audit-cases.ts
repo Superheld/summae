@@ -758,6 +758,14 @@ function reverseSettled(ops: TenantOperations): void {
   ops.execute('reverse', { entryId: String(invoice.id), entryDate: '2026-01-26', text: 'Storno' });
 }
 
+/** Likewise `provision/reopened`: what `remeasureProvision` records on a provision already settled. */
+function reopenSettledProvision(ops: TenantOperations): void {
+  seed(ops);
+  const provisionId = recognizeProvision(ops);
+  ops.execute('releaseProvision', { provisionId, date: '2026-03-31' });
+  ops.execute('remeasureProvision', { provisionId, amount: { amount: '300.00', currency: 'EUR' }, date: '2026-04-30' });
+}
+
 function auditRecords(ops: TenantOperations): Array<Record<string, unknown>> {
   const log = ops.project('auditLog', {}) as Record<string, unknown>;
   const records = log.records;
@@ -766,7 +774,7 @@ function auditRecords(ops: TenantOperations): Array<Record<string, unknown>> {
 
 /** Every audit record every recipe produces, from a fresh tenant each time. */
 function allObservedRecords(buildTenant: TenantBuilder): Array<Record<string, unknown>> {
-  const runs: Array<(ops: TenantOperations) => void> = [reverseSettled, ...AUDITED.map((c) => c.run)];
+  const runs: Array<(ops: TenantOperations) => void> = [reverseSettled, reopenSettledProvision, ...AUDITED.map((c) => c.run)];
   return runs.flatMap((run) => {
     const ops = freshOps(buildTenant);
     run(ops);

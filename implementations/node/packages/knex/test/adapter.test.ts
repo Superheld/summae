@@ -730,6 +730,23 @@ describe('tenant configuration survives the process (SPEC-015)', () => {
     expect(change?.changes.stepCount).toEqual({ from: 1, to: 0 });
   });
 
+  // The absence of a key is what a fixture cannot assert: its comparison checks the fields it names.
+  it('stores the scheme without the name of whoever set it, and drops one an older version stored', () => {
+    const first = tenantOn(TENANT_C, 'Config GmbH');
+    const scheme = { method: 'step_ladder', steps: [] };
+    new TenantOperations(first).execute('setAllocationScheme', { ...scheme, actor: 'controller' });
+    const stored = () => new DatabaseTenantRecordRepository(db, Uuid.fromString(TENANT_C));
+
+    expect(stored().load()?.config.allocationScheme).toEqual(scheme);
+    expect(first.audit.all().at(-1)?.actor).toBe('controller');
+
+    const record = stored().load();
+    if (record === null) throw new Error('the tenant was just stored');
+    stored().save({ ...record, config: { ...record.config, allocationScheme: { ...scheme, actor: 'controller' } } });
+    const reported = new TenantOperations(tenantOn(TENANT_C)).project('tenantConfiguration', {});
+    expect(reported.allocationScheme).toEqual(scheme);
+  });
+
   it('names its tenant, so an id that belongs to no books is distinguishable from a new one', () => {
     tenantOn(TENANT_C, 'Config GmbH');
 

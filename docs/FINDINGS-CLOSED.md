@@ -137,6 +137,7 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-049 a posting is several statements and no transaction | ✅ **RESOLVED 2026-12-24** — and it did not need the crash the entry assumed: any *refused* `postVoucher` left its voucher in the books, and the corrected retry then read as a duplicate. A `UnitOfWork` port, required by `Tenant`, and `Tenant.atomically` around every dispatched operation; undo log in memory, transaction in the adapters. Proven by breaking all state-changing operations at every id they draw |
 | IMPL-062 parallel writers fork the audit trail | ✅ **RESOLVED 2026-12-24** — 24 parallel CLI calls: 5 refused with `E_UNEXPECTED`, and `auditTrailIntegrity` reporting manipulation permanently. NF-6's own test was one thread. The unit of work takes the tenant's write lock before the first read; a lock not granted is `E_WRITE_CONFLICT`. The same reading found that configuration was written back whole from memory, so one process undid what another had set |
 | IMPL-063 the published CLI did not contain the packs it offers | ✅ **RESOLVED 2026-12-24** — `init --pack de` worked from a checkout and failed for everybody who had installed the package, in both languages: the default path led five levels up. The build (npm) and the split workflow (Composer) bring the packs along now. `bin/check-packaging.sh` installs the packed packages into an empty directory and uses them, in CI and before every publish; on its first run it found that the CommonJS half of the npm CLI could not be loaded at all |
+| IMPL-047 two persisted stores are columnar and undeclared | ✅ **RESOLVED 2026-12-24** — format 0.11 declares `fiscalYearPeriods` and `tenantConfiguration`; a stored `allocationScheme` no longer keeps the `actor` who set it, and one stored earlier is dropped on opening. Both persisted-document guards lost their exception lists |
 | IMPL-050 the account subtype repertoire and the format disagreed | ✅ **RESOLVED 2026-08-30** — `AccountSubtype` carries a long note on why a closed list beats a free string, and `ACCOUNT_SUBTYPES` a docblock saying it is published because *"a claim nothing checks goes stale"*. Nothing checked either. Format 0.10 added `inventory` and `provision` to both engines and to both shipped packs, the CHANGELOG announced the growth *"from eleven to thirteen"*, and `format.schema.json` went on declaring **eleven** for two weeks with every gate green — 29 accounts in `de` and `us` carried a subtype the format did not know. Invisible because `$defs/module.data` is deliberately open (so pack modules are never held against `$defs/account`) and because the cross-test compares stored accounts between engines without validating them. Schema corrected and `AccountRepertoireTest`/`account-repertoire.test.ts` now hold both repertoires — **and their order**, which is reported to embeddings that build a select — against it in both languages. Found while working the app inbox's F-35, which asked for the smaller thing: `ACCOUNT_TYPES` is now exported beside `ACCOUNT_SUBTYPES` (PHP never had the gap — a native enum enumerates itself, which is why it went unnoticed on the side that erases) |
 | IMPL-051 no pack fixture has ever run against a database | ✅ **RESOLVED 2026-08-31** — `--subject=database` swaps the port set by handing `CoreSubject` a builder; the `setup` path honoured it and the pack path did not, because it went through `TenantFactory`, which called `Tenant::inMemory` itself. **Every pack fixture therefore ran in memory in both subjects**, and the entire pack layer — resolver, modules, all three policy kinds — had never once been executed against real persistence. `TenantFactory` takes the port set as an injected argument now, defaulted to `Tenant::inMemory` so no existing caller moves, and both runners pass their builder into it; the setup path additionally builds the `AccountCombinationRegistry` it never constructed. `PackPathPortSetTest`/`pack-path-port-set.test.ts` assert the builder is **called, with the pack data in it** — a green suite cannot show that, because a suite that never runs the code is green too. The acceptance criterion the finding named is met: `de-entgeltminderung-erzwungen-current` can now fail under `--subject=database` |
 | IMPL-053 the two languages sort strings differently above the BMP | ✅ **RESOLVED 2026-08-31** — PHP compared domain strings with `strcmp` (UTF-8 bytes = Unicode **code points**), Node with `<` (UTF-16 **code units**). Both docblocks were honest about which one they were; neither noticed the other was the other. They agree across the whole BMP and invert above it, because UTF-16 spells an astral character as a surrogate pair in `D800..DFFF` and therefore ahead of `E000..FFFF`. Account numbers accept every character but whitespace and control characters, partner names accept anything, and both feed `journalExport` streams whose bytes are hashed into the manifest. **The project had already solved this once and forgotten:** `CanonicalJson` carried a private `utf16SortKey`, written precisely because `strcmp` would answer differently from Node, used in one method while every other comparator kept the plain call — a rule with one user is a rule with one exception. One rule now (`Substrate\StringOrder` / `substrate/string-order.ts`), reached from ~40 sites across core, both adapters and both runners, with `StringOrderParityTest` greping the PHP trees (where the wrong comparison is what the language hands you) and a lighter Node twin forbidding `localeCompare` — which `assetSchedule` was using, and *that* one diverged on ordinary mixed-case account numbers with no astral character in sight. Pinned by `determinism/string-order-above-bmp`, which the cross-test runs |
@@ -3051,3 +3052,40 @@ processes therefore undid each other's configuration in silence. The record is r
 unit of work now, and only the changed block is replaced. What is *not* solved, and is a property of
 holding configuration in memory at all: a process that is already open does not see another one's
 configuration until it opens the tenant again.
+
+## IMPL-047 — two persisted stores are columnar, and nothing declares what is in them
+
+**Found 2026-08-29, closed 2026-12-24** — while closing IMPL-046, by the guard that closes it.
+
+The five aggregate stores are declared in format 0.10 and compared across engines. Two tables are
+not, and they are different in shape rather than merely overlooked: `summae_fiscal_years` keeps its
+`periods` as a JSON **column**, and `summae_tenants` keeps the whole tenant configuration
+(SPEC-015) in `config`. Neither is one-document-per-row, so neither got a `$defs` entry when the
+others did — `PersistedDocumentContractTest` / `persisted-document-contract.test.ts` carry them as
+the only two exceptions, each naming this finding.
+
+**Why `config` is the one that matters.** Its `allocationScheme` is stored close to the shape it
+arrives in, and one fixture proves what that means: a stored scheme carrying the **`actor`** that set
+it — an operator's name, in a configuration field no inventory lists and no schema describes. That
+makes this a privacy row as much as a format row (`docs/gdpr-conformance.md` §7 row 8), and it is the
+reason the fix is not simply "write the schema down": what should be stored is a *decision* (the
+scheme without the actor, or the actor kept deliberately and inventoried), and declaring today's
+shape would freeze the accident.
+
+**What is already true, so the gap is bounded:** both columns are compared **byte-exact between PHP
+and Node** by the cross-test (290 documents on the run that found this), so the two engines cannot
+drift apart on them. What is missing is a declaration a *third* reader could validate against, and
+the inventory row that follows from it.
+
+**What would close it.** Decide what `allocationScheme` may keep, drop what it may not, then declare
+`fiscalYearPeriods` and `tenantConfiguration` in `$defs`, move both tables out of the exception list,
+and add whatever survives to `docs/gdpr-conformance.md` §1. **Built in the meantime: nothing** — the
+exceptions are named, guarded and pointed here.
+
+**How it was closed.** The decision first: the scheme is configuration and the actor is not part of
+it. `actor` says who performed an operation, the audit record of `setAllocationScheme` carries it, and
+nothing ever read it from the configuration. So it is taken off before storing and, for books written
+earlier, when they are opened. Then the shapes were declared, derived from 268 stored configurations
+and 3,866 stored periods in the cross-test databases, and the cross-test validates both columns from
+both engines against them. A test per language pins the missing `actor`, because a fixture cannot: its
+comparison checks the fields it names and is silent about one that is there and should not be.

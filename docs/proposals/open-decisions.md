@@ -1,9 +1,7 @@
-# Questions that wait on a person
+# Questions that needed a decision before they were tasks — ✅ DECIDED
 
-Four came out of the HGB work — three decided, one not — and three more are open findings whose
-next step is an answer rather than a task (§5).
-
-**State of the HGB four: three decided 2026-08-29, one awaiting a product answer.**
+Four came out of the HGB work, two more were findings whose next step was an answer rather than a
+task (§5). **All of them are decided since 2026-12-24.** The file keeps the arguments.
 
 Ten of the twelve rows of [`../hgb-conformance.md`](../hgb-conformance.md) §7 were built on
 2026-08-29. What remains is not work that was skipped: it is four questions where *building* would
@@ -80,10 +78,11 @@ section carries.
 
 ---
 
-## 3. Foreign currency (§ 256a HGB) — ⚠️ **awaiting a product answer**
+## 3. Foreign currency (§ 256a HGB) — ✅ **decided 2026-12-24: out of scope for now**
 
-**Not decided, because it is not mine to decide.** This is the one place in the whole HGB list where
-the honest move is to put the question rather than an answer.
+**Option A.** summae keeps one currency per tenant. The README says so, the census row is ➖, and
+option B is taken up when an embedding application brings a concrete case. The reasoning below stands
+as it was written.
 
 **What is true today.** `Money` is `(amount, currency)` and refuses arithmetic across currencies;
 `Tenant.baseCurrency` is singular. A German business with one invoice in dollars cannot represent its
@@ -108,15 +107,18 @@ would fix the *design* of multi-currency around a guess, and the seam it has to 
 whose date, per line or per entry) is exactly the part that a real case decides and a hypothetical
 one does not.
 
-**This needs a human decision before either path is taken.** Until then the census row stays ⚠️ and
-points here.
+**What reopens it:** an application with invoices in a second currency, because that case answers what
+a hypothetical one cannot — which rate, whose date, per line or per entry.
 
 ---
 
-## 4. Single-circle or two-circle cost accounting — ⚠️ **awaiting a product answer**
+## 4. Single-circle or two-circle cost accounting — ✅ **decided 2026-12-24: single circle**
 
-**Not decided, and it hangs on a question no document in this repository answers: is the municipal
-pack still coming?**
+**One circle.** No municipal pack is planned, and that was the one thing that would have made the
+second circle the normal case. The strain described below also has an answer that needs no second
+ledger: imputed costs enter as **rules of a costing run** — a costing run is an expansion that already
+stores its own result, so what the rules add belongs to the run and never to the journal
+(F-KLR-002, F-KLR-005). The reasoning below stands as it was written.
 
 **The architectural finding that came out of the boundary work.** Under the **single-circle** model
 the Abgrenzungsrechnung (F-KLR-002, in scope and unbuilt) fits no policy kind at all: it reads the
@@ -141,30 +143,18 @@ chart) would make the second circle the *normal* case rather than an option, and
 single-circle first would then be a rewrite. If no such pack is coming, the single-circle model with
 a documented limitation on imputed costs is cheaper and honest.
 
-**Until it is answered, F-KLR-002 stays in scope and unbuilt** — which is where it already is, on
-record, with its reason (IMPL-041). Nothing about that is new; what is new is knowing *which
-question* unblocks it.
+**What this unblocks:** F-KLR-002, in scope and unbuilt until now (IMPL-041).
 
 ---
 
-## 5. The three open findings, which are all decisions now (2026-08-31)
+## 5. The findings that were decisions
 
-Not repeated here — the argument for each is in
-[`../FINDINGS-OPEN.md`](../FINDINGS-OPEN.md), which is short enough to read whole. Listed because
-this file is where someone looks for "what is waiting on me", and after IMPL-051 and IMPL-053 closed
-the register holds nothing that is merely unbuilt:
-
-- **IMPL-043** — what `F-KLR-005` promises. Either it loses its three `covers` citations and joins
-  `F-KLR-002` as an explicitly unbuilt requirement, or its "never in the Fibu journal" half is
-  restated as what it can actually guard (`runCosting` writes no journal entry) and a fixture proves
-  that. The evidence leans to the first; the second keeps a checkable requirement.
-- **IMPL-047** — what a stored `allocationScheme` may keep. It currently carries the `actor` who set
-  it, an operator's name in a configuration field no inventory lists and no schema describes, so
-  this is a privacy question before it is a format one. Declaring today's shape would freeze the
-  accident.
+- **IMPL-043** — what `F-KLR-005` promises. It is answered by §4: imputed costs are built as part of
+  the reconciliation, and the requirement gets a fixture about its own subject.
+- **IMPL-047** — what a stored `allocationScheme` may keep. **Decided 2026-12-24:** not the `actor`.
+  Closed with format 0.11.
 
 ## What this file is not
 
-It is not a backlog. Three of the four HGB questions are decided and two of those need no further
-work at all. What remains — those two and the two findings in §5 — are questions for a person,
-written down so that the next reader inherits the argument and not just the gap.
+It is not a backlog. Every question in it is decided; what is kept is the argument, so that the next
+reader who meets one of them again finds the reasons and not only the answer.

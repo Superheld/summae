@@ -174,7 +174,7 @@ export class CostingService {
    * a costing, with the error the operation itself would have given.
    */
   restoreAllocationScheme(input: Record<string, unknown>): void {
-    this.pendingScheme = input;
+    this.pendingScheme = CostingService.schemeOf(input);
   }
 
   /** Applies what `restoreAllocationScheme` handed back, once, at the moment it is first needed. */
@@ -189,7 +189,8 @@ export class CostingService {
     this.applyPendingScheme();
     const previousStepCount = this.schemeSteps.length;
     const previousRateCount = this.rateDefinitions.length;
-    const result = this.applyAllocationScheme(input);
+    const scheme = CostingService.schemeOf(input);
+    const result = this.applyAllocationScheme(scheme);
 
     if (this.audit !== null && this.tenantId !== null) {
       this.audit.record(this.audit.actorOf(input), 'allocationScheme', this.tenantId, 'changed', {
@@ -198,11 +199,23 @@ export class CostingService {
         rateCount: { from: previousRateCount, to: result.rateCount },
       });
     }
-    // The raw input, not the parsed fields: it is exactly what this method accepts, so reloading it
-    // on the next open runs the same validation again rather than a second, drifting reader.
-    this.configStore?.rememberAllocationScheme(input);
+    // The input as given, not the parsed fields: it is exactly what this method accepts, so reloading
+    // it on the next open runs the same validation again rather than a second, drifting reader.
+    this.configStore?.rememberAllocationScheme(scheme);
 
     return result;
+  }
+
+  /**
+   * The scheme without the name of whoever set it (IMPL-047).
+   *
+   * `actor` says who performed the operation and belongs to the audit record, which has it. Kept in
+   * the configuration as well, it was a person's name in a place no inventory listed. Taken out on
+   * the way in from the store too, so books written before this stop reporting it.
+   */
+  private static schemeOf(input: Record<string, unknown>): Record<string, unknown> {
+    const { actor: _actor, ...scheme } = input;
+    return scheme;
   }
 
   /**

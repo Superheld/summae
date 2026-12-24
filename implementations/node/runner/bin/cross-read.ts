@@ -31,7 +31,7 @@ import { loadFixtures } from '../src/fixture-loader.js';
  *     costing runs, provisions, deferrals and inventory valuations live as JSON documents in the
  *     `summae_*` tables; on a shared database (SF-15: one store, several engines) two engines that
  *     write them differently are two truths. Each document is compared byte-exact between the two
- *     stores AND validated against `format.schema.json`, whose 0.10 `$defs` describe exactly these
+ *     stores AND validated against `format.schema.json`, whose `$defs` describe exactly these
  *     documents. Its first run found a difference in one fixture out of 126: PHP wrote an empty map
  *     as `[]`, Node as `{}` — which is also why this comparison belongs here rather than in PHP.
  */
@@ -126,17 +126,15 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.php-actual.json')
 // check runs over BOTH stores: a document that both engines get equally wrong is still wrong, and
 // the whole point of declaring these five kinds in the format was to have something to be wrong
 // against.
-// `null` = compared but not validated: the two columnar tables store JSON no `$defs` entry
-// describes yet (IMPL-047). Byte-equality across engines is the half that can be had today, and it
-// is the half a shared database needs first.
-const AGGREGATE_COLUMNS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, string | null]>]> = [
+// The two columnar tables have been validated as well since format 0.11 (IMPL-047).
+const AGGREGATE_COLUMNS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, string]>]> = [
   ['assets', [['payload', 'asset'], ['state', 'assetState']]],
   ['costing_runs', [['payload', 'costingRun']]],
   ['provisions', [['payload', 'provision']]],
   ['deferrals', [['payload', 'deferral']]],
   ['inventory_valuations', [['payload', 'inventoryValuation']]],
-  ['fiscal_years', [['periods', null]]],
-  ['tenants', [['config', null]]],
+  ['fiscal_years', [['periods', 'fiscalYearPeriods']]],
+  ['tenants', [['config', 'tenantConfiguration']]],
 ];
 
 const schema = JSON.parse(
@@ -156,13 +154,13 @@ function validatorFor(def: string): ValidateFunction {
 function documents(
   file: string,
   table: string,
-  columns: ReadonlyArray<readonly [string, string | null]>,
-): Array<[string | null, string]> {
+  columns: ReadonlyArray<readonly [string, string]>,
+): Array<[string, string]> {
   const db = new SyncDb(join(dir, file));
   try {
     if (!db.hasTable(`${TABLE_PREFIX}${table}`)) return [];
     const rows = db.all(db.table(`${TABLE_PREFIX}${table}`).select(...columns.map(([c]) => c), 'id').orderBy('id'));
-    const out: Array<[string | null, string]> = [];
+    const out: Array<[string, string]> = [];
     for (const row of rows) {
       for (const [column, def] of columns) {
         const value = row[column];
@@ -192,16 +190,15 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.sqlite') && !f.en
     }
 
     for (const [index, [def, phpDoc]] of fromPhp.entries()) {
-      const [, nodeDoc] = fromNode[index] as [string | null, string];
+      const [, nodeDoc] = fromNode[index] as [string, string];
       let ok = true;
 
       if (phpDoc !== nodeDoc) {
         ok = false;
-        aggregates.failures.push(`${name}/${table}[${index}] ${def ?? 'undeclared'}: A=PHP: …${firstDiff(phpDoc, nodeDoc)}`);
+        aggregates.failures.push(`${name}/${table}[${index}] ${def}: A=PHP: …${firstDiff(phpDoc, nodeDoc)}`);
       }
 
       for (const [engine, document] of [['PHP', phpDoc], ['Node', nodeDoc]] as const) {
-        if (def === null) continue;
         const validate = validatorFor(def);
         if (!validate(JSON.parse(document))) {
           ok = false;

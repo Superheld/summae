@@ -1,6 +1,8 @@
-# Datenformat-Spezifikation v0.10 (Entwurf)
+# Datenformat-Spezifikation v0.11 (Entwurf)
 
-> Schema-Datei `$id` → **0.10** (die fünf persistierten Aggregate sind deklariert; leere Abbildungen sind `{}`).
+> Schema-Datei `$id` → **0.11** (Perioden und Mandanten-Einrichtung sind deklariert; Rückstellungen können `reopened` sein).
+>
+> **0.10** (die fünf persistierten Aggregate sind deklariert; leere Abbildungen sind `{}`).
 >
 > **0.9** (geschlossenes `subtype`-Repertoire, bedingte Constraints).
 > Anders als die vier Schritte davor ist dies **kein rein additiver**: `account.subtype` war ein
@@ -605,6 +607,28 @@ von PHP geschriebener Lauf **ohne** Kostenstellen trägt `[]` statt `{}` und val
 beim nächsten Schreiben korrekt abgelegt; ein Bestand, der nur gelesen wird, ist von der Änderung in
 seinen Zahlen nicht betroffen.
 
+## v0.11 — Die letzten zwei undeklarierten Bestände (IMPL-047) und `reopened`
+
+**Zwei neue `$defs`.** `fiscalYearPeriods` beschreibt die Spalte `periods` von `summae_fiscal_years`
+(je Periode `period`, `start`, `end`, `status`), `tenantConfiguration` die Spalte `config` von
+`summae_tenants` (Steuerprofil, Dimensionstypen und -werte, Umlageschema, importierte Mappings,
+Unternehmensprofil — SPEC-015). Damit ist **jede** Tabelle, die der Schema-Installer anlegt, einer
+deklarierten Dokumentsorte zugeordnet; die Ausnahmeliste der beiden Wächter ist weg.
+
+**Das Umlageschema trägt keinen `actor` mehr.** `setAllocationScheme` legte seine Eingabe ab, wie sie
+kam, samt dem Namen dessen, der sie gesetzt hat. Wer etwas geändert hat, sagt der Audit-Satz; in der
+Konfiguration war es ein Personenname an einer Stelle, die kein Verzeichnis kannte.
+
+**`provision.movements[].kind` kennt `reopened`** — eine Rückstellung, die abgewickelt war (Buchwert
+null) und wieder einen Betrag bekommt. Bisher stand dort `remeasured` wie bei jeder
+Schätzungsänderung.
+
+**Migration.** Keine nötig. Ein vor 0.11 gespeichertes Schema kann den `actor` noch tragen und
+validiert dann nicht gegen `tenantConfiguration`; er wird beim Lesen verworfen und mit dem nächsten
+Schreiben des Schemas nicht mehr abgelegt. Bewegungen, die als `remeasured` gespeichert sind, bleiben
+es: der Bestand wird nicht nachträglich umbenannt. Ein Leser, der nur 0.10 kennt, lehnt eine
+Rückstellung mit `reopened` ab — das ist die eine nicht additive Änderung.
+
 ## Wer dieses Dokument gegen das Produkt hält
 
 Bis 2026-08-28 niemand, und das war der Befund IMPL-037: `format.schema.json` wird gegen
@@ -666,6 +690,8 @@ Formen nur als `kind` auftauchen. Ein Leser, der vom Schema herkommt, fand sie d
 | `provision` | § v0.10 → persistierte Aggregate |
 | `deferral` | § v0.10 → persistierte Aggregate |
 | `inventoryValuation` | § v0.10 → persistierte Aggregate |
+| `fiscalYearPeriods` | § v0.11 → Perioden eines Geschäftsjahrs |
+| `tenantConfiguration` | § v0.11 → Einrichtung des Mandanten |
 
 ## Offene Punkte v0.4 → v0.5
 

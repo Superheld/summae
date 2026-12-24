@@ -1630,6 +1630,11 @@ provision that simply comes closer to maturity unwinds its discount here rather 
 `change: 0.00` and `entryId: null` mean the estimate did not move; the movement is still recorded,
 because "we looked and it was still right" is part of the history.
 
+**A settled provision can be re-measured, and is then recorded as `reopened`.** That is the way to
+correct one that was released too early. The release stays in the books as income, the new amount is
+expense, and the register shows both. Movement and audit record say `reopened` rather than
+`remeasured`, so this case can be told from an ordinary change of estimate.
+
 #### adjustInputTax
 
 Correct a deducted input tax when the use of the thing it was deducted for has changed.
@@ -2635,14 +2640,14 @@ lined up is how a hand-kept schedule went wrong in the first place. One list, on
 the carrying amounts reported).
 
 **`status` refuses a word it does not know** (`E_INPUT_INVALID`) — see `deferralRegister` for why.
-There are **two** statuses, not three: `used`, `released` and `remeasured` are *movement* kinds, and
+There are **two** statuses: `used`, `released`, `remeasured` and `reopened` are *movement* kinds, and
 a provision that has been used is still `open` while anything remains. `PROVISION_STATUSES` and
 `parseProvisionStatus` are exported.
 
 Each row: `provisionId`, `reason`, `account`, `recognizedOn`, `dueDate`, `settlementAmount` (the
 undiscounted estimate), `carryingAmount`, `discountRate`, `status`, and `movements[]` — each
 `{ kind, date, amount, entryId, note }` with `kind` one of `recognized`, `used`, `released`,
-`remeasured`.
+`remeasured`, `reopened`.
 
 **The movements are the point.** The balance of a provision account answers almost nothing an
 auditor asks. Was it *used* because the obligation materialised, *released* because the reason
@@ -2892,7 +2897,7 @@ jurisdiction's; summae's job is that the case is never invisible.
 `fiscalYear` (**yes**), `format` (no; the only accepted value is `"gobd-z3"`, which is
 also the default — anything else is `E_INPUT_INVALID` rather than silently the Z3
 stream under a wrong label). The manifest's `formatVersion` always states the current
-data-format version, `"0.10"`. Output: `manifest` (`formatVersion`,
+data-format version, `"0.11"`. Output: `manifest` (`formatVersion`,
 `tenantId`, `exportedAt`, `hashAlgorithm:"sha256"`, `streams`, `contentHashes`),
 `fieldCatalog`, `journal` (`entryCount`, `ordering`, `allFinalized`), `data`
 (`journal`, `accounts`, `vouchers`, `partners?`, `auditLog`). `contentHashes` =
@@ -2928,6 +2933,10 @@ The journal is flattened to line level because a CSV cannot nest and because the
 auditor does is sum debit and credit per account, which needs the line. `index.xml` declares foreign
 keys from `journal.csv` to `accounts.csv` and `vouchers.csv`, so IDEA can join the five files rather
 than treat them as unrelated.
+
+**Dimensions** are in `journal.csv` as one text column at the end, `costCenter=FERT, project=P1`. The
+column is there when at least one exported line carries a dimension; without any, the file ends at
+`recordedAt`.
 
 **Three things you must do yourself**, and they are repeated in the response's `notProvided`:
 
