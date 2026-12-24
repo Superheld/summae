@@ -73,7 +73,8 @@ CLI and conformance runner use the same dispatcher. New operation → wire it
 there — but **wiring one is about twelve places, not one**: `api-parameters.json` first, the
 parameter constant, the dispatcher, `API_OPERATIONS`/`API_PROJECTIONS`, the contract-test lists, an
 audit-completeness case, `AUDITED_EVENTS`, a handbook section, `expected-green.txt`, a declared
-requirement — each in **both** languages, each guarded by a test that names what is missing. Follow
+requirement, a description in `api-descriptions.json` whose example is a step of
+`testing/scenarios/walkthrough/every-call.json` — each in **both** languages, each guarded by a test that names what is missing. Follow
 the red tests rather than a list from memory. **Two of those places are prose and were unguarded
 until 2026-08-29:** the language-neutral API spec (`knowledge/50-spezifikation/api.md`) and the
 policy-kind census (`knowledge/40-domaenenmodell/jurisdiction-profil.md`) had fallen 26 of 80 names

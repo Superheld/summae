@@ -872,7 +872,11 @@ final class AssetService
      */
     public function runDepreciation(array $input): array
     {
-        $fiscalYear = JsonNumber::integerOr($input['fiscalYear'] ?? null, 0);
+        // Without a year nothing is due, and "nothing due" reads like "already done" (IMPL-078).
+        $fiscalYear = JsonNumber::asInteger($input['fiscalYear'] ?? null);
+        if ($fiscalYear === null) {
+            throw new DomainError('E_INPUT_INVALID', 'runDepreciation requires "fiscalYear"', ['field' => 'fiscalYear']);
+        }
         $period = JsonNumber::asInteger($input['period'] ?? null);
 
         $entriesCreated = 0;

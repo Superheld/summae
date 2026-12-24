@@ -276,6 +276,7 @@ export class TenantOperations {
           tenant.legalForms.offered(),
           tenant.legalForms.offeredSizeClasses(),
           tenant.ledger.combinationRegistry(),
+          tenant.tax.registryHandle(),
         ).compute(params);
       case 'costingRuns':
         return new CostingRunsProjection(tenant.costingRuns).compute(params);

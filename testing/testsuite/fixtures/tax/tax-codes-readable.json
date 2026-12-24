@@ -1,0 +1,137 @@
+{
+  "fixture": "tax-codes-readable",
+  "description": "F-CORE-035: `tenantConfiguration` lists the tax codes a posting may name, sorted, each with its rates and since when they hold. They are the pack's, so an application, a script or a model at the command line could learn them only by posting and reading `E_TAXCODE_UNKNOWN`.",
+  "covers": [
+    "F-CORE-035"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "Fixture",
+      "baseCurrency": "EUR"
+    },
+    "accounts": [
+      {
+        "number": "1776",
+        "name": "VAT",
+        "type": "liability",
+        "subtype": "tax_out"
+      },
+      {
+        "number": "1576",
+        "name": "Input tax",
+        "type": "asset",
+        "subtype": "tax_in"
+      }
+    ],
+    "fiscalYears": [
+      {
+        "year": 2026,
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      }
+    ],
+    "taxCodes": [
+      {
+        "code": "b7",
+        "versions": [
+          {
+            "validFrom": "2026-01-01",
+            "validTo": null,
+            "rate": "7.00",
+            "taxAccount": "1776",
+            "reportingKey": "86",
+            "taxBase": "inclusive"
+          }
+        ]
+      },
+      {
+        "code": "RC",
+        "versions": [
+          {
+            "validFrom": "2026-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "mechanism": "reverse_charge",
+            "taxAccount": "1776",
+            "reportingKey": "85",
+            "inputTaxAccount": "1576",
+            "inputReportingKey": "67"
+          }
+        ]
+      },
+      {
+        "code": "A19",
+        "versions": [
+          {
+            "validFrom": "2020-07-01",
+            "validTo": "2020-12-31",
+            "rate": "16.00",
+            "taxAccount": "1776",
+            "reportingKey": "81"
+          },
+          {
+            "validFrom": "2021-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "taxAccount": "1776",
+            "reportingKey": "81"
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [],
+  "projections": [
+    {
+      "name": "tenantConfiguration",
+      "params": {},
+      "expect": {
+        "taxCodes": [
+          {
+            "code": "A19",
+            "versions": [
+              {
+                "validFrom": "2020-07-01",
+                "validTo": "2020-12-31",
+                "rate": "16.00",
+                "mechanism": "standard",
+                "taxBase": "net"
+              },
+              {
+                "validFrom": "2021-01-01",
+                "validTo": null,
+                "rate": "19.00",
+                "mechanism": "standard",
+                "taxBase": "net"
+              }
+            ]
+          },
+          {
+            "code": "RC",
+            "versions": [
+              {
+                "validFrom": "2026-01-01",
+                "validTo": null,
+                "rate": "19.00",
+                "mechanism": "reverse_charge",
+                "taxBase": "net"
+              }
+            ]
+          },
+          {
+            "code": "b7",
+            "versions": [
+              {
+                "validFrom": "2026-01-01",
+                "validTo": null,
+                "rate": "7.00",
+                "mechanism": "standard",
+                "taxBase": "inclusive"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

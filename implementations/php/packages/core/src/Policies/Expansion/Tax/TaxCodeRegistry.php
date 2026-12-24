@@ -6,6 +6,7 @@ namespace Summae\Core\Policies\Expansion\Tax;
 
 use Summae\Core\DomainError;
 use Summae\Core\Substrate\CalendarDate;
+use Summae\Core\Substrate\StringOrder;
 
 /**
  * Loaded, validated form of the tax-code rule-module data.
@@ -131,6 +132,28 @@ final readonly class TaxCodeRegistry
     public function datevBuFor(string $code): ?string
     {
         return ($this->codes[$code] ?? null)?->datevBu;
+    }
+
+    /**
+     * The codes a caller may use, sorted, with the rate each one stands for and since when.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function summaries(): array
+    {
+        $codes = array_values($this->codes);
+        usort($codes, static fn (TaxCode $a, TaxCode $b): int => StringOrder::compare($a->code, $b->code));
+
+        return array_map(static fn (TaxCode $code): array => [
+            'code' => $code->code,
+            'versions' => array_map(static fn (TaxCodeVersion $version): array => [
+                'validFrom' => $version->validFrom->iso,
+                'validTo' => $version->validTo?->iso,
+                'rate' => $version->rate,
+                'mechanism' => $version->mechanism,
+                'taxBase' => $version->taxBase,
+            ], $code->versions),
+        ], $codes);
     }
 
     public function get(string $code): TaxCode

@@ -22,6 +22,11 @@ export default defineConfig({
       fileURLToPath(new URL('./dist/pack-library', import.meta.url)),
       { recursive: true, filter: (source) => !source.endsWith('CLAUDE.md') },
     );
+    // What `summae list` and `summae describe` print.
+    cpSync(
+      fileURLToPath(new URL('../../../../testing/testsuite/schema/api-descriptions.json', import.meta.url)),
+      fileURLToPath(new URL('./dist/api-descriptions.json', import.meta.url)),
+    );
   },
   external: ['@superheld/summae-core', '@superheld/summae-knex', 'commander', 'better-sqlite3', 'knex'],
 });

@@ -27,7 +27,7 @@ cd implementations/node && SUMMAE="npx tsx packages/cli/src/summae.ts" \
 > tax and use tax, the tax-free base, your own chart of accounts).
 
 **Who this is for.** Developers evaluating summae, and **AI agents driving it**.
-The CLI is deliberately the smallest useful surface: three commands, JSON in,
+The CLI is deliberately the smallest useful surface: six commands, JSON in,
 JSON out, one stable exit code per error. That makes it the easiest way to
 learn the domain model — and the easiest thing for an agent to automate,
 because there is nothing to scrape and no interactive prompt to get stuck on.
@@ -52,9 +52,9 @@ because there is nothing to scrape and no interactive prompt to get stuck on.
 
 ## 1. The whole surface
 
-There are exactly four commands. Everything else is an operation or
-projection *name* — the same names in both languages, listed in the handbook
-§ 6 and § 7.
+There are six commands. Everything else is an operation or projection *name* — the same
+names in both languages. `summae list` prints them, `summae describe <name>` explains one;
+the details are in the handbook § 6 and § 7.
 
 | Command | Purpose | Payload flag |
 |---|---|---|
@@ -62,12 +62,14 @@ projection *name* — the same names in both languages, listed in the handbook
 | `summae op <operation>` | write operation (`post`, `settle`, `reverse`, `closePeriod`, …) | `--input` |
 | `summae report <projection>` | read-only projection (`trialBalance`, `vatReturn`, `journalExport`, …) | `--params` |
 | `summae pack show` / `upgrade` | which pack version the books are on, and moving them to a newer one | `--to` |
+| `summae list` | every operation and projection, one sentence each | |
+| `summae describe <name>` | one of them: its fields and an example | |
 
 The complete, current lists are `systemDescription`'s `capabilities` block — ask the
 engine rather than a count in a document, which is out of date the day summae gains
 one.
 
-Common to all three: `--dir <path>` selects the workspace (default: current
+Common to `init`, `op`, `report` and `pack`: `--dir <path>` selects the workspace (default: current
 directory). `--input` / `--params` take **JSON inline or `@file`**:
 
 ```bash

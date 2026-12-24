@@ -190,6 +190,7 @@ export class CostingService {
     const previousStepCount = this.schemeSteps.length;
     const previousRateCount = this.rateDefinitions.length;
     const scheme = CostingService.schemeOf(input);
+    this.assertStepsAreNamed(scheme);
     const result = this.applyAllocationScheme(scheme);
 
     if (this.audit !== null && this.tenantId !== null) {
@@ -230,6 +231,22 @@ export class CostingService {
    */
   allocationScheme(): Record<string, unknown> | null {
     return this.pendingScheme ?? this.schemeData;
+  }
+
+  /**
+   * A receiver without a cost centre was skipped, and its share went to the others (IMPL-078). Checked
+   * when a scheme is set, not when a stored one is read: books that carry one have to keep opening.
+   */
+  private assertStepsAreNamed(scheme: Record<string, unknown>): void {
+    for (const step of Array.isArray(scheme.steps) ? scheme.steps : []) {
+      const receivers = isRecord(step) && Array.isArray(step.receivers) ? step.receivers : [];
+      const named = (value: unknown, key: string) => isRecord(value) && typeof value[key] === 'string' && value[key] !== '';
+      if (!named(step, 'sender') || !receivers.every((receiver) => named(receiver, 'code'))) {
+        throw new DomainError('E_INPUT_INVALID', 'setAllocationScheme: a step requires "sender" and a "code" for every receiver', {
+          field: 'steps',
+        });
+      }
+    }
   }
 
   private applyAllocationScheme(input: Record<string, unknown>): {

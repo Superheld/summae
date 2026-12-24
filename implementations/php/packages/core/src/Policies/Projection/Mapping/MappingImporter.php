@@ -23,6 +23,8 @@ use Summae\Core\Substrate\Uuid;
  */
 final readonly class MappingImporter
 {
+    private const array KINDS = ['balance-sheet', 'income-statement', 'cash-basis-categories'];
+
     public function __construct(
         private AccountRepository $accounts,
         private MappingRegistry $registry,
@@ -45,6 +47,18 @@ final readonly class MappingImporter
         /** @var array<string, mixed> $data */
         $data = is_array($input['mapping'] ?? null) ? $input['mapping'] : [];
         $mapping = Mapping::fromData($data);
+        // Nothing can be asked for under an empty name, and a kind nobody knows was checked against no
+        // account at all: no overlaps, no gaps, "imported" (IMPL-078).
+        if ($mapping->id === '' || !in_array($mapping->kind, self::KINDS, true)) {
+            throw new DomainError(
+                'E_INPUT_INVALID',
+                sprintf('importMapping: a mapping requires "id" and "kind", one of %s', implode(', ', self::KINDS)),
+                [
+                    'field' => $mapping->id === '' ? 'mapping.id' : 'mapping.kind',
+                    'kind' => DomainError::rejectedValue($data['kind'] ?? null),
+                ],
+            );
+        }
 
         $gapWarnings = [];
 

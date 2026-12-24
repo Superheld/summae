@@ -37,6 +37,10 @@ use_cli() {
   out="$("$summae" report trialBalance --dir "$books" --params '{"fiscalYear": 2026}')"
   grep -q '"10.00"' <<<"$out" || fail "unexpected trial balance: $out"
 
+  "$summae" list | grep -q '"postVoucher"' || fail 'summae list does not work in the installed package'
+  "$summae" describe postVoucher | grep -q '"voucher.voucherDate"' \
+    || fail 'summae describe does not work in the installed package'
+
   mkdir "$work/unknown"
   out="$("$summae" init --dir "$work/unknown" --name Packed --pack nowhere 2>&1)" && fail 'an unknown pack was accepted'
   grep -q 'E_INPUT_INVALID' <<<"$out" || fail "an unknown pack answers: $out"

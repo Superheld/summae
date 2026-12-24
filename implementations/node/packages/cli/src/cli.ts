@@ -1,5 +1,6 @@
 import { DomainError, TenantOperations } from '@superheld/summae-core';
 import { Command } from 'commander';
+import { describeApi, listApi } from './api-description.js';
 import { exitCodeFor } from './exit-codes.js';
 import { readJsonArgument } from './json-argument.js';
 import { defaultPackLibraryDir, packToRules } from './pack-library.js';
@@ -60,7 +61,7 @@ interface InitOptions extends CommonOptions {
   firstFiscalYear?: string;
 }
 
-/** Builds the CLI (init/op/report) — counterpart to PHP's Symfony Console app. */
+/** Builds the CLI — counterpart to PHP's Symfony Console app. */
 export function buildProgram(): Command {
   const program = new Command();
   program.name('summae').description('summae — accounting via JSON input/output').version(CLI_VERSION);
@@ -113,6 +114,29 @@ export function buildProgram(): Command {
       try {
         const params = readJsonArgument(opts.params, 'params');
         emit(new TenantOperations(Workspace.in(opts.dir).tenant()).project(projection, params));
+      } catch (error) {
+        reportError(error);
+      }
+    });
+
+  program
+    .command('list')
+    .description('Every operation (summae op) and projection (summae report), one sentence each')
+    .action(() => {
+      try {
+        emit(listApi());
+      } catch (error) {
+        reportError(error);
+      }
+    });
+
+  program
+    .command('describe')
+    .description('One operation or projection: its fields and an example')
+    .argument('<name>', 'A name from summae list')
+    .action((name: string) => {
+      try {
+        emit(describeApi(name));
       } catch (error) {
         reportError(error);
       }

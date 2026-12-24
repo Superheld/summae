@@ -1,5 +1,6 @@
 import { AccountCombinationRegistry } from '../constraint/account-combination-registry.js';
 import type { DimensionRegistry } from '../constraint/dimension-registry.js';
+import { TaxCodeRegistry } from '../expansion/tax/tax-code-registry.js';
 import type { MappingRegistry } from './mapping/mapping-registry.js';
 
 /**
@@ -62,6 +63,8 @@ export class TenantConfigurationProjection {
     private readonly sizeClasses: string[],
     /** The constraint socket's second plug (F-CORE-042) — appended for the same reason it is last on `Tenant`. */
     private readonly combinations: AccountCombinationRegistry = AccountCombinationRegistry.empty(),
+    /** The names `postVoucher` and `expandTax` accept as `taxCode`: the pack's answer, like the rules above. */
+    private readonly taxCodes: TaxCodeRegistry = TaxCodeRegistry.empty(),
   ) {}
 
   compute(_params: Record<string, unknown>): Record<string, unknown> {
@@ -69,6 +72,7 @@ export class TenantConfigurationProjection {
 
     return {
       taxProfile: this.taxProfile,
+      taxCodes: this.taxCodes.summaries(),
       dimensionTypes: masterData.types,
       dimensionValues: masterData.values,
       dimensionRules: this.dimensions.rulesData(),

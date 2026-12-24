@@ -776,7 +776,11 @@ export class AssetService {
   }
 
   runDepreciation(input: Record<string, unknown>): Record<string, unknown> {
-    const fiscalYear = typeof input.fiscalYear === 'number' ? input.fiscalYear : 0;
+    // Without a year nothing is due, and "nothing due" reads like "already done" (IMPL-078).
+    if (typeof input.fiscalYear !== 'number') {
+      throw new DomainError('E_INPUT_INVALID', 'runDepreciation requires "fiscalYear"', { field: 'fiscalYear' });
+    }
+    const fiscalYear = input.fiscalYear;
     const period = typeof input.period === 'number' ? input.period : null;
 
     let entriesCreated = 0;
