@@ -74,7 +74,7 @@ without changing the business logic:
 |---|---|---|
 | **In-memory** (PHP + Node) | volatile (RAM) | tests, scripts, conformance runs |
 | **Laravel adapter** (PHP) | database (`summae_*` tables) | production in Laravel apps |
-| **Knex adapter** (Node) | database (`summae_*` tables, SQLite/Postgres) | production in Node apps |
+| **Knex adapter** (Node) | database (`summae_*` tables, SQLite) | production in Node apps |
 | **CLI workspace** (PHP + Node) | local SQLite file | terminal/automation |
 
 ---
@@ -96,8 +96,9 @@ composer require superheld/summae-cli
 
 Requirements: **PHP ≥ 8.3** (recommended with the `bcmath` or `gmp` extension
 for fast decimal arithmetic — it also runs without, just more slowly). For the
-Laravel integration you additionally need Laravel 11 or 12 and a supported
-database (MySQL, MariaDB, PostgreSQL or SQLite — engine-agnostic).
+Laravel integration you additionally need Laravel 11 or 12 and a database:
+**PostgreSQL or SQLite** — the whole conformance suite runs against both.
+MySQL and MariaDB are written for and **not tested**; treat them as such.
 
 The Laravel ServiceProvider is registered automatically via package discovery —
 no entry in `config/app.php` is required.
@@ -106,13 +107,15 @@ no entry in `config/app.php` is required.
 
 ```bash
 pnpm add @superheld/summae-core      # or: npm i / yarn add
-pnpm add @superheld/summae-knex      # optional: database persistence (Knex + better-sqlite3 / pg)
+pnpm add @superheld/summae-knex      # optional: database persistence (Knex + better-sqlite3)
 ```
 
 Requirement: **Node ≥ 22**. The core ships dual — **ESM** (`import`) and
 **CJS** (`require`), including type declarations. The core's only runtime dependency is
-`big.js`; the optional `@superheld/summae-knex` adapter adds `knex` + a driver
-(`better-sqlite3` for SQLite, `pg` for Postgres).
+`big.js`; the optional `@superheld/summae-knex` adapter adds `knex` + `better-sqlite3`.
+**Persistence in Node is SQLite only**: the library's interface is synchronous,
+and the Node drivers for Postgres and MySQL are not. Books on a database server
+need the PHP adapter.
 
 > **Publishing status.** All packages are listed in the public registries — the commands
 > above (`composer require …` / `pnpm add …`) work directly, with no further configuration.
@@ -219,8 +222,8 @@ const ops = new TenantOperations(tenant);
 `DatabaseTenantFactory.build(...)` wires the same services as `Tenant.inMemory`,
 only against **DB-backed ports** — the direct counterpart to PHP's Laravel adapter,
 writing the **same `summae_*` schema** (the SF-15 cross-test proves byte-identical
-`journalExport` across the PHP↔Node boundary on a shared database). `better-sqlite3`
-is the SQLite driver; `pg` covers Postgres. The optional `options.tenantId` resumes
+`journalExport` across the PHP↔Node boundary on a shared database). SQLite is
+the only database here (see [§ 2](#2-installation)). The optional `options.tenantId` resumes
 an existing tenant; for one that already exists, `build(db, clock, ids, { tenantId })`
 is the whole call, because the tenant's name, currency and configuration come back
 from its own row. The schema must be installed beforehand (`installSchema`).
@@ -397,7 +400,7 @@ determinism hooks (`Clock`, `IdGenerator`) as constructor parameters (see § 10)
 
 **Persistent** (`@superheld/summae-knex`): configuration is the `SyncDb` connection
 you pass — `new SyncDb('./accounting.sqlite')` for a file, `new SyncDb()` for an
-in-memory SQLite, or a Postgres connection via `pg`. `installSchema(db)` creates the
+in-memory SQLite. `installSchema(db)` creates the
 `summae_*` tables (the same schema PHP's Laravel adapter migrates). No framework
 config files; the connection is code.
 

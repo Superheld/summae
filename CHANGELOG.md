@@ -53,6 +53,13 @@ is `E_INPUT_INVALID` and names the known ones, instead of `E_UNEXPECTED`. The np
 
 Both CLIs are now installed from their packed form and used, in CI and before anything is published.
 
+### Which databases work, corrected
+
+The handbook promised Postgres for the Node adapter in four places. There is none and never was: the
+library's interface is synchronous and Node's Postgres drivers are not. For PHP it listed MySQL and
+MariaDB next to SQLite and Postgres; those two have never been tested, and it says so now. CI runs the
+full suite against Postgres in addition to SQLite.
+
 ### The pack layer runs against a database now, for the first time (IMPL-051)
 
 `--subject=database` swaps the conformance runner's port set by handing `CoreSubject` a builder. The
