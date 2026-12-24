@@ -6,17 +6,30 @@ namespace Summae\Core\Policies\Expansion\Tax;
 
 use Summae\Core\Substrate\Money;
 
-/** Intra-community supply: tax-free — no tax line, just the reporting-key tag on the base. */
-final class IntraCommunitySupplyMechanism implements TaxMechanism
+/**
+ * Supply across a border inside the Union that the recipient accounts for: no tax line, just the
+ * reporting-key tag on the base. Three kinds, because the list they are reported in tells them apart.
+ */
+final readonly class IntraCommunitySupplyMechanism implements TaxMechanism
 {
+    /** @param 'supply'|'service'|'triangular' $ecSalesKind */
+    public function __construct(private string $ecSalesKind)
+    {
+    }
+
     public function requiresInputTaxAccount(): bool
     {
         return false;
     }
 
-    public function affectsEcSalesList(): bool
+    public function ecSalesKind(): string
     {
-        return true;
+        return $this->ecSalesKind;
+    }
+
+    public function taxesAtDestination(): bool
+    {
+        return false;
     }
 
     public function vatReturnDirection(): ?string

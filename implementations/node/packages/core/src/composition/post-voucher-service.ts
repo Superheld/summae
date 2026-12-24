@@ -132,6 +132,7 @@ export class PostVoucherService {
       date: voucherDate.iso,
       serviceDate: voucher.taxDate().iso,
       taxCode: input.taxCode ?? null,
+      destination: input.destination ?? null,
       direction: input.direction ?? 'output',
       reduction: input.reduction ?? false,
       netLines: input.netLines ?? [],

@@ -262,3 +262,6 @@ numeric-cost-centres
 asset-schedule-account-numbers
 resolver-duplicate-contributions
 xx-14-currency-without-decimals
+de-one-stop-shop
+de-umsaetze-ohne-inlandssteuer
+xx-15-mechanisms-per-line

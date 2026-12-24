@@ -39,6 +39,7 @@ use Summae\Core\Policies\Constraint\AccountCombinationRegistry;
 use Summae\Core\Policies\Expansion\Tax\TaxProfile;
 use Summae\Core\Policies\Projection\LegalFormRegistry;
 use Summae\Core\Policies\Constraint\DimensionRegistry;
+use Summae\Core\Policies\Expansion\Tax\Destination;
 use Summae\Core\Policies\Expansion\Tax\TaxCodeRegistry;
 use Summae\Core\Policies\Expansion\Settlement;
 
@@ -724,6 +725,9 @@ final readonly class Ledger
         $taxTag = is_array($rawLine['taxTag'] ?? null) ? $rawLine['taxTag'] : null;
         if ($taxTag !== null && is_string($taxTag['code'] ?? null) && $taxTag['code'] !== '') {
             ($this->taxCodes ?? TaxCodeRegistry::empty())->get($taxTag['code']);
+        }
+        if (isset($taxTag['destination'])) {
+            $taxTag['destination'] = Destination::parse($taxTag['destination'])->toArray();
         }
 
         return [

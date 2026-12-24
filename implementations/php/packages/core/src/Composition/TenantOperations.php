@@ -20,6 +20,7 @@ use Summae\Core\Policies\Projection\CashJournalProjection;
 use Summae\Core\Policies\Projection\CostingRunsProjection;
 use Summae\Core\Policies\Projection\DatevExportProjection;
 use Summae\Core\Policies\Projection\DuplicateVouchersProjection;
+use Summae\Core\Policies\Projection\DestinationTaxReturnProjection;
 use Summae\Core\Policies\Projection\EcSalesListProjection;
 use Summae\Core\Policies\Projection\FiscalYearsProjection;
 use Summae\Core\Policies\Projection\GdpduExportProjection;
@@ -354,6 +355,11 @@ final readonly class TenantOperations
                 $tenant->accounts,
                 $tenant->tax->registry(),
                 $tenant->tax->profile(),
+            ))->compute($params),
+            'destinationTaxReturn' => (new DestinationTaxReturnProjection(
+                $tenant->baseCurrency,
+                $tenant->journal,
+                $tenant->vouchers,
             ))->compute($params),
             'ecSalesList' => (new EcSalesListProjection(
                 $tenant->journal,

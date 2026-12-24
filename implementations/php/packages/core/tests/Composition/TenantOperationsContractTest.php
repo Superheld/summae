@@ -41,7 +41,7 @@ final class TenantOperationsContractTest extends TestCase
     /** @var list<string> */
     private const PROJECTIONS = [
         'trialBalance', 'openItems', 'accountSheet', 'auditLog', 'auditTrailIntegrity', 'duplicateVouchers', 'gdpduExport', 'unfinalizedEntries', 'assetRegister', 'assetSchedule',
-        'costAllocationSheet', 'ecSalesList', 'incomeStatement', 'balanceSheet', 'vatReturn',
+        'costAllocationSheet', 'destinationTaxReturn', 'ecSalesList', 'incomeStatement', 'balanceSheet', 'vatReturn',
         'cashJournal',
         'cashBasisReport', 'journalExport', 'datevExport', 'auditDataExport', 'systemDescription',
         'overheadRates', 'productionCost', 'measurementConsistency', 'inventoryValuation', 'receivablesValuation', 'provisionRegister', 'deferralRegister', 'accounts', 'fiscalYears', 'journal', 'costingRuns',

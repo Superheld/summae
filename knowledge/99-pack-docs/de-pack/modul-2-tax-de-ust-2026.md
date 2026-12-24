@@ -32,6 +32,12 @@ Konten + VA-Kennzahl(en) + Mechanismus. Konten werden **per `number`** im DE-Kon
 | **RC13b2** | 19,00 | reverse_charge | 3100 | **85** | 1500 / **67** | **84** | `de-ust-ohne-bemessungsgrundlage` |
 | **EUSt** | — (`taxBase: none`) | standard | 1500 | **62** | — | — | `de-ust-ohne-bemessungsgrundlage` |
 | **USt14c** | — (`taxBase: none`) | standard | 3100 | **69** | — | — | `de-ust-ohne-bemessungsgrundlage` |
+| **igS** | 0,00 | intra_community_service | — | **21** | — | — | `de-umsaetze-ohne-inlandssteuer` |
+| **igD** | 0,00 | intra_community_triangular | — | **42** | — | — | `de-umsaetze-ohne-inlandssteuer` |
+| **USt13b** | 0,00 | exempt | — | **60** | — | — | `de-umsaetze-ohne-inlandssteuer` |
+| **STFREI** | 0,00 | exempt | — | **48** | — | — | `de-umsaetze-ohne-inlandssteuer` |
+| **NSTB** | 0,00 | exempt | — | **45** | — | — | `de-umsaetze-ohne-inlandssteuer` |
+| **OSSW**, **OSSD** | vom Aufrufer | destination | 3150 | **45** | — | — | `de-one-stop-shop` |
 
 - Alle Kennzahlen entsprechen exakt den Fixtures (geprüft: 81, 86, 66, 47/67/46, 41).
 - **Vorsteuer-Kennzahl 66** bündelt abziehbare Vorsteuer satzunabhängig → VSt19 **und**
@@ -55,6 +61,13 @@ Konten + VA-Kennzahl(en) + Mechanismus. Konten werden **per `number`** im DE-Kon
   liest, setzt `supplierTaxationMethod: cash` am Beleg. Fixture `de-vorsteuer-zeitpunkt`.
 - **Kleinunternehmer** schulden Steuer nach § 13b Abs. 5 und § 14c UStG trotz § 19 (Anleitung zum
   Vordruck). Die Expansion bucht sie; die nicht abziehbare Vorsteuer wird Teil der Kosten.
+- **Umsätze ohne deutsche Steuer** (seit 2026.5): Die Voranmeldung fragt auch nach ihnen. `igS` (§ 3a Abs. 2,
+  § 18b Satz 1 Nr. 2 UStG) und `igD` (§ 25b) stehen zusätzlich in der Zusammenfassenden Meldung und folgen der
+  Leistung, nicht der Zahlung (§ 18b Satz 3).
+- **One-Stop-Shop** (§ 18j): `OSSW` für Waren, `OSSD` für Dienstleistungen. Die Umsätze gehören in **Kz 45**, dort
+  nennt die Anleitung zur Voranmeldung 2026 die innergemeinschaftlichen Fernverkäufe ausdrücklich; die Steuer
+  des Bestimmungslands steht nicht in der Voranmeldung. Land und Satz kommen mit der Buchung: Eine Tabelle für
+  26 Länder müsste bei jeder Änderung am selben Tag nachgezogen werden, und ein veralteter Satz fiele niemandem auf.
 - `RC13b`: erzeugt **zwei** Steuerpositionen aus einem Sachverhalt — USt (3100, Kz 47,
   credit) **und** Vorsteuer (1500, Kz 67, debit), `baseReportingKey` 46; Zahlbetrag = Netto.
 

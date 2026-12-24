@@ -1,8 +1,17 @@
-# § 15a, § 14c and OSS in the `de` pack — OSS is ⚠️ OPEN, and deliberately not called a GoBD gap
+# § 15a, § 14c and OSS in the `de` pack — ✅ BUILT 2026-12-24
 
-> **2026-12-24: two of the three are built.** § 14c as proposed below, with a third base kind (`none`,
-> codes `USt14c` and `EUSt`, fixture `de-ust-ohne-bemessungsgrundlage`); § 15a as `adjustInputTax`
-> (F-CORE-056). What remains is OSS, with the question at the end of its section.
+> **2026-12-24: all three are built.** § 14c as proposed below, with a third base kind (`none`, codes
+> `USt14c` and `EUSt`, fixture `de-ust-ohne-bemessungsgrundlage`); § 15a as `adjustInputTax` (F-CORE-056);
+> OSS as the mechanism `destination` with the report `destinationTaxReturn` (F-TAX-015, fixture
+> `de-one-stop-shop`).
+>
+> **The question at the end of the OSS section is answered: the library takes the rate it is given.** A pack
+> that carries its own two rates is edited when its own law changes. A table of 26 others would have to be right
+> on a day nobody here notices, and a wrong foreign rate shows nowhere in the books. The return needs no table:
+> it adds up what was posted.
+>
+> What the memo did not see: the turnover itself belongs into the German return (Kz 45, the 2026 guidance names
+> distance sales), and that line had no code. Neither had Kz 21, 42, 48 and 60. They have one now.
 
 > Written 2026-08-28, when the GoBD census row about the `de` pack's VAT coverage was corrected. The
 > row is ⚠️ and stays ⚠️; this says why it is not a compliance defect and what each of the three

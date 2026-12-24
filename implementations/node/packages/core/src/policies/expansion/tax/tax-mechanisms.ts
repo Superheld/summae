@@ -20,6 +20,8 @@ import type { TaxCodeVersion } from './tax-code-version.js';
  * for any unrecognized name, exactly as the old `else` branch did), so a typo in a pack books
  * standard VAT silently. Tightening that to an error is a separate hardening, not done.
  */
+export type EcSalesKind = 'supply' | 'service' | 'triangular';
+
 export interface MechanismContext {
   readonly version: TaxCodeVersion;
   /** Tax already computed for this code (rounded once per voucher) — mechanisms only assemble. */
@@ -45,8 +47,10 @@ export interface MechanismContribution {
 export interface TaxMechanism {
   /** The resolver must check `inputTaxAccount` exists for this mechanism (reverse charge). */
   readonly requiresInputTaxAccount: boolean;
-  /** This mechanism's reporting keys feed the EC sales list (intra-community supply). */
-  readonly affectsEcSalesList: boolean;
+  /** What a posting of this mechanism is in the EC sales list; `null`: it does not belong there. */
+  readonly ecSalesKind: EcSalesKind | null;
+  /** Taxed elsewhere, at a rate the posting has to bring along (F-TAX-015). */
+  readonly taxesAtDestination: boolean;
   /** Fixed VAT-return direction, or `null` to derive it from the tax account. */
   readonly vatReturnDirection: 'input' | null;
   contribute(ctx: MechanismContext): MechanismContribution;
@@ -55,7 +59,8 @@ export interface TaxMechanism {
 /** Standard VAT: one tax line on the output/input side; gross = net + tax. */
 class StandardMechanism implements TaxMechanism {
   readonly requiresInputTaxAccount = false;
-  readonly affectsEcSalesList = false;
+  readonly ecSalesKind = null;
+  readonly taxesAtDestination = false;
   readonly vatReturnDirection: 'input' | null = null;
   contribute({ version, tax, outputSide, tag }: MechanismContext): MechanismContribution {
     return {
@@ -72,7 +77,8 @@ class StandardMechanism implements TaxMechanism {
  */
 class ReverseChargeMechanism implements TaxMechanism {
   readonly requiresInputTaxAccount = true;
-  readonly affectsEcSalesList = false;
+  readonly ecSalesKind = null;
+  readonly taxesAtDestination = false;
   readonly vatReturnDirection: 'input' | null = 'input';
   contribute({ version, tax, reduction, deductible, tag, zero }: MechanismContext): MechanismContribution {
     const owed = {
@@ -95,11 +101,15 @@ class ReverseChargeMechanism implements TaxMechanism {
   }
 }
 
-/** Intra-community supply: tax-free — no tax line, just the reporting-key tag on the base. */
+/**
+ * Supply across a border inside the Union that the recipient accounts for: no tax line, just the
+ * reporting-key tag on the base. Three kinds, because the list they are reported in tells them apart.
+ */
 class IntraCommunitySupplyMechanism implements TaxMechanism {
   readonly requiresInputTaxAccount = false;
-  readonly affectsEcSalesList = true;
+  readonly taxesAtDestination = false;
   readonly vatReturnDirection: 'input' | null = null;
+  constructor(readonly ecSalesKind: EcSalesKind) {}
   contribute({ version, tag, zero }: MechanismContext): MechanismContribution {
     return { taxLines: [], baseTag: tag(version.reportingKey), grossDelta: zero };
   }
@@ -113,23 +123,46 @@ class IntraCommunitySupplyMechanism implements TaxMechanism {
  */
 class ExemptMechanism implements TaxMechanism {
   readonly requiresInputTaxAccount = false;
-  readonly affectsEcSalesList = false;
+  readonly ecSalesKind = null;
+  readonly taxesAtDestination = false;
   readonly vatReturnDirection: 'input' | null = null;
   contribute({ version, tag, zero }: MechanismContext): MechanismContribution {
     return { taxLines: [], baseTag: tag(version.reportingKey), grossDelta: zero };
   }
 }
 
+/**
+ * Taxed at the destination: the customer pays the tax of another jurisdiction, and the tenant owes it
+ * there. The base is reported at home, as turnover that is not taxed there; the tax line carries no
+ * reporting key, because it belongs to a return of its own.
+ */
+class DestinationMechanism implements TaxMechanism {
+  readonly requiresInputTaxAccount = false;
+  readonly ecSalesKind = null;
+  readonly taxesAtDestination = true;
+  readonly vatReturnDirection: 'input' | null = null;
+  contribute({ version, tax, outputSide, tag }: MechanismContext): MechanismContribution {
+    return {
+      taxLines: [{ account: version.taxAccount, side: outputSide, money: tax.toJSON(), taxTag: tag(null) }],
+      baseTag: tag(version.reportingKey),
+      grossDelta: tax,
+    };
+  }
+}
+
 const REGISTRY: Record<string, TaxMechanism> = {
   standard: new StandardMechanism(),
   reverse_charge: new ReverseChargeMechanism(),
-  intra_community_supply: new IntraCommunitySupplyMechanism(),
+  intra_community_supply: new IntraCommunitySupplyMechanism('supply'),
   exempt: new ExemptMechanism(),
+  intra_community_service: new IntraCommunitySupplyMechanism('service'),
+  intra_community_triangular: new IntraCommunitySupplyMechanism('triangular'),
+  destination: new DestinationMechanism(),
 };
 
 /**
  * An unregistered name is refused, not quietly standardised. The repertoire is closed (decided
- * 2026-08-16): a pack names one of these four and carries no code, so a name that is not here is a
+ * 2026-08-16): a pack names one of these and carries no code, so a name that is not here is a
  * typo or a pack built against a newer core — and both used to book plain VAT without a word.
  * `reverse_charge` misspelled as `reverse-charge` produced a normal tax line, on the normal
  * account, in the normal VAT return box. Nothing about the output said the mechanism had been

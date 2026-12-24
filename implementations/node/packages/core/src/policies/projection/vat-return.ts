@@ -15,32 +15,9 @@ import type { JournalEntry } from '../../substrate/journal-entry.js';
 import type { TaxCodeRegistry } from '../expansion/tax/tax-code-registry.js';
 import type { TaxProfile } from '../expansion/tax/tax-profile.js';
 import { CashEffect } from './cash-effect.js';
-import { integerOr } from './parameters.js';
 import { TaxDates } from './tax-dates.js';
-import { DomainError, rejectedValue } from '../../domain-error.js';
+import { TaxPeriod } from './tax-period.js';
 import { compareStrings } from '../../substrate/string-order.js';
-
-/**
- * Does a date fall in the requested filing period?
- *
- * Three windows, and which one applies is the caller's to say: a month, a quarter, or — when neither
- * is given — the whole year. The month matters more than it looks: for a business above the threshold
- * the monthly period is not a convenience but the prescribed one, and the only alternative an app had
- * was to call twice cumulatively and subtract. That difference is not the period's figure once
- * cash-basis taxation or a reversal is involved, which is why it had to become a window here rather
- * than arithmetic there.
- */
-/** Was the parameter given at all? `0` is a sentinel here, so absence and zero must not collapse. */
-function present(value: unknown): boolean {
-  return value !== undefined && value !== null;
-}
-
-function inPeriod(date: CalendarDate, year: number, quarter: number, month: number): boolean {
-  if (date.year() !== year) return false;
-  if (month !== 0) return date.month() === month;
-  return quarter === 0 || Math.floor((date.month() - 1) / 3) + 1 === quarter;
-}
-
 
 interface KeyAmount {
   base: Money;
@@ -71,35 +48,7 @@ export class VatReturnProjection {
   ) {}
 
   compute(params: Record<string, unknown>): Record<string, unknown> {
-    const year = integerOr(params.year, 0);
-    const quarter = integerOr(params.quarter, 0);
-    const month = integerOr(params.month, 0);
-
-    // Both would describe two different windows, and picking one silently is how a return gets filed
-    // for the wrong period. Absent is still "the whole year".
-    if (quarter !== 0 && month !== 0) {
-      throw new DomainError('E_INPUT_INVALID', 'vatReturn: give either "quarter" or "month", not both', {
-        quarter,
-        month,
-      });
-    }
-
-    // Range-checked on PRESENCE, not on the resolved value (IMPL-059). `0` is the sentinel for
-    // "no month given", so an explicit `month: 0` used to mean the whole year — a caller asking for
-    // a period that does not exist got an authoritative-looking return for a different one. And
-    // `quarter` had no range check at all beside this one, so `quarter: 9` matched no entry and
-    // came back as a filing with 0.00 in every box: the plausible zero this contract exists to stop.
-    if (present(params.month) && (month < 1 || month > 12)) {
-      throw new DomainError('E_INPUT_INVALID', 'vatReturn: "month" must be between 1 and 12', {
-        month: rejectedValue(params.month),
-      });
-    }
-
-    if (present(params.quarter) && (quarter < 1 || quarter > 4)) {
-      throw new DomainError('E_INPUT_INVALID', 'vatReturn: "quarter" must be between 1 and 4', {
-        quarter: rejectedValue(params.quarter),
-      });
-    }
+    const period = TaxPeriod.fromParams(params, 'vatReturn');
     const asOf = typeof params.asOf === 'string' ? CalendarDate.of(params.asOf) : null;
 
     const zero = Money.zero(this.baseCurrency);
@@ -123,11 +72,11 @@ export class VatReturnProjection {
       for (const [key, contribution] of this.entryContributions(entry, directions, onPayment)) {
         for (const share of this.paidShares(cashEffect, taxDates, entry, contribution)) {
           if (asOf !== null && share.settledAt.isAfter(asOf)) continue;
-          if (inPeriod(share.paidAt, year, quarter, month)) add(key, share.base, share.tax);
+          if (period.includes(share.paidAt)) add(key, share.base, share.tax);
         }
       }
 
-      if (!inPeriod(taxDates.of(entry), year, quarter, month)) continue;
+      if (!period.includes(taxDates.of(entry))) continue;
       for (const [key, contribution] of this.entryContributions(entry, directions, (line) => !onPayment(line))) {
         add(key, contribution.base, contribution.tax);
       }

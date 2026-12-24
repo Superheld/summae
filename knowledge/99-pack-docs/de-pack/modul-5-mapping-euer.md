@@ -31,7 +31,7 @@ Buchung** — kein eigener Buchungsstil. Ordnet Konten den EÜR-Zeilen zu und st
 | Pos | Label im Modul | Konten |
 |---|---|---|
 | E1 | Umsatzerlöse | 4000–4019, 4020, 3550 (erhaltene Anzahlungen: Einnahme mit dem Zufluss, § 11 Abs. 1 EStG; die Schlussrechnung nimmt sie heraus) |
-| E2 | Steuerfreie innergemeinschaftliche Lieferungen | 4030 |
+| E2 | Umsatzsteuerfreie, nicht umsatzsteuerbare Betriebseinnahmen sowie Betriebseinnahmen, für die der Leistungsempfänger die Umsatzsteuer nach § 13b UStG schuldet | 4030–4039 |
 | E3 | Vereinnahmte USt | 3100–3199 |
 | E4 | Unentgeltliche Wertabgaben | 4050 · `includeNonCash` |
 | E5 | Betriebseinnahmen als Kleinunternehmer (§ 19 UStG) | 4040 |

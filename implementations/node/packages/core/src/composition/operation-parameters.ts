@@ -58,6 +58,7 @@ export const OPERATION_PARAMETERS: Readonly<Record<string, Readonly<Record<strin
               appliedVersion: { type: 'string' },
               reportingKey: { type: 'string' },
               baseMoney: { type: 'money' },
+              destination: { type: 'object', fields: { country: { type: 'string' }, rate: { type: 'string' } } },
             },
           },
           openItem: { type: 'object', acceptedWithoutEffect: true, opaque: 'read by no implementation' },
@@ -85,6 +86,7 @@ export const OPERATION_PARAMETERS: Readonly<Record<string, Readonly<Record<strin
         supplierTaxationMethod: { type: 'string' },
       },
     },
+    destination: { type: 'object', fields: { country: { type: 'string' }, rate: { type: 'string' } } },
     taxCode: { type: 'string' },
     direction: { type: 'string' },
     reduction: { type: 'boolean' },
@@ -95,6 +97,7 @@ export const OPERATION_PARAMETERS: Readonly<Record<string, Readonly<Record<strin
         fields: {
           account: { type: 'string' },
           money: { type: 'money' },
+          destination: { type: 'object', fields: { country: { type: 'string' }, rate: { type: 'string' } } },
           taxCode: { type: 'string' },
           dimensions: {
             type: 'array',
@@ -134,6 +137,7 @@ export const OPERATION_PARAMETERS: Readonly<Record<string, Readonly<Record<strin
               appliedVersion: { type: 'string' },
               reportingKey: { type: 'string' },
               baseMoney: { type: 'money' },
+              destination: { type: 'object', fields: { country: { type: 'string' }, rate: { type: 'string' } } },
             },
           },
           openItem: { type: 'object', acceptedWithoutEffect: true, opaque: 'read by no implementation' },
@@ -193,6 +197,7 @@ export const OPERATION_PARAMETERS: Readonly<Record<string, Readonly<Record<strin
               appliedVersion: { type: 'string' },
               reportingKey: { type: 'string' },
               baseMoney: { type: 'money' },
+              destination: { type: 'object', fields: { country: { type: 'string' }, rate: { type: 'string' } } },
             },
           },
           openItem: { type: 'object', acceptedWithoutEffect: true, opaque: 'read by no implementation' },
@@ -326,6 +331,7 @@ export const OPERATION_PARAMETERS: Readonly<Record<string, Readonly<Record<strin
     serviceDate: { type: 'date' },
     direction: { type: 'string' },
     reduction: { type: 'boolean' },
+    destination: { type: 'object', fields: { country: { type: 'string' }, rate: { type: 'string' } } },
     taxCode: { type: 'string' },
     netLines: {
       type: 'array',
@@ -335,6 +341,7 @@ export const OPERATION_PARAMETERS: Readonly<Record<string, Readonly<Record<strin
         fields: {
           account: { type: 'string' },
           money: { type: 'money' },
+          destination: { type: 'object', fields: { country: { type: 'string' }, rate: { type: 'string' } } },
           taxCode: { type: 'string' },
           dimensions: {
             type: 'array',

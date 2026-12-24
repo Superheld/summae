@@ -62,7 +62,7 @@ final readonly class SystemDescriptionProjection
     public const API_PROJECTIONS = [
         'accountSheet', 'accounts', 'assetRegister', 'assetSchedule', 'auditDataExport', 'auditLog',
         'auditTrailIntegrity', 'balanceSheet', 'cashBasisReport', 'cashJournal', 'costAllocationSheet',
-        'costingRuns', 'datevExport', 'deferralRegister', 'duplicateVouchers', 'ecSalesList', 'fiscalYears',
+        'costingRuns', 'datevExport', 'deferralRegister', 'destinationTaxReturn', 'duplicateVouchers', 'ecSalesList', 'fiscalYears',
         'gdpduExport', 'incomeStatement', 'inventoryValuation', 'journal', 'journalExport',
         'measurementConsistency', 'openItems', 'overheadRates', 'partners', 'personalData',
         'personalDataDescription', 'productionCost', 'provisionRegister', 'receivablesValuation',

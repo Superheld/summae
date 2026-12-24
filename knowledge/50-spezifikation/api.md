@@ -57,6 +57,7 @@ Löschung nie als stiller Durchlauf gelesen wird) · `balanceSheet` (Bilanz) ·
 `cashBasisReport` (EÜR, Regeln R1–R7) · `cashJournal` (Kassenbuch) · `costAllocationSheet` (BAB) ·
 `costingRuns` (welche Abrechnungsläufe es gibt) · `datevExport` (Buchungsstapel) ·
 `deferralRegister` (welche Abgrenzungen laufen, über wie viele Perioden, wie weit) ·
+`destinationTaxReturn` (Steuer, die in anderen Ländern geschuldet wird; Grundlage der One-Stop-Shop-Meldung) ·
 `duplicateVouchers` (derselbe Beleg zweimal erfasst) ·
 `ecSalesList` (Zusammenfassende Meldung) · `fiscalYears` (Geschäftsjahre und Periodenstatus) ·
 `gdpduExport` (Z3-Datenträger mit `index.xml`, Beschreibungsstandard 1.6 — F-IO-012) ·

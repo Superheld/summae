@@ -7,6 +7,7 @@ import type { Currency } from '../../../substrate/currency.js';
 import { InvalidValue } from '../../../substrate/errors.js';
 import { Money } from '../../../substrate/money.js';
 import type { Uuid } from '../../../substrate/uuid.js';
+import { parseDestination } from './destination.js';
 import type { TaxCodeRegistry } from './tax-code-registry.js';
 import type { TaxCodeVersion } from './tax-code-version.js';
 import type { TaxProfile } from './tax-profile.js';
@@ -35,6 +36,15 @@ interface NetLine {
    * unknown cost centre is still refused, now that the line arrives whole.
    */
   dimensions: unknown[];
+  destination: unknown;
+}
+
+/** Lines taxed together: one computation, one rounding. */
+interface TaxGroup {
+  code: string;
+  version: TaxCodeVersion;
+  lines: NetLine[];
+  base: Money;
 }
 
 /**
@@ -149,24 +159,20 @@ export class TaxService {
         money: this.parseMoney(rawLine.money),
         code,
         dimensions: Array.isArray(rawLine.dimensions) ? rawLine.dimensions : [],
+        destination: rawLine.destination ?? null,
       };
     });
 
     // Reference check fully before computation (order-independent).
     for (const line of allLines) this.registry.get(line.code);
 
-    const versions = new Map<string, TaxCodeVersion>();
-    const bases = new Map<string, Money>();
-    for (const line of allLines) {
-      if (!versions.has(line.code)) versions.set(line.code, this.registry.versionFor(line.code, date));
-    }
+    const smallBusiness = this.profileValue.smallBusinessAt(date);
+    const groups = this.groupsOf(allLines, input.destination ?? null, date);
     // Where the amount IS the tax there is no net line to build and nothing to round: these lines
     // become tax lines as they are, and join the result at the end.
-    const taxOnly = allLines.filter((line) => versions.get(line.code)!.taxBase === 'none');
-    const netLines = allLines.filter((line) => versions.get(line.code)!.taxBase !== 'none');
-    for (const line of netLines) {
-      bases.set(line.code, (bases.get(line.code) ?? Money.zero(this.baseCurrency)).add(line.money));
-    }
+    const isTaxOnly = (line: NetLine): boolean => groups.get(line)!.version.taxBase === 'none';
+    const taxOnly = allLines.filter(isTaxOnly);
+    const netLines = allLines.filter((line) => !isTaxOnly(line));
 
     let netTotal = Money.zero(this.baseCurrency);
     for (const line of netLines) netTotal = netTotal.add(line.money);
@@ -182,9 +188,8 @@ export class TaxService {
     // convention `core/settlement-discount` has pinned by hand since v0.4.
     const tagBase = (base: Money): Money => (reduction ? base.negate() : base);
 
-    const smallBusiness = this.profileValue.smallBusinessAt(date);
     const taxOnlyLines = taxOnly.map((line) => {
-      const version = versions.get(line.code)!;
+      const { version } = groups.get(line)!;
       if (line.account !== '' && line.account !== version.taxAccount) {
         throw new DomainError(
           'E_INPUT_INVALID',
@@ -209,65 +214,26 @@ export class TaxService {
     });
     const taxOnlyTotal = taxOnly.reduce((sum, line) => sum.add(line.money), Money.zero(this.baseCurrency));
 
-    // perLine (pack parameter): round tax per line, one tax line per
-    // line. Standard mechanism only (perLine not combined with RC/IC).
-    if (this.taxRoundingGranularity === 'perLine' && !smallBusiness) {
-      const taxLines: Array<Record<string, unknown>> = [];
-      let grossTotal = netTotal;
-      // With an inclusive base the amount handed in is the gross, so the NET LINE moves too — the
-      // split is what the caller could not do themselves, and returning their gross as a net line
-      // would post the tax twice. Collected per line and used for the output below.
-      const netAmounts: Money[] = [];
-      const lineTags = netLines.map((line) => {
-        const version = versions.get(line.code)!;
-        const split = splitByBase(version.taxBase, line.money, version.rate, this.baseCurrency);
-        netAmounts.push(split.base);
-        const tag = this.tag(line.code, version, version.reportingKey, tagBase(split.base));
-        taxLines.push({ account: version.taxAccount, side: sideFor, money: split.tax.toJSON(), taxTag: tag });
-        grossTotal = grossTotal.add(split.tax);
-        return tag;
-      });
-      // An inclusive base already contained its tax, so the gross must not gain it a second time.
-      for (const [index, line] of netLines.entries()) {
-        if (versions.get(line.code)!.taxBase === 'inclusive') {
-          grossTotal = grossTotal.subtract(line.money).add(netAmounts[index]!);
-        }
-      }
-      return {
-        netLines: netLines.map((line, index) => ({
-          account: line.account,
-          side: sideFor,
-          money: (netAmounts[index] ?? line.money).toJSON(),
-          taxTag: lineTags[index] ?? null,
-          dimensions: line.dimensions,
-        })),
-        taxLines: [...withoutZeroTaxLines(taxLines, this.baseCurrency), ...taxOnlyLines],
-        grossTotal: grossTotal.add(taxOnlyTotal).toJSON(),
-      };
+    // Tax lines in the order of their accounts (code units); rounded per line, in the order of the
+    // lines, because each then belongs to one.
+    const ordered = [...new Set(netLines.map((line) => groups.get(line)!))];
+    if (this.taxRoundingGranularity !== 'perLine') {
+      ordered.sort((a, b) => compareStrings(a.version.taxAccount, b.version.taxAccount));
     }
-
-    // Sort groups deterministically by tax account (codepoints).
-    const codes = [...bases.keys()].sort((a, b) => {
-      const aa = versions.get(a)!.taxAccount;
-      const bb = versions.get(b)!.taxAccount;
-      return compareStrings(aa, bb);
-    });
 
     const taxLines: Array<Record<string, unknown>> = [];
     let grossTotal = netTotal;
-    const baseTags = new Map<string, Record<string, unknown>>();
+    const baseTags = new Map<TaxGroup, Record<string, unknown>>();
     const costLines: Array<Record<string, unknown>> = [];
-    const inclusiveNet = new Map<(typeof netLines)[number], Money>();
+    const inclusiveNet = new Map<NetLine, Money>();
 
-    for (const code of codes) {
-      const version = versions.get(code)!;
+    for (const group of ordered) {
+      const { code, version, lines: members } = group;
       const mechanism = mechanismFor(version.mechanism);
-      // What a small business is relieved of is the tax on what it SUPPLIES. Tax it owes as the
-      // recipient stays owed.
-      if (smallBusiness && !mechanism.requiresInputTaxAccount) continue;
-      const split = splitByBase(version.taxBase, bases.get(code)!, version.rate, this.baseCurrency);
-      const base = split.base;
-      const tax = split.tax;
+      // What a small business is relieved of is its own jurisdiction's tax on what it SUPPLIES. Tax
+      // it owes as the recipient stays owed, and so does tax it owes elsewhere.
+      if (smallBusiness && !mechanism.requiresInputTaxAccount && !mechanism.taxesAtDestination) continue;
+      const { base, tax } = splitByBase(version.taxBase, group.base, version.rate, this.baseCurrency);
 
       const contribution = mechanism.contribute({
         version,
@@ -279,13 +245,12 @@ export class TaxService {
         zero: Money.zero(this.baseCurrency),
       });
       for (const line of contribution.taxLines) taxLines.push(line);
-      baseTags.set(code, contribution.baseTag);
+      baseTags.set(group, contribution.baseTag);
       grossTotal = grossTotal.add(contribution.grossDelta);
 
       // Owed and not deductible, so it is part of the cost: the same account, on a line of its own,
       // which keeps the base readable on the net line.
-      if (smallBusiness) {
-        const members = netLines.filter((line) => line.code === code);
+      if (smallBusiness && mechanism.requiresInputTaxAccount) {
         const parts = tax.allocate(...members.map((line) => line.money.amountAsString()));
         members.forEach((line, index) =>
           costLines.push({
@@ -305,10 +270,9 @@ export class TaxService {
       // guarantees the parts add up to the whole. A per-line recomputation would not: two lines
       // each rounding half a cent up produce a group that is a cent too large.
       if (version.taxBase === 'inclusive') {
-        const members = netLines.filter((line) => line.code === code);
         const parts = base.allocate(...members.map((line) => line.money.amountAsString()));
         members.forEach((line, index) => inclusiveNet.set(line, parts[index]!));
-        grossTotal = grossTotal.subtract(bases.get(code)!).add(base);
+        grossTotal = grossTotal.subtract(group.base).add(base);
       }
     }
 
@@ -317,12 +281,48 @@ export class TaxService {
         account: line.account,
         side: sideFor,
         money: (inclusiveNet.get(line) ?? line.money).toJSON(),
-        taxTag: baseTags.get(line.code) ?? null,
+        taxTag: baseTags.get(groups.get(line)!) ?? null,
         dimensions: line.dimensions,
       })),
       taxLines: [...withoutZeroTaxLines([...taxLines, ...costLines], this.baseCurrency), ...taxOnlyLines],
       grossTotal: grossTotal.add(taxOnlyTotal).toJSON(),
     };
+  }
+
+  /**
+   * Which lines are taxed together: those of one code, and of one destination where the code has one.
+   * A pack that rounds per line makes a group of every line, and the mechanisms do the rest as usual.
+   * They used to be skipped there, so reverse charge posted ordinary input tax (IMPL-087).
+   */
+  private groupsOf(lines: NetLine[], defaultDestination: unknown, date: CalendarDate): Map<NetLine, TaxGroup> {
+    const byKey = new Map<string, TaxGroup>();
+    const byLine = new Map<NetLine, TaxGroup>();
+    let destinationUsed = false;
+
+    lines.forEach((line, index) => {
+      let version = this.registry.versionFor(line.code, date);
+      if (mechanismFor(version.mechanism).taxesAtDestination) {
+        version = version.taxedAt(parseDestination(line.destination ?? defaultDestination));
+        destinationUsed = true;
+      } else if (line.destination !== null) {
+        throw new DomainError('E_INPUT_INVALID', `tax code "${line.code}" is not taxed at a destination`, {
+          taxCode: line.code,
+        });
+      }
+
+      const { country, rate } = version.destination ?? { country: '', rate: '' };
+      const key = this.taxRoundingGranularity === 'perLine' ? `line ${index}` : `code ${line.code}/${country}/${rate}`;
+      const group = byKey.get(key) ?? { code: line.code, version, lines: [], base: Money.zero(this.baseCurrency) };
+      group.lines.push(line);
+      group.base = group.base.add(line.money);
+      byKey.set(key, group);
+      byLine.set(line, group);
+    });
+
+    if (defaultDestination !== null && !destinationUsed) {
+      throw new DomainError('E_INPUT_INVALID', 'destination given, but no line has a tax code that is taxed there');
+    }
+    return byLine;
   }
 
   setProfile(input: Record<string, unknown>): TaxProfile {
@@ -361,12 +361,11 @@ export class TaxService {
     reportingKey: string | null,
     base: Money,
   ): Record<string, unknown> {
-    return {
-      code,
-      appliedVersion: version.validFrom.iso,
-      reportingKey,
-      baseMoney: base.toJSON(),
-    };
+    const tag = { code, appliedVersion: version.validFrom.iso, reportingKey, baseMoney: base.toJSON() };
+    if (version.destination === null) return tag;
+    const { reportingKey: key, ...rest } = tag;
+    // Without a key of the return at home the tag has no such field: it belongs to another return.
+    return { ...rest, ...(key === null ? {} : { reportingKey: key }), destination: { ...version.destination } };
   }
 
   private parseDate(date: unknown): CalendarDate {

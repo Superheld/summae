@@ -57,9 +57,14 @@ final class ProjectionParameters
             'month' => ['type' => 'integer'],
             'asOf' => ['type' => 'date'],
         ],
+        'destinationTaxReturn' => [
+            'year' => ['type' => 'integer', 'required' => true],
+            'quarter' => ['type' => 'integer', 'required' => true],
+        ],
         'ecSalesList' => [
             'year' => ['type' => 'integer', 'required' => true],
             'quarter' => ['type' => 'integer'],
+            'month' => ['type' => 'integer'],
         ],
         'openItems' => [
             'kind' => ['type' => 'string'],

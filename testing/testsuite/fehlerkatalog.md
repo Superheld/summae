@@ -105,7 +105,8 @@ Haupt- und Nebenbuch beisammen. Befund R-3, verwandt mit IMPL-008.
 
 **Unbekannter Mechanismus (v0.8.0).** Das Mechanismus-Repertoire ist **geschlossen** (Entscheidung
 2026-08-16): ein Pack wählt einen der im Kern registrierten Mechanismen (`standard`,
-`reverse_charge`, `intra_community_supply`, `exempt`) und trägt keinen Code. Ein Name, den es nicht
+`reverse_charge`, `intra_community_supply`, `exempt`, `intra_community_service`,
+`intra_community_triangular`, `destination`) und trägt keinen Code. Ein Name, den es nicht
 gibt, ist deshalb ein Tippfehler oder ein Pack gegen einen neueren Kern — vorher fiel beides still
 auf `standard` zurück, und ein als `reverse-charge` vertippter Reverse-Charge-Schlüssel buchte eine
 gewöhnliche Steuerzeile auf dem gewöhnlichen Konto in der gewöhnlichen USt-VA-Kennzahl. An der

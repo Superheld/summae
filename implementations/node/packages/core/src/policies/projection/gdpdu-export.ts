@@ -218,6 +218,7 @@ export class GdpduExportProjection {
     const optional = [
       { name: 'dimensions', description: 'Zusatzkontierung als Typ=Wert (z. B. Kostenstelle), mehrere durch Komma getrennt', type: ALPHA, values: [] as string[] },
       { name: 'taxPeriod', description: 'Nur bei Storno: „original“, wenn die Steuer in den Meldezeitraum der stornierten Buchung gehört', type: ALPHA, values: [] as string[] },
+      { name: 'taxDestination', description: 'Land und Steuersatz, wenn der Umsatz nicht im Inland besteuert wird (z. B. One-Stop-Shop)', type: ALPHA, values: [] as string[] },
     ];
     for (const entry of entries) {
       const data = entry.toJSON();
@@ -249,6 +250,8 @@ export class GdpduExportProjection {
         ]);
         optional[0]!.values.push(dimensionText(line.dimensions));
         optional[1]!.values.push(text(data.taxPeriod));
+        const destination = (tag?.destination ?? null) as Record<string, unknown> | null;
+        optional[2]!.values.push(destination === null ? '' : `${text(destination.country)} ${text(destination.rate)}`);
       });
     }
 

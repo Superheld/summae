@@ -34,7 +34,25 @@ final readonly class TaxCodeVersion
         public string $taxBase = TaxBases::NET,
         /** Which event decides the tax period. */
         public ?TaxPoints $taxPoints = null,
+        /** Set on a posting's own copy only (`taxedAt`); a pack never says it. */
+        public ?Destination $destination = null,
     ) {
+    }
+
+    /** The same version at the rate of the place where the supply is taxed. */
+    public function taxedAt(Destination $destination): self
+    {
+        return new self(
+            $this->validFrom,
+            $this->validTo,
+            $destination->rate,
+            $this->taxAccount,
+            $this->reportingKey,
+            $this->mechanism,
+            taxBase: $this->taxBase,
+            taxPoints: $this->taxPoints,
+            destination: $destination,
+        );
     }
 
     public function coversDate(CalendarDate $date): bool

@@ -67,6 +67,16 @@
         },
         "baseMoney": {
           "$ref": "#/$defs/money"
+        },
+        "destination": {
+          "description": "Seit 0.11: wo der Umsatz besteuert wird und mit welchem Satz, wenn das nicht im Inland ist (Mechanismus destination).",
+          "type": "object",
+          "required": ["country", "rate"],
+          "properties": {
+            "country": { "type": "string", "pattern": "^[A-Z]{2}$" },
+            "rate": { "type": "string", "pattern": "^[0-9]{1,2}\\.[0-9]{2}$" }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

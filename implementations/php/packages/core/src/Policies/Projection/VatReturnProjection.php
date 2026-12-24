@@ -6,7 +6,6 @@ namespace Summae\Core\Policies\Projection;
 
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
-use Summae\Core\DomainError;
 use Summae\Core\Policies\Expansion\Tax\TaxCodeRegistry;
 use Summae\Core\Policies\Expansion\Tax\TaxMechanisms;
 use Summae\Core\Policies\Expansion\Tax\TaxPoint;
@@ -52,47 +51,13 @@ final readonly class VatReturnProjection
     }
 
     /**
-     * @param array<string, mixed> $params year, quarter, asOf?
+     * @param array<string, mixed> $params year, quarter?, month?, asOf?
      *
      * @return array<string, mixed>
      */
     public function compute(array $params): array
     {
-        $year = Parameters::integerOr($params['year'] ?? null, 0);
-        $quarter = Parameters::integerOr($params['quarter'] ?? null, 0);
-        $month = Parameters::integerOr($params['month'] ?? null, 0);
-
-        // Both would describe two different windows, and picking one silently is how a return gets
-        // filed for the wrong period. Absent is still "the whole year".
-        if ($quarter !== 0 && $month !== 0) {
-            throw new DomainError(
-                'E_INPUT_INVALID',
-                'vatReturn: give either "quarter" or "month", not both',
-                ['quarter' => $quarter, 'month' => $month],
-            );
-        }
-
-        // Range-checked on PRESENCE, not on the resolved value (IMPL-059). `0` is the sentinel for
-        // "no month given", so an explicit `month: 0` used to mean the whole year — a caller asking
-        // for a period that does not exist got an authoritative-looking return for a different one.
-        // And `quarter` had no range check at all beside this one, so `quarter: 9` matched no entry
-        // and came back as a filing with 0.00 in every box: the plausible zero this contract exists
-        // to stop.
-        if (self::present($params['month'] ?? null) && ($month < 1 || $month > 12)) {
-            throw new DomainError(
-                'E_INPUT_INVALID',
-                'vatReturn: "month" must be between 1 and 12',
-                ['month' => DomainError::rejectedValue($params['month'] ?? null)],
-            );
-        }
-
-        if (self::present($params['quarter'] ?? null) && ($quarter < 1 || $quarter > 4)) {
-            throw new DomainError(
-                'E_INPUT_INVALID',
-                'vatReturn: "quarter" must be between 1 and 4',
-                ['quarter' => DomainError::rejectedValue($params['quarter'] ?? null)],
-            );
-        }
+        $period = TaxPeriod::fromParams($params, 'vatReturn');
         $asOf = is_string($params['asOf'] ?? null) ? CalendarDate::of($params['asOf']) : null;
 
         $zero = Money::zero($this->baseCurrency);
@@ -123,13 +88,13 @@ final readonly class VatReturnProjection
                     if ($asOf !== null && $share['settledAt']->isAfter($asOf)) {
                         continue;
                     }
-                    if (self::inPeriod($share['paidAt'], $year, $quarter, $month)) {
+                    if ($period->includes($share['paidAt'])) {
                         $add((string) $key, $share['base'], $share['tax']);
                     }
                 }
             }
 
-            if (!self::inPeriod($taxDates->of($entry), $year, $quarter, $month)) {
+            if (!$period->includes($taxDates->of($entry))) {
                 continue;
             }
             $onVoucher = static fn (EntryLine $line): bool => !$onPayment($line);
@@ -478,34 +443,4 @@ final readonly class VatReturnProjection
             static fn (array $share): bool => !$share['base']->isZero() || !$share['tax']->isZero(),
         ));
     }
-
-    /**
-     * Does a date fall in the requested filing period?
-     *
-     * Three windows, and which one applies is the caller's to say: a month, a quarter, or — when
-     * neither is given — the whole year. The month matters more than it looks: for a business above
-     * the threshold the monthly period is not a convenience but the prescribed one, and the only
-     * alternative an app had was to call twice cumulatively and subtract. That difference is not the
-     * period's figure once cash-basis taxation or a reversal is involved, which is why it had to
-     * become a window here rather than arithmetic there.
-     */
-    private static function inPeriod(CalendarDate $date, int $year, int $quarter, int $month): bool
-    {
-        if ($date->year() !== $year) {
-            return false;
-        }
-
-        if ($month !== 0) {
-            return $date->month() === $month;
-        }
-
-        return $quarter === 0 || intdiv($date->month() - 1, 3) + 1 === $quarter;
-    }
-
-    /** Was the parameter given at all? `0` is a sentinel here, so absence and zero must not collapse. */
-    private static function present(mixed $value): bool
-    {
-        return $value !== null;
-    }
-
 }

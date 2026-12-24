@@ -35,8 +35,8 @@ the safety net, not the plan.
 
 | Module | kind | Content |
 |---|---|---|
-| `accounts/de-konten` | accounts | Own DE chart of accounts (standard + DE extras: 1250 current-asset securities · 4020 taxable cash discount/revenue reduction · 5010 taxable received discount · 4030 intra-community supplies · 4040 small-business revenue · 4050 deemed supply · 6010/6020 entertainment · 1900/3900 accruals/deferrals · 6030–6090 operating expenses) |
-| `tax/de-ust` | tax | USt19, USt7, VSt19, VSt7, RC13b (§13b Abs. 1, EU supplier, Kz 46/47), RC13b2 (§13b Abs. 2, all others, Kz 84/85), EUSt (import VAT, Kz 62), USt14c (tax shown but not owed, §14c, Kz 69), igL (intra-community supply), IGE19/IGE7 (intra-community acquisition, Kz 89/93 with input tax on Kz 61), AUSFUHR (exempt export to a third country, Kz 43), USt19WA (deemed supply) — rates/codes, accounts on neutral numbers |
+| `accounts/de-konten` | accounts | Own DE chart of accounts (standard + DE extras: 1250 current-asset securities · 4020 taxable cash discount/revenue reduction · 5010 taxable received discount · 4030 intra-community supplies · 4031–4038 other turnover without German VAT · 3150 VAT of other EU countries · 4040 small-business revenue · 4050 deemed supply · 6010/6020 entertainment · 1900/3900 accruals/deferrals · 6030–6090 operating expenses) |
+| `tax/de-ust` | tax | USt19, USt7, VSt19, VSt7, RC13b (§13b Abs. 1, EU supplier, Kz 46/47), RC13b2 (§13b Abs. 2, all others, Kz 84/85), EUSt (import VAT, Kz 62), USt14c (tax shown but not owed, §14c, Kz 69), igL (intra-community supply), IGE19/IGE7 (intra-community acquisition, Kz 89/93 with input tax on Kz 61), AUSFUHR (exempt export to a third country, Kz 43), igS/igD (services to EU businesses, triangular trade, Kz 21/42), USt13b (customer owes the tax, Kz 60), STFREI (exempt without deduction, Kz 48), NSTB (placed abroad, Kz 45), OSSW/OSSD (One-Stop-Shop, Kz 45, country and rate given by the caller), USt19WA (deemed supply) — rates/codes, accounts on neutral numbers |
 | `mappings/de-bilanz` | mapping | Balance-sheet structure HGB §266 |
 | `mappings/de-guv` | mapping | Income-statement structure HGB §275 (total-cost method) |
 | `mappings/de-euer` | mapping | Cash-basis categories — Einnahmen-Überschuss-Rechnung §4 Abs. 3 EStG (Anlage EÜR) |
@@ -69,6 +69,8 @@ inline) and are green in **PHP and Node** (`--strict`, byte-identical double run
 | tax · USt19WA deemed supply | F-TAX-010 / SF-20 | `de-wertabgabe` |
 | tax · IGE19/IGE7 intra-community acquisition | F-TAX-006 / SF-04 | `de-ig-erwerb` |
 | tax · AUSFUHR exempt export | F-TAX-007 / SF-04 | `de-ausfuhr` |
+| tax · OSSW, OSSD | F-TAX-015 | `de-one-stop-shop` |
+| tax · igS, igD, USt13b, STFREI, NSTB | F-TAX-012 / SF-21 | `de-umsaetze-ohne-inlandssteuer` |
 | tax · EUSt, USt14c, RC13b2 | F-TAX-006 / F-TAX-010 | `de-ust-ohne-bemessungsgrundlage` |
 | tax · VAT return | F-TAX-005 / SF-09 | `de-vat-return` |
 | de-konten · 4020 cash discount §17 | F-TAX-008 / SF-18 | `de-skonto`, `de-jahresgang-current` |

@@ -1,5 +1,6 @@
 import type { CalendarDate } from '../../../substrate/calendar-date.js';
 import type { TaxBaseKind } from './tax-bases.js';
+import type { Destination } from './destination.js';
 import { TaxPoints } from './tax-points.js';
 
 /**
@@ -29,7 +30,17 @@ export class TaxCodeVersion {
     readonly taxBase: TaxBaseKind = 'net',
     /** Which event decides the tax period, see `tax-points.ts`. */
     readonly taxPoints: TaxPoints = TaxPoints.DEFAULT,
+    /** Set on a posting's own copy only (`taxedAt`); a pack never says it. */
+    readonly destination: Destination | null = null,
   ) {}
+
+  /** The same version at the rate of the place where the supply is taxed. */
+  taxedAt(destination: Destination): TaxCodeVersion {
+    const { validFrom, validTo, taxAccount, reportingKey, mechanism, taxBase, taxPoints } = this;
+    return new TaxCodeVersion(
+      validFrom, validTo, destination.rate, taxAccount, reportingKey, mechanism, null, null, null, taxBase, taxPoints, destination,
+    );
+  }
 
   coversDate(date: CalendarDate): boolean {
     if (date.isBefore(this.validFrom)) return false;

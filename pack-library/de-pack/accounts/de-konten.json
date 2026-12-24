@@ -173,6 +173,12 @@
         "subtype": "tax_out"
       },
       {
+        "number": "3150",
+        "name": "Umsatzsteuer anderer EU-Länder (One-Stop-Shop)",
+        "type": "liability",
+        "subtype": "tax_out"
+      },
+      {
         "number": "3300",
         "name": "Verbindlichkeiten Löhne und Gehälter",
         "type": "liability"
@@ -248,6 +254,41 @@
       {
         "number": "4030",
         "name": "Steuerfreie innergemeinschaftliche Lieferungen",
+        "type": "revenue"
+      },
+      {
+        "number": "4031",
+        "name": "Im EU-Ausland steuerbare sonstige Leistungen an Unternehmer (Leistungsempfänger schuldet die Steuer)",
+        "type": "revenue"
+      },
+      {
+        "number": "4032",
+        "name": "Lieferungen des ersten Abnehmers im innergemeinschaftlichen Dreiecksgeschäft",
+        "type": "revenue"
+      },
+      {
+        "number": "4033",
+        "name": "Erlöse, für die der Leistungsempfänger die Steuer schuldet (§ 13b UStG)",
+        "type": "revenue"
+      },
+      {
+        "number": "4034",
+        "name": "Steuerfreie Umsätze ohne Vorsteuerabzug",
+        "type": "revenue"
+      },
+      {
+        "number": "4036",
+        "name": "Im anderen EU-Land steuerpflichtige Umsätze an Privatkunden (One-Stop-Shop)",
+        "type": "revenue"
+      },
+      {
+        "number": "4037",
+        "name": "Steuerfreie Ausfuhrlieferungen",
+        "type": "revenue"
+      },
+      {
+        "number": "4038",
+        "name": "Übrige nicht steuerbare Umsätze (Leistungsort nicht im Inland)",
         "type": "revenue"
       },
       {

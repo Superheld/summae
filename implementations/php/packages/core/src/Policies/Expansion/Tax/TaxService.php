@@ -116,7 +116,7 @@ final readonly class TaxService
          * values is the ledger's job (they are a constraint, not an expansion), so this is a
          * passthrough: an unknown cost centre is still refused, now that the line arrives whole.
          *
-         * @var list<array{account: string, money: Money, code: string, dimensions: list<mixed>}> $allLines
+         * @var list<array{account: string, money: Money, code: string, dimensions: list<mixed>, destination: mixed}> $allLines
          */
         $allLines = [];
         foreach ($rawLines as $rawLine) {
@@ -134,6 +134,7 @@ final readonly class TaxService
                 'money' => $this->parseMoney($rawLine['money'] ?? null),
                 'code' => $code,
                 'dimensions' => is_array($rawLine['dimensions'] ?? null) ? array_values($rawLine['dimensions']) : [],
+                'destination' => $rawLine['destination'] ?? null,
             ];
         }
 
@@ -143,23 +144,13 @@ final readonly class TaxService
             $this->registry->get($line['code']);
         }
 
-        /** @var array<string, TaxCodeVersion> $versions */
-        $versions = [];
-        /** @var array<string, Money> $bases */
-        $bases = [];
-        $taxOnly = [];
-        $netLines = [];
-        foreach ($allLines as $line) {
-            $versions[$line['code']] ??= $this->registry->versionFor($line['code'], $date);
-            // Where the amount IS the tax there is no net line to build and nothing to round: these
-            // lines become tax lines as they are, and join the result at the end.
-            if ($versions[$line['code']]->taxBase === TaxBases::NONE) {
-                $taxOnly[] = $line;
-                continue;
-            }
-            $netLines[] = $line;
-            $bases[$line['code']] = ($bases[$line['code']] ?? Money::zero($this->baseCurrency))->add($line['money']);
-        }
+        $smallBusiness = $this->profile->smallBusinessAt($date);
+        [$groups, $groupOf] = $this->groupsOf($allLines, $input['destination'] ?? null, $date);
+        // Where the amount IS the tax there is no net line to build and nothing to round: these
+        // lines become tax lines as they are, and join the result at the end.
+        $isTaxOnly = static fn (int $index): bool => $groups[$groupOf[$index]]['version']->taxBase === TaxBases::NONE;
+        $taxOnly = array_filter($allLines, $isTaxOnly, ARRAY_FILTER_USE_KEY);
+        $netLines = array_diff_key($allLines, $taxOnly);
 
         $netTotal = Money::zero($this->baseCurrency);
         foreach ($netLines as $line) {
@@ -179,11 +170,10 @@ final readonly class TaxService
         // convention `core/settlement-discount` has pinned by hand since v0.4.
         $tagBase = fn (Money $base): Money => $reduction ? $base->negate() : $base;
 
-        $smallBusiness = $this->profile->smallBusinessAt($date);
         $taxOnlyLines = [];
         $taxOnlyTotal = Money::zero($this->baseCurrency);
         foreach ($taxOnly as $line) {
-            $version = $versions[$line['code']];
+            $version = $this->registry->versionFor($line['code'], $date);
             if ($line['account'] !== '' && $line['account'] !== $version->taxAccount) {
                 throw new DomainError('E_INPUT_INVALID', sprintf(
                     'the amount of a "%s" line is the tax itself and goes to account %s',
@@ -207,84 +197,40 @@ final readonly class TaxService
             $taxOnlyTotal = $taxOnlyTotal->add($line['money']);
         }
 
-        $sideFor = $lineSide;
-
-        // perLine (pack parameter): round tax per line, one tax line per
-        // line. Standard mechanism only (perLine not combined with RC/IC).
-        if ($this->taxRoundingGranularity === 'perLine' && !$smallBusiness) {
-            $taxLines = [];
-            $grossTotal = $netTotal;
-            $resultNetLines = [];
-            foreach ($netLines as $line) {
-                $version = $versions[$line['code']];
-                // With an inclusive base the amount handed in is the gross, so the NET LINE moves
-                // too — the split is what the caller could not do themselves, and returning their
-                // gross as a net line would post the tax twice.
-                $split = TaxBases::split($version->taxBase, $line['money'], $version->rate, $this->baseCurrency);
-                $tag = $this->tag($line['code'], $version, $version->reportingKey, $tagBase($split['base']));
-                $tax = $split['tax'];
-                $taxLines[] = [
-                    'account' => $version->taxAccount,
-                    'side' => $sideFor,
-                    'money' => $tax->jsonSerialize(),
-                    'taxTag' => $tag,
-                ];
-                $grossTotal = $grossTotal->add($tax);
-                // An inclusive base already contained its tax, so the gross must not gain it twice.
-                if ($version->taxBase === TaxBases::INCLUSIVE) {
-                    $grossTotal = $grossTotal->subtract($line['money'])->add($split['base']);
-                }
-                $resultNetLines[] = [
-                    'account' => $line['account'],
-                    'side' => $sideFor,
-                    'money' => $split['base']->jsonSerialize(),
-                    'taxTag' => $tag,
-                    'dimensions' => $line['dimensions'],
-                ];
-            }
-
-            return [
-                'netLines' => $resultNetLines,
-                'taxLines' => [...$this->withoutZeroTaxLines($taxLines), ...$taxOnlyLines],
-                'grossTotal' => $grossTotal->add($taxOnlyTotal)->jsonSerialize(),
-            ];
+        // Tax lines in the order of their accounts (code units); rounded per line, in the order of the
+        // lines, because each then belongs to one.
+        $ordered = array_values(array_unique(array_intersect_key($groupOf, $netLines)));
+        if ($this->taxRoundingGranularity !== 'perLine') {
+            usort($ordered, static fn (string $a, string $b): int =>
+                StringOrder::compare($groups[$a]['version']->taxAccount, $groups[$b]['version']->taxAccount));
         }
-
-        // Sort groups deterministically by tax account (codepoints).
-        $codes = array_map(strval(...), array_keys($bases));
-        usort($codes, static fn (string $a, string $b): int =>
-            StringOrder::compare($versions[$a]->taxAccount, $versions[$b]->taxAccount));
 
         $taxLines = [];
         $costLines = [];
         $grossTotal = $netTotal;
-        /** @var array<string, array<string, mixed>> $baseTags tag per code for the net lines */
+        /** @var array<string, array<string, mixed>> $baseTags tag per group for the net lines */
         $baseTags = [];
         /** @var array<int, Money> $inclusiveNet */
         $inclusiveNet = [];
 
-        foreach ($codes as $code) {
-            $version = $versions[$code];
+        foreach ($ordered as $key) {
+            ['code' => $code, 'version' => $version, 'lines' => $members, 'base' => $groupBase] = $groups[$key];
             $mechanism = TaxMechanisms::mechanismFor($version->mechanism);
-            // What a small business is relieved of is the tax on what it SUPPLIES. Tax it owes as
-            // the recipient stays owed.
-            if ($smallBusiness && !$mechanism->requiresInputTaxAccount()) {
+            // What a small business is relieved of is its own jurisdiction's tax on what it SUPPLIES.
+            // Tax it owes as the recipient stays owed, and so does tax it owes elsewhere.
+            if ($smallBusiness && !$mechanism->requiresInputTaxAccount() && !$mechanism->taxesAtDestination()) {
                 continue;
             }
 
-            // Per voucher per tax rate: compute once, round once (half-up). The split is the
-            // expansion's second seam (F-TAX-010) — for a net base it is the same arithmetic this
-            // line always did.
-            $split = TaxBases::split($version->taxBase, $bases[$code], $version->rate, $this->baseCurrency);
-            $base = $split['base'];
-            $tax = $split['tax'];
+            // Compute once, round once (half-up). The split is the expansion's second seam
+            // (F-TAX-010) — for a net base it is the same arithmetic this line always did.
+            ['base' => $base, 'tax' => $tax] = TaxBases::split($version->taxBase, $groupBase, $version->rate, $this->baseCurrency);
 
-            $mainSide = $lineSide;
             $tag = fn (?string $reportingKey): array => $this->tag($code, $version, $reportingKey, $tagBase($base));
             $contribution = $mechanism->contribute(
                 $version,
                 $tax,
-                $mainSide,
+                $lineSide,
                 $tag,
                 Money::zero($this->baseCurrency),
                 $reduction,
@@ -293,19 +239,19 @@ final readonly class TaxService
             foreach ($contribution['taxLines'] as $line) {
                 $taxLines[] = $line;
             }
-            $baseTags[$code] = $contribution['baseTag'];
+            $baseTags[$key] = $contribution['baseTag'];
             $grossTotal = $grossTotal->add($contribution['grossDelta']);
+            $weights = array_map(static fn (int $index): string => $allLines[$index]['money']->amountAsString(), $members);
 
             // Owed and not deductible, so it is part of the cost: the same account, on a line of its
             // own, which keeps the base readable on the net line.
-            if ($smallBusiness) {
-                $members = array_values(array_filter($netLines, static fn (array $line): bool => $line['code'] === $code));
-                $parts = $tax->allocate(...array_map(static fn (array $line): string => $line['money']->amountAsString(), $members));
-                foreach ($members as $index => $line) {
+            if ($smallBusiness && $mechanism->requiresInputTaxAccount()) {
+                foreach ($tax->allocate(...$weights) as $position => $part) {
+                    $line = $allLines[$members[$position]];
                     $costLines[] = [
                         'account' => $line['account'],
                         'side' => $lineSide,
-                        'money' => $parts[$index]->jsonSerialize(),
+                        'money' => $part->jsonSerialize(),
                         'taxTag' => null,
                         'dimensions' => $line['dimensions'],
                     ];
@@ -318,17 +264,10 @@ final readonly class TaxService
             // amounts they came in with, which is the only way the parts are guaranteed to add up
             // to the whole: two lines each rounding half a cent up produce a group a cent too large.
             if ($version->taxBase === TaxBases::INCLUSIVE) {
-                $weights = [];
-                foreach ($netLines as $index => $line) {
-                    if ($line['code'] === $code) {
-                        $weights[$index] = $line['money']->amountAsString();
-                    }
+                foreach ($base->allocate(...$weights) as $position => $part) {
+                    $inclusiveNet[$members[$position]] = $part;
                 }
-                $parts = $base->allocate(...array_values($weights));
-                foreach (array_keys($weights) as $position => $index) {
-                    $inclusiveNet[$index] = $parts[$position];
-                }
-                $grossTotal = $grossTotal->subtract($bases[$code])->add($base);
+                $grossTotal = $grossTotal->subtract($groupBase)->add($base);
             }
         }
 
@@ -338,7 +277,7 @@ final readonly class TaxService
                 'account' => $line['account'],
                 'side' => $lineSide,
                 'money' => ($inclusiveNet[$index] ?? $line['money'])->jsonSerialize(),
-                'taxTag' => $baseTags[$line['code']] ?? null,
+                'taxTag' => $baseTags[$groupOf[$index]] ?? null,
                 'dimensions' => $line['dimensions'],
             ];
         }
@@ -348,6 +287,51 @@ final readonly class TaxService
             'taxLines' => [...$this->withoutZeroTaxLines([...$taxLines, ...$costLines]), ...$taxOnlyLines],
             'grossTotal' => $grossTotal->add($taxOnlyTotal)->jsonSerialize(),
         ];
+    }
+
+    /**
+     * Which lines are taxed together: those of one code, and of one destination where the code has
+     * one. A pack that rounds per line makes a group of every line, and the mechanisms do the rest as
+     * usual. They used to be skipped there, so reverse charge posted ordinary input tax (IMPL-087).
+     *
+     * @param list<array{account: string, money: Money, code: string, dimensions: list<mixed>, destination: mixed}> $lines
+     *
+     * @return array{array<string, array{code: string, version: TaxCodeVersion, lines: list<int>, base: Money}>, list<string>}
+     *         the groups by key, and the key of each line
+     */
+    private function groupsOf(array $lines, mixed $defaultDestination, CalendarDate $date): array
+    {
+        $groups = [];
+        $groupOf = [];
+        $destinationUsed = false;
+
+        foreach ($lines as $index => $line) {
+            $version = $this->registry->versionFor($line['code'], $date);
+            if (TaxMechanisms::mechanismFor($version->mechanism)->taxesAtDestination()) {
+                $version = $version->taxedAt(Destination::parse($line['destination'] ?? $defaultDestination));
+                $destinationUsed = true;
+            } elseif ($line['destination'] !== null) {
+                throw new DomainError(
+                    'E_INPUT_INVALID',
+                    sprintf('tax code "%s" is not taxed at a destination', $line['code']),
+                    ['taxCode' => $line['code']],
+                );
+            }
+
+            $key = $this->taxRoundingGranularity === 'perLine'
+                ? 'line ' . $index
+                : sprintf('code %s/%s/%s', $line['code'], $version->destination->country ?? '', $version->destination->rate ?? '');
+            $groups[$key] ??= ['code' => $line['code'], 'version' => $version, 'lines' => [], 'base' => Money::zero($this->baseCurrency)];
+            $groups[$key]['lines'][] = $index;
+            $groups[$key]['base'] = $groups[$key]['base']->add($line['money']);
+            $groupOf[] = $key;
+        }
+
+        if ($defaultDestination !== null && !$destinationUsed) {
+            throw new DomainError('E_INPUT_INVALID', 'destination given, but no line has a tax code that is taxed there');
+        }
+
+        return [$groups, $groupOf];
     }
 
     /**
@@ -394,12 +378,21 @@ final readonly class TaxService
      */
     private function tag(string $code, TaxCodeVersion $version, ?string $reportingKey, Money $base): array
     {
-        return [
+        $tag = [
             'code' => $code,
             'appliedVersion' => $version->validFrom->iso,
             'reportingKey' => $reportingKey,
             'baseMoney' => $base->jsonSerialize(),
         ];
+        if ($version->destination === null) {
+            return $tag;
+        }
+        if ($reportingKey === null) {
+            // Without a key of the return at home the tag has no such field: it belongs to another return.
+            unset($tag['reportingKey']);
+        }
+
+        return [...$tag, 'destination' => $version->destination->toArray()];
     }
 
     private function parseDate(mixed $date): CalendarDate

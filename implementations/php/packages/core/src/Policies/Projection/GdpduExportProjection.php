@@ -255,6 +255,7 @@ final readonly class GdpduExportProjection
         // did.
         $dimensions = [];
         $taxPeriods = [];
+        $taxDestinations = [];
         foreach ($entries as $entry) {
             $data = $entry->jsonSerialize();
             $lines = is_array($data['lines'] ?? null) ? array_values($data['lines']) : [];
@@ -285,6 +286,10 @@ final readonly class GdpduExportProjection
                 ];
                 $dimensions[] = self::dimensionText($line['dimensions'] ?? null);
                 $taxPeriods[] = self::text($data['taxPeriod'] ?? null);
+                $destination = is_array($tag['destination'] ?? null) ? $tag['destination'] : null;
+                $taxDestinations[] = $destination === null
+                    ? ''
+                    : self::text($destination['country'] ?? null) . ' ' . self::text($destination['rate'] ?? null);
             }
         }
 
@@ -295,6 +300,7 @@ final readonly class GdpduExportProjection
         foreach ([
             ['dimensions', 'Zusatzkontierung als Typ=Wert (z. B. Kostenstelle), mehrere durch Komma getrennt', $dimensions],
             ['taxPeriod', 'Nur bei Storno: „original“, wenn die Steuer in den Meldezeitraum der stornierten Buchung gehört', $taxPeriods],
+            ['taxDestination', 'Land und Steuersatz, wenn der Umsatz nicht im Inland besteuert wird (z. B. One-Stop-Shop)', $taxDestinations],
         ] as [$name, $description, $values]) {
             if (array_filter($values, static fn (string $value): bool => $value !== '') === []) {
                 continue;

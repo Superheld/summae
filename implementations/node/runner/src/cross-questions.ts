@@ -42,6 +42,7 @@ export function questionsAbout(books: TenantOperations): Question[] {
   const values: Readonly<Record<string, readonly unknown[]>> = {
     account: accounts.filter((number) => moved.has(number)).slice(0, 8),
     mapping: list(ask('tenantConfiguration').mappings).map((mapping) => mapping.id),
+    quarter: [1, 2, 3, 4],
     runId: list(ask('costingRuns').runs).map((run) => run.runId),
   };
 
