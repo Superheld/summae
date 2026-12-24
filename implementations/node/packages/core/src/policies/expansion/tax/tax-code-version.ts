@@ -1,5 +1,6 @@
 import type { CalendarDate } from '../../../substrate/calendar-date.js';
 import type { TaxBaseKind } from './tax-bases.js';
+import { TaxPoints } from './tax-points.js';
 
 /**
  * Rule version of a tax code with validity period. Contents are
@@ -26,6 +27,8 @@ export class TaxCodeVersion {
      * this is a socket of its own rather than a fifth mechanism.
      */
     readonly taxBase: TaxBaseKind = 'net',
+    /** Which event decides the tax period, see `tax-points.ts`. */
+    readonly taxPoints: TaxPoints = TaxPoints.DEFAULT,
   ) {}
 
   coversDate(date: CalendarDate): boolean {

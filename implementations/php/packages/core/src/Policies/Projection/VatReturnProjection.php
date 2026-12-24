@@ -7,6 +7,7 @@ namespace Summae\Core\Policies\Projection;
 use Summae\Core\DomainError;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
+use Summae\Core\Substrate\EntryLine;
 use Summae\Core\Substrate\JournalEntry;
 use Summae\Core\Substrate\Side;
 use Summae\Core\Policies\Expansion\Tax\TaxMechanisms;
@@ -20,6 +21,7 @@ use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\SettlementCause;
 use Summae\Core\Policies\Expansion\Tax\TaxCodeRegistry;
+use Summae\Core\Policies\Expansion\Tax\TaxPoint;
 use Summae\Core\Policies\Expansion\Tax\TaxProfile;
 use Summae\Core\Substrate\StringOrder;
 
@@ -105,29 +107,24 @@ final readonly class VatReturnProjection
             $keys[$key]['tax'] = $keys[$key]['tax']->add($tax);
         };
 
-        if ($this->profile->isCashBasis()) {
-            foreach ($this->paidShares($directions, $taxDates, $asOf) as $share) {
-                if ($asOf !== null && $share['settledAt']->isAfter($asOf)) {
-                    continue;
-                }
-
-                if (self::inPeriod($share['paidAt'], $year, $quarter, $month)) {
-                    $add($share['key'], $share['base'], $share['tax']);
-                }
+        foreach ($this->paidShares($directions, $taxDates, $asOf) as $share) {
+            if ($asOf !== null && $share['settledAt']->isAfter($asOf)) {
+                continue;
             }
-        } else {
-            foreach ($this->journal->all() as $entry) {
-                if (!self::inPeriod($taxDates->of($entry), $year, $quarter, $month)) {
-                    continue;
-                }
 
-                if ($asOf !== null && $entry->entryDate->isAfter($asOf)) {
-                    continue;
-                }
+            if (self::inPeriod($share['paidAt'], $year, $quarter, $month)) {
+                $add($share['key'], $share['base'], $share['tax']);
+            }
+        }
 
-                foreach ($this->entryContributions($entry, $directions) as $key => $contribution) {
-                    $add((string) $key, $contribution['base'], $contribution['tax']);
-                }
+        foreach ($this->journal->all() as $entry) {
+            if (!self::inPeriod($taxDates->of($entry), $year, $quarter, $month)
+                || ($asOf !== null && $entry->entryDate->isAfter($asOf))) {
+                continue;
+            }
+
+            foreach ($this->entryContributions($entry, $directions, paid: false) as $key => $contribution) {
+                $add((string) $key, $contribution['base'], $contribution['tax']);
             }
         }
 
@@ -334,10 +331,11 @@ final readonly class VatReturnProjection
      * the base comes from the tagged non-tax lines.
      *
      * @param array<string, string> $directions
+     * @param bool $paid only the lines whose tax waits for the payment, or only the others
      *
      * @return array<string, array{base: Money, tax: Money}>
      */
-    private function entryContributions(JournalEntry $entry, array $directions): array
+    private function entryContributions(JournalEntry $entry, array $directions, bool $paid): array
     {
         $zero = Money::zero($this->baseCurrency);
         /** @var array<string, array{baseFromTax: Money, hasTaxBase: bool, baseFallback: Money, tax: Money}> $collected */
@@ -345,7 +343,7 @@ final readonly class VatReturnProjection
 
         foreach ($entry->lines() as $line) {
             $tag = $line->taxTag;
-            if ($tag === null) {
+            if ($tag === null || $this->followsMoney($entry, $line) !== $paid) {
                 continue;
             }
 
@@ -402,6 +400,35 @@ final readonly class VatReturnProjection
     }
 
     /**
+     * Does the tax on this line wait for the payment? The tenant's taxation method decides that for
+     * its own turnover; for everything else the code does (`taxPoint`, IMPL-075).
+     */
+    private function followsMoney(JournalEntry $entry, EntryLine $line): bool
+    {
+        // A reversal may carry its own voucher; whose supply it was, and when, stands on the original's.
+        while ($entry->reverses !== null) {
+            $original = $this->journal->byId($entry->reverses);
+            if ($original === null) {
+                break;
+            }
+            $entry = $original;
+        }
+        $voucher = $this->vouchers->byId($entry->voucherId);
+
+        $code = $line->taxTag['code'] ?? null;
+        $appliedVersion = $line->taxTag['appliedVersion'] ?? null;
+        $taxPoint = is_string($code) && is_string($appliedVersion)
+            ? $this->registry->taxPointOf($code, $appliedVersion, $voucher->voucherDate ?? $entry->entryDate)
+            : TaxPoint::TaxationMethod;
+
+        return match ($taxPoint) {
+            TaxPoint::TaxationMethod => $this->profile->isCashBasis(),
+            TaxPoint::Voucher => false,
+            TaxPoint::Supplier => $voucher?->supplierTaxationMethod === 'cash',
+        };
+    }
+
+    /**
      * @param array<string, mixed> $tag
      */
     private function tagBaseMoney(array $tag): ?Money
@@ -436,7 +463,7 @@ final readonly class VatReturnProjection
             }
 
             $items = $this->openItems->byOriginEntry($entry->id);
-            foreach ($this->entryContributions($entry, $directions) as $key => $contribution) {
+            foreach ($this->entryContributions($entry, $directions, paid: true) as $key => $contribution) {
                 $base = $cashEffect->split($entry, $contribution['base']);
                 $tax = $cashEffect->split($entry, $contribution['tax']);
                 $shares[] = [

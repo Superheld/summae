@@ -301,7 +301,7 @@
       }
     },
     {
-      "name": "VAT return takes year+quarter; cash-basis, so the paid invoice counts in the payment quarter — and the reversed, never-paid incoming invoice contributes NOTHING (key 66 absent, IMPL-005)",
+      "name": "VAT return takes year+quarter; cash-basis, so the domestic invoice counts in the payment quarter — while the intra-community supply (key 41) and input tax (66) follow the invoice, and the reversed incoming invoice cancels itself out (IMPL-005, IMPL-075)",
       "report": "vatReturn",
       "params": {
         "year": 2026,
@@ -309,6 +309,14 @@
       },
       "expect": {
         "keys": {
+          "41": {
+            "base": "500.00",
+            "tax": "0.00"
+          },
+          "66": {
+            "base": "0.00",
+            "tax": "0.00"
+          },
           "81": {
             "base": "1000.00",
             "tax": "190.00"

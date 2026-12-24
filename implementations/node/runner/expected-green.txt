@@ -241,3 +241,6 @@ cash-basis-tax-and-advances
 vat-return-cash-what-is-paid
 reverse-payment-reopens-item
 de-euer-anzahlung
+vat-return-tax-point-cash
+vat-return-tax-point-accrual
+de-vorsteuer-zeitpunkt

@@ -118,7 +118,7 @@ Schlüssel **ohne Bemessungsgrundlage** (`taxBase: none`): der Betrag der Positi
 
 ### v0.4-Ergänzungen (Buchhalter- + StB-Review)
 
-- **`expandTax` wählt die Regelversion nach dem Leistungsdatum** (`serviceDate`, Fallback voucherDate) — § 27 UStG. `vatReturn` ordnet bei Soll-Versteuerung nach Leistungsdatum zu.
+- **`expandTax` wählt die Regelversion nach dem Leistungsdatum** (`serviceDate`, Fallback voucherDate) — § 27 UStG. `vatReturn` ordnet bei Soll-Versteuerung nach Leistungsdatum zu. Bei Ist-Versteuerung gilt die Zahlung nur für Schlüssel, deren `taxPoint` nichts anderes sagt (Vorsteuer und § 13b folgen im `de`-Pack dem Beleg).
 - **Partner-Operationen:** `createPartner` / `updatePartner` / `deactivatePartner` / `reactivatePartner` / **`erasePartner`** (alle mit Audit); unbekannte `partnerId` am Beleg → `E_PARTNER_UNKNOWN`. `erasePartner` (F-CORE-040) entfernt Partner **und** die Audit-Sätze über ihn und meldet `erasedAuditRecords`; nennt ihn ein Beleg oder ein offener Posten → `E_PARTNER_IN_USE` mit `vouchers`/`openItems` in `details`. Projektionen: `openItems` filtert nach `partnerId`; **`ecSalesList`** (ZM-Grundlage: ig. Umsätze je USt-IdNr. und Zeitraum).
 - **`createFiscalYear {year, start, end, periods?}`** (Buchhalter-M: fehlte als Operation); Überschneidung mit bestehendem Jahr → `E_FISCALYEAR_OVERLAP`.
 - **`trialBalance`-Zeilen verbindlich:** `openingBalance` (kumulierter Saldo vor dem GJ; 0 bei Erfolgskonten), `debitTotal`/`creditTotal` (Verkehrszahlen des Zeitraums), `balance` — die SuSa-Spalten der Praxis.

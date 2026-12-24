@@ -608,6 +608,7 @@ A code bundles time-staggered versions.
 | `versions[].rate` | string (decimal) | — | tax rate, e.g. `"19.00"`; default `"0"` |
 | `versions[].taxAccount` | string | — | tax account |
 | `versions[].taxBase` | string | — | `net` (default: the amount is the base) · `inclusive` (the amount is the gross) · `none` (the amount **is** the tax, see below) |
+| `versions[].taxPoint` | string \| list | — | which event puts the tax into a period, see below; default `taxationMethod` |
 | `versions[].reportingKey` | string\|null | — | VAT-return key (e.g. `"81"`, `"66"`, `"41"`) |
 | `versions[].mechanism` | string | — | default `"standard"`; see the mechanism table below |
 | `versions[].inputTaxAccount` | string\|null | — | input-tax account (e.g. reverse charge) |
@@ -640,6 +641,22 @@ Hand in the tax itself; the line needs no `account`, the code has it (another on
 
 Once the invoice is corrected (and the customer has the money back), the same call with
 `"reduction": true` takes it out again, in the period in which that happened.
+
+**Which period the tax belongs to** (`taxPoint`). The tenant's `taxationMethod` decides that for the tax on
+its own turnover. Input tax and the tax a customer owes under reverse charge may follow another rule, so
+each code can say its own:
+
+| `taxPoint` | the tax counts |
+|---|---|
+| `taxationMethod` (default) | as the tenant is taxed: with the supply (`accrual`) or with the payment (`cash`) |
+| `voucher` | with the supply, whatever the tenant's method |
+| `supplier` | with the payment if the voucher says `supplierTaxationMethod: "cash"`, else with the supply |
+
+Where the rule changes, give a list `[{ "validFrom", "value" }]`; the **voucher date** picks the entry, not
+the date of the supply. In the `de` pack input tax is `voucher` for invoices dated up to 2027-12-31 and
+`supplier` from 2028-01-01, reverse charge, intra-community supplies and acquisitions are always `voucher`. Record
+`supplierTaxationMethod` on incoming invoices from 2028 on: without it the supplier counts as taxed on
+the supply.
 
 #### Tax mechanisms
 
@@ -2808,7 +2825,8 @@ soon as cash-basis taxation or a reversal is involved. Note that `vatPeriod` on 
 profile is descriptive only — it records which period a tenant files in and does not
 select a window here. Accrual taxation
 counts by posting/service date; cash taxation follows the open-item settlements
-(`settledAt`, partial payments pro rata). Output: `keys` (each `reportingKey` →
+(`settledAt`, partial payments pro rata). A tax code can have a rule of its own (`taxPoint`): in the `de`
+pack input tax counts with the invoice even if you are taxed on payment. Output: `keys` (each `reportingKey` →
 `{base, tax}`; `base` officially rounded down to full euros, `tax` to the cent),
 `payload` (Money: Σ output tax − Σ input tax) and `gapWarnings[]`.
 

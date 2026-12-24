@@ -53,7 +53,17 @@
             "rate": "19.00",
             "mechanism": "standard",
             "taxAccount": "1500",
-            "reportingKey": "66"
+            "reportingKey": "66",
+            "taxPoint": [
+              {
+                "validFrom": "2024-01-01",
+                "value": "voucher"
+              },
+              {
+                "validFrom": "2028-01-01",
+                "value": "supplier"
+              }
+            ]
           }
         ]
       },
@@ -67,7 +77,17 @@
             "rate": "7.00",
             "mechanism": "standard",
             "taxAccount": "1510",
-            "reportingKey": "66"
+            "reportingKey": "66",
+            "taxPoint": [
+              {
+                "validFrom": "2024-01-01",
+                "value": "voucher"
+              },
+              {
+                "validFrom": "2028-01-01",
+                "value": "supplier"
+              }
+            ]
           }
         ]
       },
@@ -83,7 +103,8 @@
             "reportingKey": "47",
             "inputTaxAccount": "1500",
             "inputReportingKey": "67",
-            "baseReportingKey": "46"
+            "baseReportingKey": "46",
+            "taxPoint": "voucher"
           }
         ]
       },
@@ -95,7 +116,8 @@
             "validTo": null,
             "rate": "0.00",
             "mechanism": "intra_community_supply",
-            "reportingKey": "41"
+            "reportingKey": "41",
+            "taxPoint": "voucher"
           }
         ]
       },
@@ -109,7 +131,8 @@
             "rate": "19.00",
             "mechanism": "standard",
             "taxAccount": "3100",
-            "reportingKey": "81"
+            "reportingKey": "81",
+            "taxPoint": "voucher"
           }
         ]
       },
@@ -124,7 +147,8 @@
             "taxAccount": "3100",
             "reportingKey": "89",
             "inputTaxAccount": "1500",
-            "inputReportingKey": "61"
+            "inputReportingKey": "61",
+            "taxPoint": "voucher"
           }
         ]
       },
@@ -139,7 +163,8 @@
             "taxAccount": "3110",
             "reportingKey": "93",
             "inputTaxAccount": "1510",
-            "inputReportingKey": "61"
+            "inputReportingKey": "61",
+            "taxPoint": "voucher"
           }
         ]
       },
@@ -167,7 +192,8 @@
             "reportingKey": "85",
             "inputTaxAccount": "1500",
             "inputReportingKey": "67",
-            "baseReportingKey": "84"
+            "baseReportingKey": "84",
+            "taxPoint": "voucher"
           }
         ]
       },
@@ -181,7 +207,8 @@
             "taxBase": "none",
             "mechanism": "standard",
             "taxAccount": "1500",
-            "reportingKey": "62"
+            "reportingKey": "62",
+            "taxPoint": "voucher"
           }
         ]
       },
@@ -195,7 +222,8 @@
             "taxBase": "none",
             "mechanism": "standard",
             "taxAccount": "3100",
-            "reportingKey": "69"
+            "reportingKey": "69",
+            "taxPoint": "voucher"
           }
         ]
       }

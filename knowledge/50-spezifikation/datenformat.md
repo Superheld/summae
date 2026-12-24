@@ -387,6 +387,12 @@ Struktur, nur in den Modul-Umschlag gelegt — keine erfundenen Felder):**
   Anders als `mechanism` ist `taxBase` ein **geschlossenes Enum**: ein unbekannter Wert wird mit
   `E_TAXCODE_INVALID` abgelehnt, nicht auf `net` zurückgefallen — eine verschriebene Basis wäre eine
   falsche Zahl in den Büchern, kein fehlendes Feature.
+  Seit 0.11 zusätzlich **`taxPoint`** (F-TAX-003, F-TAX-007, IMPL-075): welches Ereignis die Steuer dem
+  Meldezeitraum zuordnet. `taxationMethod` (Default: wie der Mandant versteuert), `voucher` (mit der
+  Leistung, unabhängig vom Mandanten) oder `supplier` (mit der Zahlung, wenn der Beleg
+  `supplierTaxationMethod: cash` trägt, sonst wie `voucher`). Ein einzelner Wert oder eine Liste
+  `[{validFrom, value}]`; über die Liste entscheidet das **Belegdatum**, nicht das Leistungsdatum, das
+  die Version (den Satz) wählt. Unbekannte Werte → `E_TAXCODE_INVALID`.
   **Was diese Naht bewusst nicht erreicht:** zusammengesetzte Basen (PST auf GST-inklusiver Basis)
   brauchen das Ergebnis eines anderen Codes und damit eine Reihenfolge, die diese Funktion nicht
   sieht; Besteuerung bei Zahlung ist eine Zeit-, keine Basisfrage; Margenbesteuerung braucht den

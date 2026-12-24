@@ -65,6 +65,19 @@ used to stay settled, and the receivables account and `openItems` disagreed from
 now carry `cause: "payment_reversed"` with a negative amount. Payments you reversed earlier are not
 repaired; compare `openItems` with the account balance.
 
+### Input tax with the invoice, not with the payment
+
+**With `taxationMethod: "cash"`, `vatReturn` declared input tax and reverse charge only once the invoice was
+paid** (IMPL-075). In Germany that method covers the tax on your own turnover and nothing else. `cash` is
+the default of the `de` pack. **Check returns you have filed** where an incoming invoice was paid in a later
+period than it was issued.
+
+- The same goes for intra-community supplies (Kz 41): they are declared with the invoice.
+- Tax codes can say which event decides (`taxPoint`). The `de` pack uses it; books take it over with
+  `summae pack upgrade`. Other packs behave as before.
+- Ready for 2028: for invoices dated from 2028-01-01, input tax from a supplier taxed on payment counts
+  when you pay. `voucher.supplierTaxationMethod: "cash"` says that a supplier is.
+
 ### Fixed
 
 - **The DATEV batch put lines on the wrong side** (IMPL-070). An entry with two debits and one credit was

@@ -3,6 +3,7 @@ import { isTaxBaseKind, type TaxBaseKind } from './tax-bases.js';
 import { CalendarDate } from '../../../substrate/calendar-date.js';
 import { TaxCode } from './tax-code.js';
 import { TaxCodeVersion } from './tax-code-version.js';
+import { TaxPoints, type TaxPointKind } from './tax-points.js';
 
 function asString(value: unknown): string | null {
   return typeof value === 'string' ? value : null;
@@ -55,6 +56,7 @@ export class TaxCodeRegistry {
             // would otherwise silently get `net`, which is a wrong number in the books rather than a
             // missing feature.
             parseTaxBase(v.taxBase, v),
+            TaxPoints.fromData(v.taxPoint),
           ),
         );
       }
@@ -81,6 +83,12 @@ export class TaxCodeRegistry {
       throw new DomainError('E_TAXCODE_UNKNOWN', `tax code "${code}" is not defined`, { code });
     }
     return found;
+  }
+
+  /** For an entry already posted: the version it was posted with decides, not today's. */
+  taxPointOf(code: string, appliedVersion: string, voucherDate: CalendarDate): TaxPointKind {
+    const version = this.codes.get(code)?.versions.find((v) => v.validFrom.iso === appliedVersion);
+    return (version?.taxPoints ?? TaxPoints.DEFAULT).at(voucherDate);
   }
 
   versionFor(code: string, date: CalendarDate): TaxCodeVersion {

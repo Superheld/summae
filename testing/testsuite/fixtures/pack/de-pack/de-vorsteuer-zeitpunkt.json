@@ -1,0 +1,443 @@
+{
+  "fixture": "de-vorsteuer-zeitpunkt",
+  "description": "Input tax in the `de` pack. The taxation method of § 20 UStG concerns the tax on the business's own turnover; input tax is deductible with supply and invoice (§ 15 Abs. 1 Satz 1 Nr. 1 UStG), and tax under § 13b arises without regard to the payment. For invoices issued after 31 December 2027, the deduction from a supplier taxed on payment waits for the payment (§ 27 Abs. 41 UStG, Artikel 27 Jahressteuergesetz 2024). The date of the invoice decides, not the supply: of two supplies of December 2027, the one invoiced in January follows the new rule. The tenant is taxed on payment, the default of the pack.",
+  "covers": [
+    "F-TAX-003",
+    "F-TAX-006",
+    "F-TAX-007"
+  ],
+  "setup": {},
+  "steps": [
+    {
+      "op": "createTenant",
+      "input": {
+        "name": "Ist GmbH",
+        "baseCurrency": "EUR",
+        "pack": "de",
+        "firstFiscalYear": 2026
+      },
+      "expect": {
+        "result": {
+          "id": "$T1",
+          "taxationMethod": "cash"
+        }
+      }
+    },
+    {
+      "op": "createFiscalYear",
+      "input": {
+        "tenant": "$T1",
+        "year": 2027,
+        "start": "2027-01-01",
+        "end": "2027-12-31"
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "op": "createFiscalYear",
+      "input": {
+        "tenant": "$T1",
+        "year": 2028,
+        "start": "2028-01-01",
+        "end": "2028-12-31"
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "A",
+          "voucherDate": "2026-02-01"
+        },
+        "entryDate": "2026-02-01",
+        "text": "A",
+        "taxCode": "USt19",
+        "direction": "output",
+        "counterAccount": "1400",
+        "netLines": [
+          {
+            "account": "4000",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$EA"
+          },
+          "openItemsCreated": [
+            {
+              "id": "$OA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "B",
+          "voucherDate": "2026-02-02",
+          "supplierTaxationMethod": "cash"
+        },
+        "entryDate": "2026-02-02",
+        "text": "B",
+        "taxCode": "VSt19",
+        "direction": "input",
+        "counterAccount": "3000",
+        "netLines": [
+          {
+            "account": "6000",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$EB"
+          },
+          "openItemsCreated": [
+            {
+              "id": "$OB"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "C",
+          "voucherDate": "2026-02-03"
+        },
+        "entryDate": "2026-02-03",
+        "text": "C",
+        "taxCode": "RC13b",
+        "direction": "input",
+        "counterAccount": "3000",
+        "netLines": [
+          {
+            "account": "6000",
+            "money": {
+              "amount": "200.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$EC"
+          },
+          "openItemsCreated": [
+            {
+              "id": "$OC"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "F",
+          "voucherDate": "2027-12-28",
+          "serviceDate": "2027-12-20",
+          "supplierTaxationMethod": "cash"
+        },
+        "entryDate": "2027-12-28",
+        "text": "F",
+        "taxCode": "VSt19",
+        "direction": "input",
+        "counterAccount": "3000",
+        "netLines": [
+          {
+            "account": "6000",
+            "money": {
+              "amount": "300.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$EF"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "G",
+          "voucherDate": "2028-01-05",
+          "serviceDate": "2027-12-20",
+          "supplierTaxationMethod": "cash"
+        },
+        "entryDate": "2028-01-05",
+        "text": "G",
+        "taxCode": "VSt19",
+        "direction": "input",
+        "counterAccount": "3000",
+        "netLines": [
+          {
+            "account": "6000",
+            "money": {
+              "amount": "400.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$EG"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "D",
+          "voucherDate": "2028-02-01",
+          "supplierTaxationMethod": "cash"
+        },
+        "entryDate": "2028-02-01",
+        "text": "D",
+        "taxCode": "VSt19",
+        "direction": "input",
+        "counterAccount": "3000",
+        "netLines": [
+          {
+            "account": "6000",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$ED"
+          },
+          "openItemsCreated": [
+            {
+              "id": "$OD"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "E",
+          "voucherDate": "2028-02-02"
+        },
+        "entryDate": "2028-02-02",
+        "text": "E",
+        "taxCode": "VSt7",
+        "direction": "input",
+        "counterAccount": "3000",
+        "netLines": [
+          {
+            "account": "6000",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$EE"
+          },
+          "openItemsCreated": [
+            {
+              "id": "$OE"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "PD",
+          "voucherDate": "2028-05-01"
+        },
+        "entryDate": "2028-05-01",
+        "text": "PD",
+        "lines": [
+          {
+            "account": "3000",
+            "side": "debit",
+            "money": {
+              "amount": "119.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1200",
+            "side": "credit",
+            "money": {
+              "amount": "119.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$EPD"
+          }
+        }
+      }
+    },
+    {
+      "op": "settle",
+      "input": {
+        "tenant": "$T1",
+        "entryId": "$EPD",
+        "allocations": [
+          {
+            "openItemId": "$OD",
+            "money": {
+              "amount": "119.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {}
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "vatReturn",
+      "params": {
+        "tenant": "$T1",
+        "year": 2026
+      },
+      "expect": {
+        "keys": {
+          "46": {
+            "base": "200.00",
+            "tax": "0.00"
+          },
+          "47": {
+            "base": "200.00",
+            "tax": "38.00"
+          },
+          "66": {
+            "base": "100.00",
+            "tax": "19.00"
+          },
+          "67": {
+            "base": "200.00",
+            "tax": "38.00"
+          }
+        },
+        "payload": {
+          "amount": "-19.00",
+          "currency": "EUR"
+        }
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": {
+        "tenant": "$T1",
+        "year": 2027
+      },
+      "expect": {
+        "keys": {
+          "66": {
+            "base": "300.00",
+            "tax": "57.00"
+          }
+        }
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": {
+        "tenant": "$T1",
+        "year": 2028,
+        "quarter": 1
+      },
+      "expect": {
+        "keys": {
+          "66": {
+            "base": "100.00",
+            "tax": "7.00"
+          }
+        },
+        "payload": {
+          "amount": "-7.00",
+          "currency": "EUR"
+        }
+      }
+    },
+    {
+      "name": "vatReturn",
+      "params": {
+        "tenant": "$T1",
+        "year": 2028,
+        "quarter": 2
+      },
+      "expect": {
+        "keys": {
+          "66": {
+            "base": "100.00",
+            "tax": "19.00"
+          }
+        },
+        "payload": {
+          "amount": "-19.00",
+          "currency": "EUR"
+        }
+      }
+    }
+  ]
+}
