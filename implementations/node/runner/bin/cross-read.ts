@@ -34,6 +34,9 @@ import { loadFixtures } from '../src/fixture-loader.js';
  *     stores AND validated against `format.schema.json`, whose `$defs` describe exactly these
  *     documents. Its first run found a difference in one fixture out of 126: PHP wrote an empty map
  *     as `[]`, Node as `{}` — which is also why this comparison belongs here rather than in PHP.
+ *
+ *  4. **Every report** (IMPL-081): the books Node wrote, asked the same questions in both languages
+ *     (`cross-questions.ts`), refusals included.
  */
 
 const dirArg = process.argv.slice(2).find((a) => a.startsWith('--dir='));
@@ -214,6 +217,23 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.sqlite') && !f.en
   }
 }
 
+// ── Direction 4: every report, asked of the same books ──────────────────────
+const reports: Result = { green: 0, red: 0, failures: [] };
+for (const file of readdirSync(dir).filter((f) => f.endsWith('.questions.json')).sort()) {
+  const name = file.slice(0, -'.questions.json'.length);
+  const read = (suffix: string): unknown => JSON.parse(readFileSync(join(dir, `${name}.${suffix}.json`), 'utf8'));
+  const { questions } = read('questions') as { questions: Array<[string, unknown]> };
+  const fromNode = read('node.answers') as string[];
+  const fromPhp = read('php.answers') as string[];
+  for (const [index, [question, params]] of questions.entries()) {
+    if (fromPhp[index] === fromNode[index]) reports.green++;
+    else {
+      reports.red++;
+      reports.failures.push(`${name}: ${question} ${JSON.stringify(params)}: A=PHP: …${firstDiff(fromPhp[index] ?? '', fromNode[index] ?? '')}`);
+    }
+  }
+}
+
 function report(label: string, r: Result): void {
   console.log(`${label}: ${r.green} green, ${r.red} red`);
   for (const f of r.failures.slice(0, 5)) console.log(`  ${f}`);
@@ -223,4 +243,5 @@ console.log('');
 report('Cross-test PHP→Node (journalExport)', phpToNode);
 report('Cross-test Node→PHP (journalExport)', nodeToPhp);
 report('Cross-test stored aggregates (byte-equal + schema)', aggregates);
-process.exit(phpToNode.red === 0 && nodeToPhp.red === 0 && aggregates.red === 0 ? 0 : 1);
+report('Cross-test reports (the same books, read by both)', reports);
+process.exit(phpToNode.red === 0 && nodeToPhp.red === 0 && aggregates.red === 0 && reports.red === 0 && reports.green > 0 ? 0 : 1);

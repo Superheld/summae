@@ -181,6 +181,37 @@ final readonly class Tenant
     }
 
     /**
+     * What would `$work` do? Runs it for real and takes everything back, so the answer, or the refusal,
+     * is the one the real thing would give. Ids and sequence numbers in it belong to nothing.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $work
+     *
+     * @return T
+     */
+    public function dryRun(\Closure $work): mixed
+    {
+        $takeBack = new class ('dry run') extends \RuntimeException {
+            public mixed $result = null;
+        };
+
+        try {
+            $this->atomically(static function () use ($work, $takeBack): never {
+                $takeBack->result = $work();
+
+                throw $takeBack;
+            });
+        } catch (\RuntimeException $error) {
+            if ($error !== $takeBack) {
+                throw $error;
+            }
+        }
+
+        return $takeBack->result;
+    }
+
+    /**
      * @param array{id: string, version: string}|null            $packIdentity
      * @param array{declared: bool, method: string|null}|null     $actorAuthentication
      */

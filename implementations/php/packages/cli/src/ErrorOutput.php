@@ -33,20 +33,20 @@ final class ErrorOutput
     public static function report(OutputInterface $output, \Throwable $error): int
     {
         if ($error instanceof DomainError) {
-            $output->writeln(json_encode([
+            JsonLine::write($output, [
                 'error' => $error->errorCode,
                 'message' => $error->getMessage(),
                 'details' => $error->details === [] ? new \stdClass() : $error->details,
-            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            ]);
 
             return ExitCodes::for($error->errorCode);
         }
 
-        $output->writeln(json_encode([
+        JsonLine::write($output, [
             'error' => 'E_UNEXPECTED',
             'message' => $error->getMessage(),
             'details' => new \stdClass(),
-        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        ]);
 
         return 1;
     }

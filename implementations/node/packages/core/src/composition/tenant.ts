@@ -159,6 +159,24 @@ export class Tenant {
     }
   }
 
+  /**
+   * What would `work` do? Runs it for real and takes everything back, so the answer, or the refusal, is
+   * the one the real thing would give. Ids and sequence numbers in it belong to nothing.
+   */
+  dryRun<T>(work: () => T): T {
+    const done: { result?: T } = {};
+    const takeBack = new Error('dry run');
+    try {
+      this.atomically(() => {
+        done.result = work();
+        throw takeBack;
+      });
+    } catch (error) {
+      if (error !== takeBack) throw error;
+    }
+    return done.result as T;
+  }
+
   static inMemory(
     name: string,
     baseCurrency: Currency,

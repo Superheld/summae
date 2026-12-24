@@ -1,0 +1,48 @@
+[
+  {
+    "name": "single values first, then the lists, amounts to the right",
+    "answer": {
+      "rows": [
+        { "account": "1200", "name": "Bank", "balance": "1190.00" },
+        { "account": "8400", "name": "Erlöse, 19 %", "balance": "-1000.00" }
+      ],
+      "fiscalYear": 2026,
+      "closed": false,
+      "note": null,
+      "gapWarnings": []
+    },
+    "text": "fiscalYear: 2026\nclosed: false\nnote: \ngapWarnings: (none)\n\nrows\naccount  name           balance\n-------  ------------  --------\n1200     Bank           1190.00\n8400     Erlöse, 19 %  -1000.00"
+  },
+  {
+    "name": "a map of objects is a table, a single object gets dotted names, money is one cell",
+    "answer": {
+      "keys": { "66": { "base": "50.00", "tax": "9.50" }, "81": { "base": "1000.00", "tax": "190.00" } },
+      "payload": { "amount": "180.50", "currency": "EUR" },
+      "pack": { "id": "de", "version": "2026.18" },
+      "nothing": {}
+    },
+    "text": "payload: 180.50 EUR\npack.id: de\npack.version: 2026.18\nnothing: (none)\n\nkeys\nkey     base     tax\n---  -------  ------\n66     50.00    9.50\n81   1000.00  190.00"
+  },
+  {
+    "name": "an entry stands once beside its lines",
+    "answer": {
+      "entries": [
+        {
+          "sequenceNumber": 1,
+          "text": "Two\nlines",
+          "lines": [
+            { "account": "1200", "money": { "amount": "10.00", "currency": "EUR" }, "tags": ["a", "b"] },
+            { "account": "8400", "money": { "amount": "10.00", "currency": "EUR" }, "tags": [] }
+          ]
+        },
+        { "sequenceNumber": 2, "text": "<info>none</info>", "lines": [] }
+      ]
+    },
+    "text": "entries\nsequenceNumber  text               lines.account  lines.money  lines.tags  lines\n--------------  -----------------  -------------  -----------  ----------  -----\n1               Two lines          1200             10.00 EUR  a, b\n                                   8400             10.00 EUR\n2               <info>none</info>"
+  },
+  {
+    "name": "what fits no table stays JSON",
+    "answer": { "rows": [{ "a": { "x": 1, "y": "ü/" }, "b": [{ "c": 1 }, 2] }], "empty": [] },
+    "text": "empty: (none)\n\nrows\na                 b\n----------------  ---\n{\"x\":1,\"y\":\"ü/\"}  (2)"
+  }
+]

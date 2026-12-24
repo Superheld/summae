@@ -56,7 +56,7 @@ status, so scanning the list no longer suggests open work that is long done. Res
 keep their original text under the resolution note: why a decision was made is worth more than
 a short file.
 
-**Highest number issued: `IMPL-079`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
+**Highest number issued: `IMPL-081`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
 reused, so this table lists open findings too — as one line with a pointer, never with their text,
 which stays in `FINDINGS-OPEN.md` until the finding is closed.
 
@@ -145,6 +145,8 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-077 registers mixed two days | ✅ **RESOLVED 2026-12-24** — `provisionRegister` with `asOf` cut the movements and reported today's carrying amount, status and total; `assetRegister` said `disposed` about an asset sold later. Every field is as of the day now. Fixture `registers-as-of` |
 | IMPL-078 a missing input reported as done | ✅ **RESOLVED 2026-12-24** — `runDepreciation` without a year, `importMapping` without id or with an unknown kind, an allocation receiver without a cost centre. Refused now. Fixture `missing-inputs-are-refused` |
 | IMPL-079 a CLI workspace never got a newer schema | ✅ **RESOLVED 2026-12-24** — `installSchema` ran at `init` and never again, so books of an older version refused every posting after an update. Runs on every open now, both languages. Checked with books made by the published 0.8.0, 0.11.0, 0.12.0, 0.15.0, 0.16.0 and 0.18.0 |
+| IMPL-080 PHP CLI swallowed text that looks like markup | ✅ **RESOLVED 2026-12-24** — every answer went through Symfony's formatter, `journalExport` included, so its checksums did not match. `JsonLine` writes raw now, and a test looks for anybody who writes past it |
+| IMPL-081 answers differed between the implementations | ✅ **RESOLVED 2026-12-24** — empty maps as `[]` in PHP, `taxPeriod` missing from its `journal`, two orders in `systemDescription`. The cross-test compares every report now |
 | IMPL-047 two persisted stores are columnar and undeclared | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
 | IMPL-048 the adapters agree on row order and stored bytes by coincidence | ✅ **RESOLVED 2026-08-30** — the order of a repository read is a contract now, stated on the ports in both languages and established in application code after hydration, never by `ORDER BY`. Nine Node reads ordered by `rowid`; three PHP reads ordered by nothing; `open_items.all()` and `assets.all()` were sorted in **neither** language's application code and agreed only because UUIDv7 is time-ordered. `RepositoryOrderContractTest` / `repository-order-contract.test.ts` make the store adversarial — every `summae_*` table emptied and re-inserted backwards, so SQLite's scan order is the exact opposite of the documented one — and thirteen reads plus the audit chain have to come back unchanged. The document columns are pinned to `text` (MySQL's native `JSON` is binary and reorders keys), guarded by recording the schema builder itself, since SQLite maps both spellings to the same column and cannot answer the question. **Pinning the type found a live Postgres defect the memo had not predicted:** the audit filter reads into the payload with `->>`, which needs a json value, so nine fixtures crashed on Postgres the moment the column stopped being one — `AuditSql` casts per row now, in the predicate, where it is visible |
 | IMPL-049 a posting is several statements and no transaction | ✅ **RESOLVED 2026-12-24** — and it did not need the crash the entry assumed: any *refused* `postVoucher` left its voucher in the books, and the corrected retry then read as a duplicate. A `UnitOfWork` port, required by `Tenant`, and `Tenant.atomically` around every dispatched operation; undo log in memory, transaction in the adapters. Proven by breaking all state-changing operations at every id they draw |
@@ -3372,3 +3374,33 @@ Laravel package was not affected: it ships migrations.
 first and takes no lock when nothing is missing, and it installs in one transaction when something is.
 
 **Why no test said so.** Every test starts from a workspace the same version has just made.
+
+## IMPL-080 — the PHP CLI printed less than the books held
+
+**Found and closed 2026-12-24**, while building the table output.
+
+Symfony's console treats `<info>…</info>`, `<fg=red>…</>` and `<error>` as formatting. Every answer went
+through `writeln` without saying that it is not formatting, so a partner called `A <error> B` was stored
+and printed as `A  B`. `journalExport` was affected as well: its `contentHash` was computed over the full
+text, and the printed line did not match it.
+
+**What it is now.** One class writes answers (`JsonLine`), raw. A test looks for anybody who writes past it.
+
+**Why no test said so.** The scenarios compare numbers and codes. No text in them contained a `<`.
+
+## IMPL-081 — 474 of 8047 answers differed between the implementations, and every gate was green
+
+**Found and closed 2026-12-24**, by printing every report of one workspace with both CLIs.
+
+- `vatReturn.keys` and `assetRegister…depreciationSchedule` were `[]` in PHP and `{}` in Node when empty.
+  IMPL-046 had found the same thing in stored documents; the answers were not looked at then.
+- The `journal` report in PHP had no `taxPeriod` for a reversal that carries one (unreleased).
+- `systemDescription` listed the operations in two different orders.
+
+**Why no test said so.** Fixtures compare what the expectation names, so a missing field passes, and the
+PHP runner cannot tell `[]` from `{}`. The cross-test compared `journalExport` and the stored documents.
+
+**What it is now.** The cross-test asks both implementations every report of the parameter contract about
+the same 150 books and compares the answers byte for byte, refusals included. The questions are derived
+from the contract (`runner/src/cross-questions.ts`), so a new report is included without anybody
+remembering it, and a new required parameter without a value fails the run.

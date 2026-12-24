@@ -6,6 +6,7 @@ namespace Summae\Cli\Command;
 
 use Summae\Cli\ErrorOutput;
 use Summae\Cli\JsonArgument;
+use Summae\Cli\JsonLine;
 use Summae\Cli\Workspace;
 use Summae\Core\Composition\TenantOperations;
 use Symfony\Component\Console\Command\Command;
@@ -32,6 +33,7 @@ final class OpCommand extends Command
             ->setDescription('Run write operation (post, postVoucher, settle, …)')
             ->addArgument('operation', InputArgument::REQUIRED, 'Operation name per api.md')
             ->addOption('input', null, InputOption::VALUE_REQUIRED, 'Input as JSON or @file', '{}')
+            ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Only say what would happen')
             ->addOption('dir', null, InputOption::VALUE_REQUIRED, 'Working directory', '.');
     }
 
@@ -48,12 +50,13 @@ final class OpCommand extends Command
             // This used to carry a write-back for `importMapping` alone — the one of the five
             // configuration operations whose disappearance somebody had noticed. The other four
             // returned success and changed nothing that outlived the process.
-            $result = (new TenantOperations($tenant))->execute($operation, $payload);
+            $execute = static fn (): mixed => (new TenantOperations($tenant))->execute($operation, $payload);
+            $result = $input->getOption('dry-run') === true ? ['dryRun' => true, 'result' => $tenant->dryRun($execute)] : $execute();
         } catch (\Throwable $e) {
             return ErrorOutput::report($output, $e);
         }
 
-        $output->writeln(json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        JsonLine::write($output, $result);
 
         return Command::SUCCESS;
     }

@@ -133,6 +133,11 @@ export class SyncDb {
     return this.all(builder.limit(1))[0] ?? null;
   }
 
+  /** Writes a consistent copy of the whole database to a file that does not exist yet. */
+  copyTo(filename: string): void {
+    this.db.prepare('VACUUM INTO ?').run(filename);
+  }
+
   close(): void {
     this.db.close();
     void this.knex.destroy();

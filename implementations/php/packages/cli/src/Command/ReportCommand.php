@@ -6,8 +6,11 @@ namespace Summae\Cli\Command;
 
 use Summae\Cli\ErrorOutput;
 use Summae\Cli\JsonArgument;
+use Summae\Cli\JsonLine;
+use Summae\Cli\Table;
 use Summae\Cli\Workspace;
 use Summae\Core\Composition\TenantOperations;
+use Summae\Core\DomainError;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -31,6 +34,7 @@ final class ReportCommand extends Command
             ->setDescription('Compute projection (trialBalance, cashBasisReport, vatReturn, …)')
             ->addArgument('projection', InputArgument::REQUIRED, 'Projection name per api.md')
             ->addOption('params', null, InputOption::VALUE_REQUIRED, 'Parameters as JSON or @file', '{}')
+            ->addOption('format', null, InputOption::VALUE_REQUIRED, 'json, or table for reading', 'json')
             ->addOption('dir', null, InputOption::VALUE_REQUIRED, 'Working directory', '.');
     }
 
@@ -41,6 +45,10 @@ final class ReportCommand extends Command
 
         try {
             $params = JsonArgument::read($input->getOption('params'), 'params');
+            $format = is_string($input->getOption('format')) ? $input->getOption('format') : '';
+            if ($format !== 'json' && $format !== 'table') {
+                throw new DomainError('E_INPUT_INVALID', sprintf('report: unknown format "%s" — json or table', $format), ['format' => $format]);
+            }
 
             $tenant = Workspace::in($directory)->tenant();
             $result = (new TenantOperations($tenant))->project($projection, $params);
@@ -48,7 +56,11 @@ final class ReportCommand extends Command
             return ErrorOutput::report($output, $e);
         }
 
-        $output->writeln(json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        if ($format === 'table') {
+            $output->writeln(Table::of($result), OutputInterface::OUTPUT_RAW);
+        } else {
+            JsonLine::write($output, $result);
+        }
 
         return Command::SUCCESS;
     }

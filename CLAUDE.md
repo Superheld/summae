@@ -257,7 +257,9 @@ Two mechanisms, **one** principle:
 - **(b) Shared data** — where a capability exists in ≥ 2 implementations,
   the same data set is driven by multiple packages and must come out identical
   (cross-test, SF-15). Proves format parity that (a) alone does not
-  show. Goal: *one DB, multiple engines, one truth.*
+  show. Since 2026-12-24 it also asks both engines **every report** about the same books and compares
+  the answers byte for byte (IMPL-081); the questions come from the parameter contract, so a new report
+  is included on its own. Goal: *one DB, multiple engines, one truth.*
 
 ## Definition of Green
 

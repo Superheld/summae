@@ -8,6 +8,7 @@ use Summae\Core\Policies\Expansion\Assets\Asset;
 use Summae\Core\Policies\Expansion\Assets\AssetRoute;
 use Summae\Core\Port\AssetRepository;
 use Summae\Core\Substrate\CalendarDate;
+use Summae\Core\Substrate\JsonMap;
 
 /**
  * Asset register (a jurisdiction may mandate it even under cash-basis accounting).
@@ -54,7 +55,7 @@ final readonly class AssetRegisterProjection
             $row['bookValue'] = $asset->bookValueAt($asOf)->jsonSerialize();
 
             if ($asset->route === AssetRoute::Capitalize) {
-                $row['depreciationSchedule'] = $asset->scheduleSummary();
+                $row['depreciationSchedule'] = JsonMap::of($asset->scheduleSummary());
             }
 
             // The additional allowance, from the register rather than only from a booking's answer
