@@ -303,8 +303,11 @@ export class ProvisionService {
     let total = Money.zero(this.baseCurrency);
 
     for (const provision of this.provisions.all()) {
-      if (status !== null && provision.status() !== status) continue;
       if (asOf !== null && provision.recognizedOn.iso > asOf.iso) continue;
+      // Everything a row says is as of the same day, the amount and the status included (IMPL-077).
+      const carrying = provision.carryingAmountAt(asOf);
+      const statusThen = carrying.isZero() ? 'settled' : 'open';
+      if (status !== null && statusThen !== status) continue;
 
       const movements = provision
         .movements()
@@ -324,12 +327,12 @@ export class ProvisionService {
         recognizedOn: provision.recognizedOn.iso,
         dueDate: provision.dueDate?.iso ?? null,
         settlementAmount: provision.settlementAmount.amountAsString(),
-        carryingAmount: provision.carryingAmount().amountAsString(),
+        carryingAmount: carrying.amountAsString(),
         discountRate: provision.discountRate,
-        status: provision.status(),
+        status: statusThen,
         movements,
       });
-      total = total.add(provision.carryingAmount());
+      total = total.add(carrying);
     }
 
     return { provisions: rows, total: total.amountAsString() };

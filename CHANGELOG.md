@@ -94,6 +94,10 @@ the complete exports, which still need memory for their whole result.
 
 ### Fixed
 
+- **`provisionRegister` with `asOf` reported today's carrying amount, status and total** (IMPL-077), and with
+  `status: "open"` it left out provisions that were open on that day. **If you reconciled a balance sheet
+  against it for a past date, compare again.** `assetRegister` with `asOf` no longer says `disposed` about an
+  asset sold later.
 - **The DATEV batch put lines on the wrong side** (IMPL-070). An entry with two debits and one credit was
   exported with one of the debits as a credit, reverse charge with both tax halves in the amount, and a
   tax code on several lines with the whole tax on each. **Export batches with such entries again.** One

@@ -218,7 +218,7 @@ final class Asset implements \JsonSerializable
     }
 
     /** What is left of the additional allowance. */
-    public function specialDepreciationRemaining(): ?Money
+    public function specialDepreciationRemaining(?CalendarDate $asOf = null): ?Money
     {
         if ($this->specialDepreciationBudget === null) {
             return null;
@@ -226,6 +226,9 @@ final class Asset implements \JsonSerializable
 
         $used = $this->specialDepreciationBudget->subtract($this->specialDepreciationBudget);
         foreach ($this->depreciations as $booking) {
+            if ($asOf !== null && $booking['date']->isAfter($asOf)) {
+                continue;
+            }
             if ($booking['kind'] === 'special') {
                 $used = $used->add($booking['amount']);
             }

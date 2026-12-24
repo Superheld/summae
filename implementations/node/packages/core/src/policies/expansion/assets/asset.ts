@@ -139,11 +139,12 @@ export class Asset {
   }
 
   /** What is left of the additional allowance. */
-  specialDepreciationRemaining(): Money | null {
+  specialDepreciationRemaining(asOf: CalendarDate | null = null): Money | null {
     if (this.specialDepreciationBudget === null) return null;
 
     let used = this.specialDepreciationBudget.subtract(this.specialDepreciationBudget);
     for (const booking of this.depreciations) {
+      if (asOf !== null && booking.date.isAfter(asOf)) continue;
       if (booking.kind === 'special') used = used.add(booking.amount);
     }
 

@@ -76,6 +76,18 @@ export class Provision {
     return this.carrying;
   }
 
+  /** What it carried on that day: the movements up to then. `used` and `released` record what left. */
+  carryingAmountAt(asOf: CalendarDate | null): Money {
+    if (asOf === null) return this.carrying;
+
+    let sum = this.carrying.subtract(this.carrying); // 0 in tenant currency
+    for (const { kind, date, amount } of this.movementList) {
+      if (date.isAfter(asOf)) continue;
+      sum = kind === 'used' || kind === 'released' ? sum.subtract(amount) : sum.add(amount);
+    }
+    return sum;
+  }
+
   isSettled(): boolean {
     return this.carrying.isZero();
   }
