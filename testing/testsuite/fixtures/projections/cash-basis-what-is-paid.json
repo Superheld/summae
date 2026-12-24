@@ -1,0 +1,1374 @@
+{
+  "fixture": "cash-basis-what-is-paid",
+  "description": "What counts in a cash-basis statement, one account per case. The statement used to take every amount without its sign and every settlement as the whole story, so a reversed expense of 100.00 counted 200.00, a refund raised what it refunded, a sale paid in two parts counted twice, the lines of a payment beside the settled item (fee, discount) were lost, and what the owner paid privately or two parties set off never appeared. `6110` is the case that cannot be computed: wages booked against a liability account that opens no item are named in `gapWarnings`.",
+  "covers": [
+    "F-CORE-008",
+    "F-CORE-010"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "Fixture",
+      "baseCurrency": "EUR",
+      "taxProfile": {
+        "taxationMethod": "accrual"
+      }
+    },
+    "accounts": [
+      {
+        "number": "1200",
+        "name": "1200",
+        "type": "asset",
+        "subtype": "bank"
+      },
+      {
+        "number": "1400",
+        "name": "1400",
+        "type": "asset",
+        "subtype": "ar"
+      },
+      {
+        "number": "1600",
+        "name": "1600",
+        "type": "liability",
+        "subtype": "ap"
+      },
+      {
+        "number": "1576",
+        "name": "1576",
+        "type": "asset",
+        "subtype": "tax_in"
+      },
+      {
+        "number": "1776",
+        "name": "1776",
+        "type": "liability",
+        "subtype": "tax_out"
+      },
+      {
+        "number": "1800",
+        "name": "1800",
+        "type": "equity",
+        "subtype": "private"
+      },
+      {
+        "number": "1740",
+        "name": "1740",
+        "type": "liability"
+      },
+      {
+        "number": "6010",
+        "name": "6010",
+        "type": "expense"
+      },
+      {
+        "number": "6020",
+        "name": "6020",
+        "type": "expense"
+      },
+      {
+        "number": "6040",
+        "name": "6040",
+        "type": "expense"
+      },
+      {
+        "number": "6060",
+        "name": "6060",
+        "type": "expense"
+      },
+      {
+        "number": "6070",
+        "name": "6070",
+        "type": "expense"
+      },
+      {
+        "number": "6100",
+        "name": "6100",
+        "type": "expense"
+      },
+      {
+        "number": "6110",
+        "name": "6110",
+        "type": "expense"
+      },
+      {
+        "number": "8030",
+        "name": "8030",
+        "type": "revenue"
+      },
+      {
+        "number": "8050",
+        "name": "8050",
+        "type": "revenue"
+      },
+      {
+        "number": "8060",
+        "name": "8060",
+        "type": "revenue"
+      },
+      {
+        "number": "8070",
+        "name": "8070",
+        "type": "revenue"
+      },
+      {
+        "number": "8080",
+        "name": "8080",
+        "type": "revenue"
+      },
+      {
+        "number": "8090",
+        "name": "8090",
+        "type": "revenue"
+      },
+      {
+        "number": "8100",
+        "name": "8100",
+        "type": "revenue"
+      }
+    ],
+    "fiscalYears": [
+      {
+        "year": 2026,
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      }
+    ],
+    "vouchers": [
+      {
+        "id": "$V1",
+        "voucherNumber": "B1",
+        "voucherDate": "2026-01-05"
+      },
+      {
+        "id": "$V2",
+        "voucherNumber": "B2",
+        "voucherDate": "2026-01-07"
+      },
+      {
+        "id": "$V3",
+        "voucherNumber": "B3",
+        "voucherDate": "2026-01-08"
+      },
+      {
+        "id": "$V4",
+        "voucherNumber": "B4",
+        "voucherDate": "2026-01-09"
+      },
+      {
+        "id": "$V5",
+        "voucherNumber": "B5",
+        "voucherDate": "2026-01-10"
+      },
+      {
+        "id": "$V6",
+        "voucherNumber": "B6",
+        "voucherDate": "2026-01-11"
+      },
+      {
+        "id": "$V7",
+        "voucherNumber": "B7",
+        "voucherDate": "2026-01-12"
+      },
+      {
+        "id": "$V8",
+        "voucherNumber": "B8",
+        "voucherDate": "2026-01-13"
+      },
+      {
+        "id": "$V9",
+        "voucherNumber": "B9",
+        "voucherDate": "2026-01-14"
+      },
+      {
+        "id": "$V10",
+        "voucherNumber": "B10",
+        "voucherDate": "2026-01-15"
+      },
+      {
+        "id": "$V11",
+        "voucherNumber": "B11",
+        "voucherDate": "2026-01-16"
+      },
+      {
+        "id": "$V12",
+        "voucherNumber": "B12",
+        "voucherDate": "2026-01-17"
+      },
+      {
+        "id": "$V13",
+        "voucherNumber": "B13",
+        "voucherDate": "2026-01-18"
+      },
+      {
+        "id": "$V14",
+        "voucherNumber": "B14",
+        "voucherDate": "2026-01-19"
+      },
+      {
+        "id": "$V15",
+        "voucherNumber": "B15",
+        "voucherDate": "2026-01-20"
+      },
+      {
+        "id": "$V16",
+        "voucherNumber": "B16",
+        "voucherDate": "2026-01-21"
+      },
+      {
+        "id": "$V17",
+        "voucherNumber": "B17",
+        "voucherDate": "2026-01-22"
+      },
+      {
+        "id": "$V18",
+        "voucherNumber": "B18",
+        "voucherDate": "2026-01-23"
+      },
+      {
+        "id": "$V19",
+        "voucherNumber": "B19",
+        "voucherDate": "2026-01-25"
+      },
+      {
+        "id": "$V20",
+        "voucherNumber": "B20",
+        "voucherDate": "2026-01-26"
+      },
+      {
+        "id": "$V21",
+        "voucherNumber": "B21",
+        "voucherDate": "2026-01-27"
+      }
+    ],
+    "taxCodes": [
+      {
+        "code": "OUT",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "taxAccount": "1776",
+            "reportingKey": "81"
+          }
+        ]
+      },
+      {
+        "code": "IN",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "taxAccount": "1576",
+            "reportingKey": "66"
+          }
+        ]
+      },
+      {
+        "code": "RC",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "mechanism": "reverse_charge",
+            "taxAccount": "1776",
+            "reportingKey": "47",
+            "inputTaxAccount": "1576",
+            "inputReportingKey": "67",
+            "baseReportingKey": "46"
+          }
+        ]
+      }
+    ],
+    "ruleModules": {
+      "mappings": [
+        {
+          "id": "cb",
+          "kind": "cash-basis-categories",
+          "version": "1",
+          "positions": [
+            {
+              "key": "6010",
+              "label": "6010",
+              "accounts": [
+                {
+                  "numbers": [
+                    "6010"
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "6020",
+              "label": "6020",
+              "accounts": [
+                {
+                  "numbers": [
+                    "6020"
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "6040",
+              "label": "6040",
+              "accounts": [
+                {
+                  "numbers": [
+                    "6040"
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "6060",
+              "label": "6060",
+              "accounts": [
+                {
+                  "numbers": [
+                    "6060"
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "6070",
+              "label": "6070",
+              "accounts": [
+                {
+                  "numbers": [
+                    "6070"
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "6100",
+              "label": "6100",
+              "accounts": [
+                {
+                  "numbers": [
+                    "6100"
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "6110",
+              "label": "6110",
+              "accounts": [
+                {
+                  "numbers": [
+                    "6110"
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "8030",
+              "label": "8030",
+              "accounts": [
+                {
+                  "numbers": [
+                    "8030"
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "8050",
+              "label": "8050",
+              "accounts": [
+                {
+                  "numbers": [
+                    "8050"
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "8060",
+              "label": "8060",
+              "accounts": [
+                {
+                  "numbers": [
+                    "8060"
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "8070",
+              "label": "8070",
+              "accounts": [
+                {
+                  "numbers": [
+                    "8070"
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "8080",
+              "label": "8080",
+              "accounts": [
+                {
+                  "numbers": [
+                    "8080"
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "8090",
+              "label": "8090",
+              "accounts": [
+                {
+                  "numbers": [
+                    "8090"
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "8100",
+              "label": "8100",
+              "accounts": [
+                {
+                  "numbers": [
+                    "8100"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-05",
+        "voucherId": "$V1",
+        "text": "cash expense, reversed",
+        "lines": [
+          {
+            "account": "6010",
+            "side": "debit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1200",
+            "side": "credit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E1"
+        }
+      }
+    },
+    {
+      "op": "reverse",
+      "input": {
+        "entryId": "$E1",
+        "entryDate": "2026-01-06",
+        "text": "reversal"
+      },
+      "expect": {
+        "result": {
+          "id": "$R1"
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-07",
+        "voucherId": "$V2",
+        "text": "expense",
+        "lines": [
+          {
+            "account": "6020",
+            "side": "debit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1200",
+            "side": "credit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E2"
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-08",
+        "voucherId": "$V3",
+        "text": "part of it refunded",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "40.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "6020",
+            "side": "credit",
+            "money": {
+              "amount": "40.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E3"
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-09",
+        "voucherId": "$V4",
+        "text": "sale",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8030",
+            "side": "credit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E4"
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-10",
+        "voucherId": "$V5",
+        "text": "part of it paid back",
+        "lines": [
+          {
+            "account": "8030",
+            "side": "debit",
+            "money": {
+              "amount": "30.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1200",
+            "side": "credit",
+            "money": {
+              "amount": "30.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E5"
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-11",
+        "voucherId": "$V6",
+        "text": "paid out of the owner's pocket",
+        "lines": [
+          {
+            "account": "6040",
+            "side": "debit",
+            "money": {
+              "amount": "25.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1800",
+            "side": "credit",
+            "money": {
+              "amount": "25.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E6"
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-12",
+        "voucherId": "$V7",
+        "text": "sale, 40 paid at once",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "40.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "60.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8050",
+            "side": "credit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E7",
+          "openItemsCreated": [
+            {
+              "id": "$O1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-13",
+        "voucherId": "$V8",
+        "text": "invoice, paid less a bank fee and a discount",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "200.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8060",
+            "side": "credit",
+            "money": {
+              "amount": "200.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E8",
+          "openItemsCreated": [
+            {
+              "id": "$O2"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-14",
+        "voucherId": "$V9",
+        "text": "its payment",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "187.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "6060",
+            "side": "debit",
+            "money": {
+              "amount": "3.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8060",
+            "side": "debit",
+            "money": {
+              "amount": "10.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1400",
+            "side": "credit",
+            "money": {
+              "amount": "200.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E9"
+        }
+      }
+    },
+    {
+      "op": "settle",
+      "input": {
+        "entryId": "$E9",
+        "allocations": [
+          {
+            "openItemId": "$O2",
+            "money": {
+              "amount": "200.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-15",
+        "voucherId": "$V10",
+        "text": "invoice out",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "80.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8070",
+            "side": "credit",
+            "money": {
+              "amount": "80.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E10",
+          "openItemsCreated": [
+            {
+              "id": "$O3"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-16",
+        "voucherId": "$V11",
+        "text": "invoice in",
+        "lines": [
+          {
+            "account": "6070",
+            "side": "debit",
+            "money": {
+              "amount": "80.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1600",
+            "side": "credit",
+            "money": {
+              "amount": "80.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E11",
+          "openItemsCreated": [
+            {
+              "id": "$O4"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-17",
+        "voucherId": "$V12",
+        "text": "set off",
+        "lines": [
+          {
+            "account": "1600",
+            "side": "debit",
+            "money": {
+              "amount": "80.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1400",
+            "side": "credit",
+            "money": {
+              "amount": "80.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E12"
+        }
+      }
+    },
+    {
+      "op": "settle",
+      "input": {
+        "entryId": "$E12",
+        "allocations": [
+          {
+            "openItemId": "$O3",
+            "money": {
+              "amount": "80.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "openItemId": "$O4",
+            "money": {
+              "amount": "80.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-18",
+        "voucherId": "$V13",
+        "text": "invoice, to be paid and credited",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "90.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8080",
+            "side": "credit",
+            "money": {
+              "amount": "90.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E13",
+          "openItemsCreated": [
+            {
+              "id": "$O5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-19",
+        "voucherId": "$V14",
+        "text": "its payment",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "90.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1400",
+            "side": "credit",
+            "money": {
+              "amount": "90.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E14"
+        }
+      }
+    },
+    {
+      "op": "settle",
+      "input": {
+        "entryId": "$E14",
+        "allocations": [
+          {
+            "openItemId": "$O5",
+            "money": {
+              "amount": "90.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-20",
+        "voucherId": "$V15",
+        "text": "credit note",
+        "lines": [
+          {
+            "account": "8080",
+            "side": "debit",
+            "money": {
+              "amount": "20.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1400",
+            "side": "credit",
+            "money": {
+              "amount": "20.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E15"
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-21",
+        "voucherId": "$V16",
+        "text": "paid back",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "20.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1200",
+            "side": "credit",
+            "money": {
+              "amount": "20.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E16",
+          "openItemsCreated": [
+            {
+              "id": "$O6"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "settle",
+      "input": {
+        "entryId": "$E15",
+        "allocations": [
+          {
+            "openItemId": "$O6",
+            "money": {
+              "amount": "20.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-22",
+        "voucherId": "$V17",
+        "text": "invoice, payment returned",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "70.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8090",
+            "side": "credit",
+            "money": {
+              "amount": "70.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E17",
+          "openItemsCreated": [
+            {
+              "id": "$O7"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-23",
+        "voucherId": "$V18",
+        "text": "its payment",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "70.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1400",
+            "side": "credit",
+            "money": {
+              "amount": "70.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E18"
+        }
+      }
+    },
+    {
+      "op": "settle",
+      "input": {
+        "entryId": "$E18",
+        "allocations": [
+          {
+            "openItemId": "$O7",
+            "money": {
+              "amount": "70.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "op": "reverse",
+      "input": {
+        "entryId": "$E18",
+        "entryDate": "2026-01-24",
+        "text": "reversal"
+      },
+      "expect": {
+        "result": {
+          "id": "$R2"
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-25",
+        "voucherId": "$V19",
+        "text": "written off",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "50.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8100",
+            "side": "credit",
+            "money": {
+              "amount": "50.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E19",
+          "openItemsCreated": [
+            {
+              "id": "$O8"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-26",
+        "voucherId": "$V20",
+        "text": "write-off",
+        "lines": [
+          {
+            "account": "6100",
+            "side": "debit",
+            "money": {
+              "amount": "50.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1400",
+            "side": "credit",
+            "money": {
+              "amount": "50.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E20"
+        }
+      }
+    },
+    {
+      "op": "settle",
+      "input": {
+        "entryId": "$E20",
+        "allocations": [
+          {
+            "openItemId": "$O8",
+            "money": {
+              "amount": "50.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-01-27",
+        "voucherId": "$V21",
+        "text": "wages against a liability that opens no item",
+        "lines": [
+          {
+            "account": "6110",
+            "side": "debit",
+            "money": {
+              "amount": "500.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1740",
+            "side": "credit",
+            "money": {
+              "amount": "500.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E21"
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "cashBasisReport",
+      "params": {
+        "year": 2026,
+        "mapping": "cb"
+      },
+      "expect": {
+        "income": [
+          {
+            "category": "8030",
+            "amount": "70.00"
+          },
+          {
+            "category": "8050",
+            "amount": "40.00"
+          },
+          {
+            "category": "8060",
+            "amount": "190.00"
+          },
+          {
+            "category": "8070",
+            "amount": "80.00"
+          },
+          {
+            "category": "8080",
+            "amount": "70.00"
+          }
+        ],
+        "expenses": [
+          {
+            "category": "6020",
+            "amount": "60.00"
+          },
+          {
+            "category": "6040",
+            "amount": "25.00"
+          },
+          {
+            "category": "6060",
+            "amount": "3.00"
+          },
+          {
+            "category": "6070",
+            "amount": "80.00"
+          }
+        ],
+        "totalIncome": "450.00",
+        "totalExpenses": "168.00",
+        "surplus": "282.00",
+        "gapWarnings": [
+          {
+            "reason": "no_open_item",
+            "account": "6110",
+            "side": "debit",
+            "money": {
+              "amount": "500.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

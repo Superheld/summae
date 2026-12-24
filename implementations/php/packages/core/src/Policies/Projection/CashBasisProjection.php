@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Summae\Core\Policies\Projection;
 
-use Brick\Math\BigDecimal;
-use Brick\Math\RoundingMode;
 use Summae\Core\DomainError;
 use Summae\Core\Substrate\Account;
 use Summae\Core\Substrate\AccountType;
@@ -28,8 +26,8 @@ use Summae\Core\Substrate\StringOrder;
  * Cash-basis accounting as a projection over the double-entry journal — rules R1–R7
  * (euer-projektions-beweis.md, validated by the prototype):
  *
- * R1 Cash effect via money accounts; categories on open-item settlement
- *    via the OP link from the origin voucher (proportional on partial payment).
+ * R1 What is paid when is CashEffect's answer: money accounts, and the origin voucher
+ *    via the OP link on open-item settlement (proportional on partial payment).
  * R2 10-day rule: recurring, paid AND due within the window
  *    22.12.–10.01. -> year of economic allocation.
  * R3 VAT/input tax cash-effective and income-relevant.
@@ -93,41 +91,46 @@ final readonly class CashBasisProjection
         // Accounts that fell back to their own name because the mapping assigns them no position.
         /** @var array<string, string> $gapAccounts number -> category it fell back to */
         $gapAccounts = [];
+        $notPaid = [];
+        $cashEffect = new CashEffect($this->baseCurrency, $this->accounts, $this->journal, $this->openItems);
 
+        // `$amount` is signed, debit positive. The bucket follows the account and the sign follows the
+        // side: what comes back reduces what went out (IMPL-073).
+        $add = static function (Account $account, EntryLine $line, Money $amount, string $label) use (&$income, &$expenses): void {
+            /** @var array<string, Money> $income */
+            /** @var array<string, Money> $expenses */
+            $isIncome = $account->type === AccountType::Revenue
+                // Tax on a turnover belongs to the income, also when it is given back. An untagged
+                // line on the same account is a payment to the tax office or a refund from it.
+                || ($account->subtype === 'tax_out' && ($line->taxTag !== null || $line->side === Side::Credit))
+                || ($account->type === AccountType::Liability && $account->subtype !== 'tax_out');
+            if ($isIncome) {
+                $income = self::addTo($income, $label, $amount->negate());
+            } else {
+                $expenses = self::addTo($expenses, $label, $amount);
+            }
+        };
 
         foreach ($this->journal->all() as $entry) {
             if ($asOf !== null && $entry->entryDate->isAfter($asOf)) {
                 continue;
             }
 
-            $bankFlow = $this->bankFlow($entry);
-
-            if ($bankFlow->isZero()) {
-                // R7: non-cash mandatory categories (posting year).
-                if ($mapping === null || $entry->entryDate->year() !== $year) {
-                    continue;
-                }
-
+            // R7: categories that need no payment count when they are posted, whatever the entry moves.
+            if ($mapping !== null && $entry->entryDate->year() === $year) {
                 foreach ($entry->lines() as $line) {
                     $account = $this->accounts->byId($line->accountId);
-                    if ($account === null) {
-                        continue;
-                    }
-
-                    $leaf = $mapping->leafFor($account->number->value);
-                    if ($leaf === null || !$leaf['includeNonCash']) {
-                        continue;
-                    }
-
-                    if ($account->type === AccountType::Revenue || $account->subtype === 'tax_out') {
-                        $signed = $line->side === Side::Credit ? $line->money : $line->money->negate();
-                        $income = self::addTo($income, $leaf['label'], $signed);
-                    } elseif ($account->type === AccountType::Expense || $account->subtype === 'tax_in') {
-                        $signed = $line->side === Side::Debit ? $line->money : $line->money->negate();
-                        $expenses = self::addTo($expenses, $leaf['label'], $signed);
+                    $leaf = $account === null ? null : $mapping->leafFor($account->number->value);
+                    if ($account !== null && $leaf !== null && $leaf['includeNonCash']) {
+                        $add($account, $line, CashEffect::signed($line), $leaf['label']);
                     }
                 }
+            }
 
+            if (!$cashEffect->moves($entry)) {
+                if ($entry->entryDate->year() === $year) {
+                    array_push($notPaid, ...$this->withoutOpenItem($entry, $mapping));
+                }
                 continue;
             }
 
@@ -136,39 +139,25 @@ final readonly class CashBasisProjection
                 continue;
             }
 
-            $inflow = $bankFlow->isPositive();
-
-            foreach ($this->sourceLines($entry) as $sourced) {
-                $line = $sourced['line'];
-                $ratio = $sourced['ratio'];
+            foreach ($cashEffect->realisedBy($entry) as ['line' => $line, 'amount' => $amount]) {
                 $account = $this->accounts->byId($line->accountId);
                 if ($account === null || in_array($account->subtype, ['bank', 'cash', 'transit', 'ar', 'ap'], true)) {
                     continue;
                 }
 
-                $amount = $this->proportional($line->money, $ratio);
-
-                if ($account->subtype === 'tax_out' || $account->subtype === 'tax_in') {
-                    // Tax flows through the cash-basis result only where the pack's category
-                    // mapping maps the tax account (and provides its label). The German EÜR maps
-                    // its VAT accounts → VAT becomes income/expense; an unmapped tax account is a
-                    // neutral pass-through (e.g. US sales tax). No jurisdiction text in the core.
-                    $taxLeaf = $mapping !== null ? $mapping->leafFor($account->number->value) : null;
-                    if ($taxLeaf === null) {
-                        continue;
-                    }
-                    if ($account->subtype === 'tax_out') {
-                        $income = $inflow ? self::addTo($income, $taxLeaf['label'], $amount) : $income;
-                        $expenses = $inflow ? $expenses : self::addTo($expenses, $taxLeaf['label'], $amount);
-                    } else {
-                        $expenses = self::addTo($expenses, $taxLeaf['label'], $amount);
-                    }
-                } elseif ($account->type === AccountType::Revenue) {
-                    $income = self::addTo($income, $this->label($mapping, $account, $gapAccounts), $amount);
-                } elseif ($account->type === AccountType::Expense) {
-                    $expenses = self::addTo($expenses, $this->label($mapping, $account, $gapAccounts), $amount);
+                $leaf = $mapping?->leafFor($account->number->value);
+                if ($leaf !== null && $leaf['includeNonCash']) {
+                    continue;
                 }
-                // R4/R5: assets, loans, private, pass-through items — neutral.
+                if ($account->type === AccountType::Revenue || $account->type === AccountType::Expense) {
+                    $add($account, $line, $amount, $this->label($mapping, $account, $gapAccounts));
+                } elseif ($leaf !== null) {
+                    // R4/R5: assets, loans, private, pass-through items are neutral, unless the
+                    // pack's mapping names the account. The German EÜR names its VAT accounts and
+                    // advances received; US sales tax is unmapped and stays a pass-through. No
+                    // jurisdiction text in the core.
+                    $add($account, $line, $amount, $leaf['label']);
+                }
             }
         }
 
@@ -182,6 +171,7 @@ final readonly class CashBasisProjection
         foreach ($gaps as $account) {
             $gapWarnings[] = ['account' => $account, 'assignedTo' => $gapAccounts[$account]];
         }
+        array_push($gapWarnings, ...$notPaid);
 
         // The result the statement exists to produce (F-IO-003).
         //
@@ -260,21 +250,48 @@ final readonly class CashBasisProjection
         }
     }
 
-    private function bankFlow(JournalEntry $entry): Money
+    /**
+     * Income or expense this statement will never see. It waits for money, and what ties the money to
+     * it is an open item; against a liability account that opens none (wages payable, say) the
+     * payment is only a payment, and the expense is missing without a trace. So it is named.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function withoutOpenItem(JournalEntry $entry, ?Mapping $mapping): array
     {
-        $flow = Money::zero($this->baseCurrency);
-
-        foreach ($entry->lines() as $line) {
-            $account = $this->accounts->byId($line->accountId);
-            // Money account := {bank, cash} (datenformat.md v0.4)
-            if (!in_array($account?->subtype, ['bank', 'cash'], true)) {
-                continue;
-            }
-
-            $flow = $line->side === Side::Debit ? $flow->add($line->money) : $flow->subtract($line->money);
+        if ($entry->reverses !== null || $entry->reversedBy() !== null) {
+            return [];
         }
 
-        return $flow;
+        $unlinked = false;
+        $warnings = [];
+        foreach ($entry->lines() as $line) {
+            $account = $this->accounts->byId($line->accountId);
+            if ($account === null) {
+                continue;
+            }
+            if ($account->subtype === 'ar' || $account->subtype === 'ap') {
+                return [];
+            }
+            $unlinked = $unlinked || ($account->type === AccountType::Liability && $account->subtype === null);
+            if ($account->type !== AccountType::Revenue && $account->type !== AccountType::Expense) {
+                continue;
+            }
+            $leaf = $mapping?->leafFor($account->number->value);
+            if ($leaf !== null && $leaf['includeNonCash']) {
+                continue;
+            }
+            $warnings[] = [
+                'reason' => 'no_open_item',
+                'sequenceNumber' => $entry->sequenceNumber,
+                'entryDate' => $entry->entryDate->iso,
+                'account' => $account->number->value,
+                'side' => $line->side->value,
+                'money' => $line->money->jsonSerialize(),
+            ];
+        }
+
+        return $unlinked ? $warnings : [];
     }
 
     /**
@@ -307,61 +324,6 @@ final readonly class CashBasisProjection
         return ($month === 12 && $day >= 22) || ($month === 1 && $day <= 10);
     }
 
-    /**
-     * R1: source lines of the payment — on open-item settlement the lines of the
-     * origin voucher, proportional to the settlement ratio; otherwise its own.
-     *
-     * @return list<array{line: EntryLine, ratio: BigDecimal}>
-     */
-    private function sourceLines(JournalEntry $entry): array
-    {
-        $sourced = [];
-
-        foreach ($this->openItems->all() as $item) {
-            foreach ($item->settlements() as $settlement) {
-                if (!$settlement->entryId->equals($entry->id)) {
-                    continue;
-                }
-
-                $origin = $this->journal->byId($item->originEntryId);
-                if ($origin === null || $item->money->isZero()) {
-                    continue;
-                }
-
-                $ratio = BigDecimal::of($settlement->money->amountAsString())
-                    ->dividedBy(BigDecimal::of($item->money->amountAsString()), 10, RoundingMode::HalfUp);
-
-                foreach ($origin->lines() as $line) {
-                    $sourced[] = ['line' => $line, 'ratio' => $ratio];
-                }
-            }
-        }
-
-        if ($sourced !== []) {
-            return $sourced;
-        }
-
-        $one = BigDecimal::one();
-        foreach ($entry->lines() as $line) {
-            $sourced[] = ['line' => $line, 'ratio' => $one];
-        }
-
-        return $sourced;
-    }
-
-    private function proportional(Money $amount, BigDecimal $ratio): Money
-    {
-        if ($ratio->compareTo(BigDecimal::one()) === 0) {
-            return $amount->abs();
-        }
-
-        return Money::fromCalculation(
-            BigDecimal::of($amount->abs()->amountAsString())->multipliedBy($ratio),
-            $this->baseCurrency,
-        );
-    }
-
-    /** R6: Mapping-Label, sonst Kontoname. */
     /**
      * R6: category = mapping label, otherwise the account's own name.
      *

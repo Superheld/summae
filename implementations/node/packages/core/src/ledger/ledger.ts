@@ -290,6 +290,18 @@ export class Ledger {
         );
       }
 
+      // And a payment that has settled something is what that settlement was measured against.
+      const settles = this.openItems
+        .all()
+        .find((item) => item.settlements().some((settlement) => settlement.entryId.equals(entry.id)));
+      if (settles !== undefined) {
+        throw new DomainError(
+          'E_ENTRY_HAS_OPEN_ITEMS',
+          'correct: this entry has settled an open item — correct the text, or reverse and post anew',
+          { entryId: entry.id.value, openItemId: settles.id.value },
+        );
+      }
+
       if (input.lines.length < 2) {
         throw new DomainError('E_ENTRY_TOO_FEW_LINES', 'A posting needs at least two lines');
       }
@@ -370,13 +382,13 @@ export class Ledger {
     // IMPL-008: a reversal clears the open items the reversed entry produced — but only while they
     // are untouched. Once one carries a settlement, money has actually moved, and cancelling the
     // item would drop that movement out of the open-item history while the ledger keeps it. The
-    // line SAP draws with F5308: undo the settlement first, or post a credit note.
+    // line SAP draws with F5308: take the payment back first, or post a credit note.
     const items = this.openItems.byOriginEntry(original.id);
-    const settled = items.filter((item) => item.settlements().length > 0);
+    const settled = items.filter((item) => !item.remaining().equals(item.money));
     if (settled.length > 0) {
       throw new DomainError(
         'E_ENTRY_HAS_SETTLED_ITEMS',
-        'reverse: an open item of this entry is already settled — undo the settlement or post a credit note instead',
+        'reverse: an open item of this entry is already settled — reverse the payment first, or post a credit note instead',
         { entryId: original.id.value, openItemId: settled[0]!.id.value },
       );
     }
@@ -436,6 +448,22 @@ export class Ledger {
       this.openItems.save(item);
       this.auditWriter.record(actor, 'openItem', item.id, 'cancelled', {
         cancelledBy: { from: null, to: reversal.id.value },
+      });
+    }
+
+    // The same the other way round: the reversed entry was a payment (a direct debit returned by the
+    // bank). What it had settled is open again. The settlement stays on record and gets a counterpart,
+    // so the item shows both that it was paid and that it no longer is (IMPL-074).
+    for (const item of this.openItems.all()) {
+      const undone = item.settlements().filter((s) => s.cause === 'payment' && s.entryId.equals(original.id));
+      if (undone.length === 0) continue;
+      const before = item.remaining().amountAsString();
+      for (const settlement of undone) {
+        item.settle(new Settlement(reversal.id, settlement.money.negate(), entryDate, null, null, 'payment_reversed'));
+      }
+      this.openItems.save(item);
+      this.auditWriter.record(actor, 'openItem', item.id, 'reopened', {
+        remaining: { from: before, to: item.remaining().amountAsString() },
       });
     }
 

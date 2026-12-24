@@ -78,7 +78,7 @@ inline) and are green in **PHP and Node** (`--strict`, byte-identical double run
 | de-konten · 4040 small business §19 | F-TAX-004 / SF-11 | `de-kleinunternehmer` |
 | de-konten · 1900/3900 accruals/deferrals | HGB §266 | `de-jahresgang-current` |
 | mappings · de-bilanz §266 + de-guv §275 | F-CORE-015 / SF-10 | `de-bilanz-guv`, `de-jahresgang-current` |
-| mappings · de-euer (Anlage EÜR §4 Abs. 3) | F-CORE-008/010 / SF-08 | `de-euer` |
+| mappings · de-euer (Anlage EÜR §4 Abs. 3) | F-CORE-008/010 / SF-08 | `de-euer`, `de-euer-anzahlung` |
 | depreciation + assetAccounts | F-AST-001/002/003 / SF-05 | `de-afa-lauf`, `de-jahresgang-current` |
 | policy · perVoucher/scale 2 | Determinism | `de-pack-resolves-current`; mechanism `conformance-xx` |
 | **Integration** (balance sheet + journal correct at all times) | F-CORE-016 / SF-10 | `de-jahresgang-current` |

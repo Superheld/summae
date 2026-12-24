@@ -16,9 +16,9 @@ Fehler sind Vertragsbestandteil: gleicher Verstoß → gleicher Code in allen Im
 | `E_ENTRY_TOO_FEW_LINES` | < 2 Positionen | post-malformed |
 | `E_ENTRY_INVALID_AMOUNT` | Betrag ≤ 0, falsches Format oder Fremdwährung ≠ Mandantenwährung (v1) | post-malformed |
 | `E_ENTRY_FINALIZED` | Korrekturversuch nach Festschreibung (F-CORE-002) | finalize-reverse-period |
-| `E_ENTRY_ALREADY_REVERSED` | Doppelstorno | finalize-reverse-period |
+| `E_ENTRY_ALREADY_REVERSED` | Doppelstorno; Ausgleich mit einer stornierten Buchung oder mit einem Storno (0.11/IMPL-074) | finalize-reverse-period, reverse-payment-reopens-item |
 | `E_ENTRY_UNKNOWN` | entryId existiert nicht | post-malformed |
-| `E_ENTRY_HAS_OPEN_ITEMS` | Zeilen-Korrektur an einer Buchung, aus der offene Posten entstanden sind (v0.6) | correct-open-items |
+| `E_ENTRY_HAS_OPEN_ITEMS` | Zeilen-Korrektur an einer Buchung, aus der offene Posten entstanden sind (v0.6) oder die welche ausgeglichen hat (0.11) | correct-open-items, reverse-payment-reopens-item |
 | `E_ENTRY_HAS_SETTLED_ITEMS` | Storno einer Buchung, deren offener Posten bereits (teil-)ausgeglichen ist (v0.6/IMPL-008) | reverse-settled-item |
 
 **Storno und offene Posten (IMPL-008, v0.6).** `reverse` gleicht die offenen Posten der stornierten
@@ -36,6 +36,10 @@ eigenem Datum — also genau so, wie §17 Abs. 1 UStG es verlangt („in dem Bes
 dem die Änderung eingetreten ist"). Bei Ist-Versteuerung zählt ein `cancellation`-Ausgleich
 **nicht** als Vereinnahmung: die USt-VA überspringt ihn, sonst erklärte ein Storno Steuer für
 Geld, das nie geflossen ist.
+
+**„Den Ausgleich zurücknehmen" (IMPL-074).** Der Weg dorthin ist das Storno der *Zahlung*: es öffnet
+alles wieder, was sie ausgeglichen hatte (`cause: "payment_reversed"`, negativer Betrag). Bis 0.19
+verwies diese Meldung auf einen Schritt, den es nicht gab.
 
 ## E_PERIOD / E_FISCALYEAR
 

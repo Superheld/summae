@@ -329,6 +329,19 @@ final readonly class Ledger
                 );
             }
 
+            // And a payment that has settled something is what that settlement was measured against.
+            foreach ($this->openItems->all() as $item) {
+                foreach ($item->settlements() as $settlement) {
+                    if ($settlement->entryId->equals($entry->id)) {
+                        throw new DomainError(
+                            'E_ENTRY_HAS_OPEN_ITEMS',
+                            'correct: this entry has settled an open item — correct the text, or reverse and post anew',
+                            ['entryId' => $entry->id->value, 'openItemId' => $item->id->value],
+                        );
+                    }
+                }
+            }
+
             /** @var list<array{account: string, side: Side, money: Money, dimensions: list<DimensionValue>, taxTag: array<string, mixed>|null}> $parsed */
             $parsed = [];
             if (count($input['lines']) < 2) {
@@ -442,13 +455,13 @@ final readonly class Ledger
         // IMPL-008: a reversal clears the open items the reversed entry produced — but only while they
         // are untouched. Once one carries a settlement, money has actually moved, and cancelling the
         // item would drop that movement out of the open-item history while the ledger keeps it. The
-        // line SAP draws with F5308: undo the settlement first, or post a credit note.
+        // line SAP draws with F5308: take the payment back first, or post a credit note.
         $items = $this->openItems->byOriginEntry($original->id);
         foreach ($items as $item) {
-            if ($item->settlements() !== []) {
+            if (!$item->remaining()->equals($item->money)) {
                 throw new DomainError(
                     'E_ENTRY_HAS_SETTLED_ITEMS',
-                    'reverse: an open item of this entry is already settled — undo the settlement or post a credit note instead',
+                    'reverse: an open item of this entry is already settled — reverse the payment first, or post a credit note instead',
                     ['entryId' => $original->id->value, 'openItemId' => $item->id->value],
                 );
             }
@@ -519,6 +532,35 @@ final readonly class Ledger
             $this->openItems->save($item);
             $this->auditWriter->record($actor, 'openItem', $item->id, 'cancelled', [
                 'cancelledBy' => ['from' => null, 'to' => $reversal->id->value],
+            ]);
+        }
+
+        // The same the other way round: the reversed entry was a payment (a direct debit returned by
+        // the bank). What it had settled is open again. The settlement stays on record and gets a
+        // counterpart, so the item shows both that it was paid and that it no longer is (IMPL-074).
+        foreach ($this->openItems->all() as $item) {
+            $undone = array_filter(
+                $item->settlements(),
+                static fn (Settlement $s): bool => $s->cause === SettlementCause::Payment && $s->entryId->equals($original->id),
+            );
+            if ($undone === []) {
+                continue;
+            }
+
+            $before = $item->remaining()->amountAsString();
+            foreach ($undone as $settlement) {
+                $item->settle(new Settlement(
+                    $reversal->id,
+                    $settlement->money->negate(),
+                    $entryDate,
+                    null,
+                    null,
+                    SettlementCause::PaymentReversed,
+                ));
+            }
+            $this->openItems->save($item);
+            $this->auditWriter->record($actor, 'openItem', $item->id, 'reopened', [
+                'remaining' => ['from' => $before, 'to' => $item->remaining()->amountAsString()],
             ]);
         }
 

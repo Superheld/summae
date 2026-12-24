@@ -1,0 +1,446 @@
+{
+  "fixture": "reverse-payment-reopens-item",
+  "description": "A payment that is reversed (a direct debit the bank returned) opens again what it had settled. The item used to stay settled: the ledger carried the receivable, the list of open items did not, and nothing could undo the settlement, although the refusal to reverse a settled invoice told the caller to do just that. The settlement stays on record and gets a counterpart with a negative amount (`cause: payment_reversed`).",
+  "covers": [
+    "F-CORE-003",
+    "F-CORE-004"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "Fixture",
+      "baseCurrency": "EUR",
+      "taxProfile": {
+        "taxationMethod": "accrual"
+      }
+    },
+    "accounts": [
+      {
+        "number": "1200",
+        "name": "1200",
+        "type": "asset",
+        "subtype": "bank"
+      },
+      {
+        "number": "1400",
+        "name": "1400",
+        "type": "asset",
+        "subtype": "ar"
+      },
+      {
+        "number": "1600",
+        "name": "1600",
+        "type": "liability",
+        "subtype": "ap"
+      },
+      {
+        "number": "1576",
+        "name": "1576",
+        "type": "asset",
+        "subtype": "tax_in"
+      },
+      {
+        "number": "1776",
+        "name": "1776",
+        "type": "liability",
+        "subtype": "tax_out"
+      },
+      {
+        "number": "1800",
+        "name": "1800",
+        "type": "equity",
+        "subtype": "private"
+      },
+      {
+        "number": "1740",
+        "name": "1740",
+        "type": "liability"
+      },
+      {
+        "number": "8030",
+        "name": "8030",
+        "type": "revenue"
+      }
+    ],
+    "fiscalYears": [
+      {
+        "year": 2026,
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      }
+    ],
+    "vouchers": [
+      {
+        "id": "$V1",
+        "voucherNumber": "B1",
+        "voucherDate": "2026-02-01"
+      },
+      {
+        "id": "$V2",
+        "voucherNumber": "B2",
+        "voucherDate": "2026-02-10"
+      },
+      {
+        "id": "$V3",
+        "voucherNumber": "B3",
+        "voucherDate": "2026-03-01"
+      }
+    ],
+    "taxCodes": [
+      {
+        "code": "OUT",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "taxAccount": "1776",
+            "reportingKey": "81"
+          }
+        ]
+      },
+      {
+        "code": "IN",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "taxAccount": "1576",
+            "reportingKey": "66"
+          }
+        ]
+      },
+      {
+        "code": "RC",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "mechanism": "reverse_charge",
+            "taxAccount": "1776",
+            "reportingKey": "47",
+            "inputTaxAccount": "1576",
+            "inputReportingKey": "67",
+            "baseReportingKey": "46"
+          }
+        ]
+      }
+    ]
+  },
+  "steps": [
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-02-01",
+        "voucherId": "$V1",
+        "text": "invoice",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8030",
+            "side": "credit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E1",
+          "openItemsCreated": [
+            {
+              "id": "$O1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-02-10",
+        "voucherId": "$V2",
+        "text": "direct debit",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1400",
+            "side": "credit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E2"
+        }
+      }
+    },
+    {
+      "op": "settle",
+      "input": {
+        "entryId": "$E2",
+        "allocations": [
+          {
+            "openItemId": "$O1",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "op": "correct",
+      "input": {
+        "entryId": "$E2",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "90.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1400",
+            "side": "credit",
+            "money": {
+              "amount": "90.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "error": "E_ENTRY_HAS_OPEN_ITEMS",
+        "comment": "The settlement was measured against these lines"
+      }
+    },
+    {
+      "op": "reverse",
+      "input": {
+        "entryId": "$E2",
+        "entryDate": "2026-02-14",
+        "text": "reversal"
+      },
+      "expect": {
+        "result": {
+          "id": "$R1"
+        }
+      }
+    },
+    {
+      "op": "settle",
+      "input": {
+        "entryId": "$E2",
+        "allocations": [
+          {
+            "openItemId": "$O1",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "error": "E_ENTRY_ALREADY_REVERSED"
+      }
+    },
+    {
+      "op": "settle",
+      "input": {
+        "entryId": "$R1",
+        "allocations": [
+          {
+            "openItemId": "$O1",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "error": "E_ENTRY_ALREADY_REVERSED"
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-03-01",
+        "voucherId": "$V3",
+        "text": "paid by transfer, in part",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "60.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1400",
+            "side": "credit",
+            "money": {
+              "amount": "60.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E3"
+        }
+      }
+    },
+    {
+      "op": "settle",
+      "input": {
+        "entryId": "$E3",
+        "allocations": [
+          {
+            "openItemId": "$O1",
+            "money": {
+              "amount": "60.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "op": "reverse",
+      "input": {
+        "entryId": "$E3",
+        "entryDate": "2026-03-02",
+        "text": "reversal"
+      },
+      "expect": {
+        "result": {
+          "id": "$R2"
+        }
+      }
+    },
+    {
+      "op": "reverse",
+      "input": {
+        "entryId": "$E1",
+        "entryDate": "2026-03-05",
+        "text": "and the invoice itself"
+      },
+      "expect": {
+        "result": {
+          "comment": "With both payments taken back nothing is settled any more, so the invoice can be reversed"
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "openItems",
+      "params": {
+        "asOf": "2026-02-12",
+        "kind": "receivable"
+      },
+      "expect": {
+        "items": []
+      }
+    },
+    {
+      "name": "openItems",
+      "params": {
+        "asOf": "2026-02-28",
+        "kind": "receivable"
+      },
+      "expect": {
+        "items": [
+          {
+            "remaining": {
+              "amount": "100.00",
+              "currency": "EUR"
+            },
+            "status": "open"
+          }
+        ]
+      }
+    },
+    {
+      "name": "openItems",
+      "params": {
+        "asOf": "2026-03-01",
+        "kind": "receivable"
+      },
+      "expect": {
+        "items": [
+          {
+            "remaining": {
+              "amount": "40.00",
+              "currency": "EUR"
+            },
+            "status": "partially_settled"
+          }
+        ]
+      }
+    },
+    {
+      "name": "openItems",
+      "params": {
+        "asOf": "2026-03-03",
+        "kind": "receivable"
+      },
+      "expect": {
+        "items": [
+          {
+            "remaining": {
+              "amount": "100.00",
+              "currency": "EUR"
+            },
+            "status": "open"
+          }
+        ]
+      }
+    },
+    {
+      "name": "openItems",
+      "params": {
+        "asOf": "2026-03-31",
+        "kind": "receivable"
+      },
+      "expect": {
+        "items": []
+      }
+    }
+  ]
+}

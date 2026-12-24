@@ -55,6 +55,14 @@ final readonly class SettlementService
     {
         $actor = $this->audit->actorOf($input);
         $entry = Lookups::requireEntry($this->journal, $input['entryId'] ?? null);
+        // A payment that was taken back pays nothing, and neither does the entry that took it back.
+        if ($entry->reversedBy() !== null || $entry->reverses !== null) {
+            throw new DomainError(
+                'E_ENTRY_ALREADY_REVERSED',
+                'settle: this entry is reversed, or is a reversal itself',
+                ['entryId' => $entry->id->value],
+            );
+        }
 
         $allocations = is_array($input['allocations'] ?? null) ? array_values($input['allocations']) : [];
         if ($allocations === []) {

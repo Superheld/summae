@@ -48,6 +48,23 @@ to be corrected. Exported as `journalEntry.taxPeriod`, and as a column of the Z3
 - **A small business books the tax it owes itself** (IMPL-067): under reverse charge it was missing
   altogether. It counts as cost, because it cannot be deducted.
 
+### What counts as paid
+
+**`cashBasisReport` was wrong for everything beyond a plain payment** (IMPL-073). Reversed and refunded
+amounts were added instead of subtracted, reverse-charge tax counted as an expense twice, sales paid in
+parts counted more than once, and expenses paid from the owner's private account were missing. **Check
+statements you have already used** if your books contain such entries; the books themselves are right.
+
+- One rule now says when an entry is paid, for the statement and for the cash-basis `vatReturn`.
+- `gapWarnings` also names income and expense the statement cannot contain (`reason: "no_open_item"`),
+  such as wages posted against a liability account.
+- Pack `de`: an advance received counts in the year it arrives.
+
+**Reversing a payment opens the settled items again** (IMPL-074), as after a returned direct debit. They
+used to stay settled, and the receivables account and `openItems` disagreed from then on. Settlements can
+now carry `cause: "payment_reversed"` with a negative amount. Payments you reversed earlier are not
+repaired; compare `openItems` with the account balance.
+
 ### Fixed
 
 - **The DATEV batch put lines on the wrong side** (IMPL-070). An entry with two debits and one credit was

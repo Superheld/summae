@@ -28,7 +28,7 @@ Widerspruch: sie **addieren** sich, anders als `policy`, von dem es genau eines 
 | `tax` | `de-ust` | 2026.5 |
 | `mapping` | `de-bilanz` | 2026.5 |
 | `mapping` | `de-guv` | 2026.3 |
-| `mapping` | `de-euer` | 2026.7 |
+| `mapping` | `de-euer` | 2026.8 |
 | `depreciation` | `de-afa` | 2026.7 |
 | `assetAccounts` | `de-assets` | 2026.2 |
 | `policy` | `de-policy` | 2026.1 |

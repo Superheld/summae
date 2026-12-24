@@ -507,6 +507,33 @@ trait OperationRecipes
                 $ops->execute('reverse', ['entryId' => $invoiceId, 'entryDate' => '2026-01-26', 'text' => 'Storno']);
 
                 return;
+            case 'reversePayment':
+                // And `openItem/reopened`: the reversed entry was the payment.
+                $voucherId = $this->seed($ops);
+                $ops->execute('createAccount', ['number' => '1400', 'name' => 'Forderungen', 'type' => 'asset', 'subtype' => 'ar']);
+                $ops->execute('createAccount', ['number' => '8400', 'name' => 'Erlöse', 'type' => 'revenue']);
+                $money = ['amount' => '119.00', 'currency' => 'EUR'];
+                $post = static function (string $debit, string $credit) use ($ops, $voucherId, $money): array {
+                    return $ops->execute('post', [
+                        'entryDate' => '2026-01-20',
+                        'voucherId' => $voucherId,
+                        'text' => 'x',
+                        'lines' => [
+                            ['account' => $debit, 'side' => 'debit', 'money' => $money],
+                            ['account' => $credit, 'side' => 'credit', 'money' => $money],
+                        ],
+                    ]);
+                };
+                $items = $post('1400', '8400')['openItemsCreated'] ?? null;
+                self::assertIsArray($items);
+                $item = $items[0] ?? null;
+                self::assertIsArray($item);
+                $payment = $post('1200', '1400')['id'] ?? null;
+                self::assertIsString($payment);
+                $ops->execute('settle', ['entryId' => $payment, 'allocations' => [['openItemId' => $item['id'] ?? null, 'money' => $money]]]);
+                $ops->execute('reverse', ['entryId' => $payment, 'entryDate' => '2026-01-26', 'text' => 'Rücklastschrift']);
+
+                return;
             case 'reopenSettledProvision':
                 // Likewise `provision/reopened`: what `remeasureProvision` records on a provision
                 // already settled.

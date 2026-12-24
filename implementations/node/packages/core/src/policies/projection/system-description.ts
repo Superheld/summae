@@ -136,7 +136,7 @@ export const AUDITED_EVENTS: ReadonlyArray<{ objectType: string; actions: readon
   { objectType: 'journalEntry', actions: ['created', 'corrected', 'finalized', 'reversed'] },
   { objectType: 'voucher', actions: ['created'] },
   { objectType: 'account', actions: ['created', 'locked', 'unlocked'] },
-  { objectType: 'openItem', actions: ['settled', 'cancelled'] },
+  { objectType: 'openItem', actions: ['settled', 'cancelled', 'reopened'] },
   { objectType: 'partner', actions: ['created', 'updated', 'deactivated', 'reactivated', 'erased'] },
   { objectType: 'fiscalYear', actions: ['created', 'closed'] },
   { objectType: 'period', actions: ['closed', 'reopened'] },

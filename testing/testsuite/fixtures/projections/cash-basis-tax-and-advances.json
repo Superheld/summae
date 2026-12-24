@@ -1,0 +1,548 @@
+{
+  "fixture": "cash-basis-tax-and-advances",
+  "description": "VAT and advances in a cash-basis statement. Reverse charge: the tax is owed and deducted at once, so it stands on both sides and does not move the result; it used to be counted as an expense twice. A sale given back takes its tax with it. A liability account the category mapping names (advances received) is income when the money arrives, and the final invoice then adds only the rest once it is paid (here it is not). An untagged line on the tax account is what went to the tax office.",
+  "covers": [
+    "F-CORE-008",
+    "F-TAX-006",
+    "F-TAX-009"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "Fixture",
+      "baseCurrency": "EUR",
+      "taxProfile": {
+        "taxationMethod": "accrual"
+      }
+    },
+    "accounts": [
+      {
+        "number": "1200",
+        "name": "1200",
+        "type": "asset",
+        "subtype": "bank"
+      },
+      {
+        "number": "1400",
+        "name": "1400",
+        "type": "asset",
+        "subtype": "ar"
+      },
+      {
+        "number": "1600",
+        "name": "1600",
+        "type": "liability",
+        "subtype": "ap"
+      },
+      {
+        "number": "1576",
+        "name": "1576",
+        "type": "asset",
+        "subtype": "tax_in"
+      },
+      {
+        "number": "1776",
+        "name": "1776",
+        "type": "liability",
+        "subtype": "tax_out"
+      },
+      {
+        "number": "1800",
+        "name": "1800",
+        "type": "equity",
+        "subtype": "private"
+      },
+      {
+        "number": "1740",
+        "name": "1740",
+        "type": "liability"
+      },
+      {
+        "number": "6010",
+        "name": "6010",
+        "type": "expense"
+      },
+      {
+        "number": "8030",
+        "name": "8030",
+        "type": "revenue"
+      },
+      {
+        "number": "8050",
+        "name": "8050",
+        "type": "revenue"
+      },
+      {
+        "number": "1710",
+        "name": "1710",
+        "type": "liability"
+      }
+    ],
+    "fiscalYears": [
+      {
+        "year": 2026,
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      }
+    ],
+    "vouchers": [
+      {
+        "id": "$V1",
+        "voucherNumber": "B1",
+        "voucherDate": "2026-02-02"
+      },
+      {
+        "id": "$V2",
+        "voucherNumber": "B2",
+        "voucherDate": "2026-02-10"
+      },
+      {
+        "id": "$V3",
+        "voucherNumber": "B3",
+        "voucherDate": "2026-03-10"
+      },
+      {
+        "id": "$V4",
+        "voucherNumber": "B4",
+        "voucherDate": "2026-04-10"
+      }
+    ],
+    "taxCodes": [
+      {
+        "code": "OUT",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "taxAccount": "1776",
+            "reportingKey": "81"
+          }
+        ]
+      },
+      {
+        "code": "IN",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "taxAccount": "1576",
+            "reportingKey": "66"
+          }
+        ]
+      },
+      {
+        "code": "RC",
+        "versions": [
+          {
+            "validFrom": "2024-01-01",
+            "validTo": null,
+            "rate": "19.00",
+            "mechanism": "reverse_charge",
+            "taxAccount": "1776",
+            "reportingKey": "47",
+            "inputTaxAccount": "1576",
+            "inputReportingKey": "67",
+            "baseReportingKey": "46"
+          }
+        ]
+      }
+    ],
+    "ruleModules": {
+      "mappings": [
+        {
+          "id": "cb",
+          "kind": "cash-basis-categories",
+          "version": "1",
+          "positions": [
+            {
+              "key": "I",
+              "label": "Income",
+              "accounts": [
+                {
+                  "numbers": [
+                    "8030",
+                    "8050",
+                    "1710"
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "T",
+              "label": "VAT",
+              "accounts": [
+                {
+                  "numbers": [
+                    "1776"
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "X",
+              "label": "Services",
+              "accounts": [
+                {
+                  "numbers": [
+                    "6010"
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "V",
+              "label": "Input VAT",
+              "accounts": [
+                {
+                  "numbers": [
+                    "1576"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "reverse charge invoice",
+          "voucherDate": "2026-02-01"
+        },
+        "entryDate": "2026-02-01",
+        "text": "reverse charge invoice",
+        "taxCode": "RC",
+        "direction": "input",
+        "counterAccount": "1600",
+        "netLines": [
+          {
+            "account": "6010",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "openItemsCreated": [
+            {
+              "id": "$O1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-02-02",
+        "voucherId": "$V1",
+        "text": "paid",
+        "lines": [
+          {
+            "account": "1600",
+            "side": "debit",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1200",
+            "side": "credit",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E1"
+        }
+      }
+    },
+    {
+      "op": "settle",
+      "input": {
+        "entryId": "$E1",
+        "allocations": [
+          {
+            "openItemId": "$O1",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "cash sale",
+          "voucherDate": "2026-02-03"
+        },
+        "entryDate": "2026-02-03",
+        "text": "cash sale",
+        "taxCode": "OUT",
+        "direction": "output",
+        "counterAccount": "1200",
+        "netLines": [
+          {
+            "account": "8030",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "given back",
+          "voucherDate": "2026-02-04"
+        },
+        "entryDate": "2026-02-04",
+        "text": "given back",
+        "taxCode": "OUT",
+        "direction": "output",
+        "counterAccount": "1200",
+        "netLines": [
+          {
+            "account": "8030",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "reduction": true
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-02-10",
+        "voucherId": "$V2",
+        "text": "advance received",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "119.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1710",
+            "side": "credit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1776",
+            "side": "credit",
+            "money": {
+              "amount": "19.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "OUT",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "100.00",
+                "currency": "EUR"
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E2"
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-03-10",
+        "voucherId": "$V3",
+        "text": "final invoice",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "1071.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1710",
+            "side": "debit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1776",
+            "side": "debit",
+            "money": {
+              "amount": "19.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "OUT",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "-100.00",
+                "currency": "EUR"
+              }
+            }
+          },
+          {
+            "account": "8050",
+            "side": "credit",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "OUT",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "1000.00",
+                "currency": "EUR"
+              }
+            }
+          },
+          {
+            "account": "1776",
+            "side": "credit",
+            "money": {
+              "amount": "190.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "OUT",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "1000.00",
+                "currency": "EUR"
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E3",
+          "openItemsCreated": [
+            {
+              "id": "$O2"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "entryDate": "2026-04-10",
+        "voucherId": "$V4",
+        "text": "to the tax office",
+        "lines": [
+          {
+            "account": "1776",
+            "side": "debit",
+            "money": {
+              "amount": "19.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1200",
+            "side": "credit",
+            "money": {
+              "amount": "19.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E4"
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "cashBasisReport",
+      "params": {
+        "year": 2026,
+        "mapping": "cb"
+      },
+      "expect": {
+        "income": [
+          {
+            "category": "Income",
+            "amount": "100.00"
+          },
+          {
+            "category": "VAT",
+            "amount": "209.00"
+          }
+        ],
+        "expenses": [
+          {
+            "category": "Input VAT",
+            "amount": "190.00"
+          },
+          {
+            "category": "Services",
+            "amount": "1000.00"
+          },
+          {
+            "category": "VAT",
+            "amount": "19.00"
+          }
+        ],
+        "surplus": "-900.00",
+        "gapWarnings": []
+      }
+    }
+  ]
+}
