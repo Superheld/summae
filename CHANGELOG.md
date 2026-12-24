@@ -10,7 +10,7 @@ versioning per SemVer (0.x: minor may break).
 > should describe what was released. The mapping lives at the top of
 > [`docs/FINDINGS-OPEN.md`](docs/FINDINGS-OPEN.md).
 
-## Unreleased
+## 0.19.0 — 2026-12-24
 
 ### An operation is all or nothing (IMPL-049, F-CORE-057)
 
