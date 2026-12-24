@@ -13,9 +13,9 @@
 
 ## Projektionsregeln
 
-- **R1 Zahlungswirksamkeit:** EÜR-relevant sind Buchungen, die ein Geldkonto berühren. Bei OP-Ausgleich (Zahlung auf Forderung/Verbindlichkeit) werden die Kategorien **über den OP-Link aus dem Ursprungsbeleg** geholt (Zahlung → Rechnung → Erlöskonto). ⚠️ Härteste Anforderung der Projektion: ohne saubere OP-Verknüpfung keine EÜR-Kategorie.
+- **R1 Zahlungswirksamkeit:** EÜR-relevant sind Buchungen, die ein Geldkonto berühren. Bei OP-Ausgleich (Zahlung auf Forderung/Verbindlichkeit) werden die Kategorien **über den OP-Link aus dem Ursprungsbeleg** geholt (Zahlung → Rechnung → Erlöskonto). ⚠️ Härteste Anforderung der Projektion: ohne saubere OP-Verknüpfung keine EÜR-Kategorie. **Präzisiert 2026-12-24 (IMPL-073):** Geldkonto ist auch das Privatkonto (vom Inhaber bezahlt ist bezahlt), und die Verrechnung einer Forderung mit einer Verbindlichkeit zählt als Zahlung beider. Beträge tragen ihr Vorzeichen: Storno und Erstattung mindern. Fehlt die Verknüpfung, nennt `gapWarnings` die Buchung (`no_open_item`).
 - **R2 10-Tage-Regel:** Wiederkehrende Zahlung, **gezahlt UND fällig** im Fenster 22.12.–10.01. → Jahr der wirtschaftlichen Zugehörigkeit. Fälligkeit außerhalb (z. B. Dauerfristverlängerung, BFH 13.12.2022) → keine Umqualifizierung. Benötigte Buchungs-Metadaten: `recurring`, `due`, `economic_year`.
-- **R3 USt erfolgswirksam:** USt-/Vorsteuer-Positionen zählen beim Zahlungsfluss als Einnahme/Ausgabe (in der Doppik-Sicht bleiben sie erfolgsneutral — dieselben Buchungen, zwei korrekte Sichten).
+- **R3 USt erfolgswirksam:** USt-/Vorsteuer-Positionen zählen beim Zahlungsfluss als Einnahme/Ausgabe (in der Doppik-Sicht bleiben sie erfolgsneutral — dieselben Buchungen, zwei korrekte Sichten). Bei Reverse Charge stehen beide Hälften auf beiden Seiten und heben sich auf.
 - **R4 Anlagen:** Zahlung aufs Anlagekonto ist nicht abziehbar; die (nicht zahlungswirksame!) AfA-Buchung zählt als Betriebsausgabe ihres Buchungsjahres. GWG via Sofortabschreibungskonto.
 - **R5 Erfolgsneutrale Zahlungen:** Darlehen (nur Zins zählt), Privat, durchlaufende Posten → keine Einnahme/Ausgabe.
 - **R6 Kategorien-Mapping:** Konto → Anlage-EÜR-Zeile ist Regelmodul-Inhalt (hier vereinfacht: Kontoname).

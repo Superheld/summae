@@ -9,14 +9,17 @@ namespace Summae\Core\Substrate;
  * field is absent; `Cancellation` arises only from `reverse` and means the item is done because its
  * origin entry was reversed — no money moved. Without the distinction a reversal is indistinguishable
  * from a payment, and cash-basis VAT would declare tax for money that never arrived.
+ * `PaymentReversed` is the counterpart of a payment that was reversed itself, with a negative amount:
+ * the item is open again (IMPL-074).
  */
 enum SettlementCause: string
 {
     case Payment = 'payment';
     case Cancellation = 'cancellation';
+    case PaymentReversed = 'payment_reversed';
 
     public static function parse(mixed $value): self
     {
-        return $value === 'cancellation' ? self::Cancellation : self::Payment;
+        return (is_string($value) ? self::tryFrom($value) : null) ?? self::Payment;
     }
 }

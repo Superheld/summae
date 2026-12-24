@@ -47,6 +47,12 @@ export class SettlementService {
   settle(input: Record<string, unknown>): OpenItem[] {
     const actor = this.audit.actorOf(input);
     const entry = requireEntry(this.journal, input.entryId);
+    // A payment that was taken back pays nothing, and neither does the entry that took it back.
+    if (entry.reversedBy() !== null || entry.reverses !== null) {
+      throw new DomainError('E_ENTRY_ALREADY_REVERSED', 'settle: this entry is reversed, or is a reversal itself', {
+        entryId: entry.id.value,
+      });
+    }
 
     const allocations = Array.isArray(input.allocations) ? input.allocations : [];
     if (allocations.length === 0) {

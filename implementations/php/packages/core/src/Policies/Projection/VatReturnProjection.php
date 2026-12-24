@@ -8,7 +8,6 @@ use Summae\Core\DomainError;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Summae\Core\Substrate\JournalEntry;
-use Summae\Core\Records\OpenItem;
 use Summae\Core\Substrate\Side;
 use Summae\Core\Policies\Expansion\Tax\TaxMechanisms;
 use Summae\Core\Port\AccountRepository;
@@ -107,56 +106,13 @@ final readonly class VatReturnProjection
         };
 
         if ($this->profile->isCashBasis()) {
-            // Settlements: proportional per payment, final remainder exact.
-            foreach ($this->openItems->all() as $item) {
-                $origin = $this->journal->byId($item->originEntryId);
-                if ($origin === null || ($asOf !== null && $origin->entryDate->isAfter($asOf))) {
+            foreach ($this->paidShares($directions, $taxDates, $asOf) as $share) {
+                if ($asOf !== null && $share['settledAt']->isAfter($asOf)) {
                     continue;
                 }
 
-                $contributions = $this->entryContributions($origin, $directions);
-                if ($contributions === []) {
-                    continue;
-                }
-
-                foreach ($this->allocateToSettlements($item, $contributions) as $share) {
-                    if ($asOf !== null && $share['settledAt']->isAfter($asOf)) {
-                        continue;
-                    }
-
-                    if (self::inPeriod($share['settledAt'], $year, $quarter, $month)) {
-                        $add($share['key'], $share['base'], $share['tax']);
-                    }
-                }
-            }
-
-            // Tagged postings without their own open item count directly.
-            foreach ($this->journal->all() as $entry) {
-                if (!self::inPeriod($taxDates->ofPayment($entry), $year, $quarter, $month)) {
-                    continue;
-                }
-
-                if ($asOf !== null && $entry->entryDate->isAfter($asOf)) {
-                    continue;
-                }
-
-                if ($this->openItems->byOriginEntry($entry->id) !== []) {
-                    continue;
-                }
-
-                // IMPL-005: this loop's premise is "no open item => the money moved at posting
-                // time" (a cash sale). A reversal has no open item of its own, but it is not a
-                // cash movement either. When the entry it reverses carries open items, its tax
-                // already follows those items' settlements above — counting it here would
-                // declare a correction for money that never moved: reversing an unpaid invoice
-                // would claim back tax that was never due. Reversals of genuinely cash-effective
-                // entries (target without open items) still count here, at their own date.
-                if ($entry->reverses !== null && $this->openItems->byOriginEntry($entry->reverses) !== []) {
-                    continue;
-                }
-
-                foreach ($this->entryContributions($entry, $directions) as $key => $contribution) {
-                    $add((string) $key, $contribution['base'], $contribution['tax']);
+                if (self::inPeriod($share['paidAt'], $year, $quarter, $month)) {
+                    $add($share['key'], $share['base'], $share['tax']);
                 }
             }
         } else {
@@ -457,75 +413,64 @@ final readonly class VatReturnProjection
     }
 
     /**
-     * Distributes the reporting-key amounts of an open-item origin across its
-     * settlements: proportional half-up, the final payment gets the remainder.
+     * Every contribution, cut into the parts that were paid (`CashEffect`): what an entry moved in
+     * money itself, at its posting, and what its open items carry, at each of their settlements. The
+     * reversal of an unpaid invoice therefore declares nothing (IMPL-005), and neither does the
+     * cancellation of its item (IMPL-008).
      *
-     * @param array<string, array{base: Money, tax: Money}> $contributions
+     * `paidAt` is the date that decides the tax period; it differs from `settledAt` for a reversal
+     * into the original's.
      *
-     * @return list<array{key: string, base: Money, tax: Money, settledAt: CalendarDate}>
+     * @param array<string, string> $directions
+     *
+     * @return list<array{key: string, base: Money, tax: Money, settledAt: CalendarDate, paidAt: CalendarDate}>
      */
-    private function allocateToSettlements(OpenItem $item, array $contributions): array
+    private function paidShares(array $directions, TaxDates $taxDates, ?CalendarDate $asOf): array
     {
+        $cashEffect = new CashEffect($this->baseCurrency, $this->accounts, $this->journal, $this->openItems);
         $shares = [];
-        /** @var array<string, array{base: Money, tax: Money}> $allocated */
-        $allocated = [];
-        $remaining = $item->money;
-        $total = BigDecimal::of($item->money->amountAsString());
 
-        foreach ($item->settlements() as $settlement) {
-            // IMPL-008: a cancellation closes the item without any money moving. Counting it here
-            // would declare cash-basis VAT for a reversed invoice that was never paid — the exact
-            // opposite of what the reversal means. Skipped before `remaining` is touched, so the
-            // proportional split of any real payments is unaffected.
-            if ($settlement->cause === SettlementCause::Cancellation) {
+        foreach ($this->journal->all() as $entry) {
+            if ($asOf !== null && $entry->entryDate->isAfter($asOf)) {
                 continue;
             }
 
-            $remaining = $remaining->subtract($settlement->money);
-            $isFinal = $remaining->isZero();
-            $ratio = BigDecimal::of($settlement->money->amountAsString());
-
-            foreach ($contributions as $key => $contribution) {
-                $allocated[$key] ??= [
-                    'base' => Money::zero($this->baseCurrency),
-                    'tax' => Money::zero($this->baseCurrency),
-                ];
-
-                if ($isFinal) {
-                    $base = $contribution['base']->subtract($allocated[$key]['base']);
-                    $tax = $contribution['tax']->subtract($allocated[$key]['tax']);
-                } else {
-                    $base = $this->proportional($contribution['base'], $ratio, $total);
-                    $tax = $this->proportional($contribution['tax'], $ratio, $total);
-                }
-
-                $allocated[$key]['base'] = $allocated[$key]['base']->add($base);
-                $allocated[$key]['tax'] = $allocated[$key]['tax']->add($tax);
-
+            $items = $this->openItems->byOriginEntry($entry->id);
+            foreach ($this->entryContributions($entry, $directions) as $key => $contribution) {
+                $base = $cashEffect->split($entry, $contribution['base']);
+                $tax = $cashEffect->split($entry, $contribution['tax']);
                 $shares[] = [
                     'key' => (string) $key,
-                    'base' => $base,
-                    'tax' => $tax,
-                    'settledAt' => $settlement->settledAt,
+                    'base' => $base[0],
+                    'tax' => $tax[0],
+                    'settledAt' => $entry->entryDate,
+                    'paidAt' => $taxDates->ofPayment($entry),
                 ];
+
+                foreach ($items as $index => $item) {
+                    $bases = $cashEffect->perSettlement($item, $base[$index + 1]);
+                    $taxes = $cashEffect->perSettlement($item, $tax[$index + 1]);
+                    foreach ($item->settlements() as $position => $settlement) {
+                        $by = $this->journal->byId($settlement->entryId);
+                        $shares[] = [
+                            'key' => (string) $key,
+                            'base' => $bases[$position],
+                            'tax' => $taxes[$position],
+                            'settledAt' => $settlement->settledAt,
+                            // A payment taken back belongs where the reversal says it does.
+                            'paidAt' => $settlement->cause === SettlementCause::PaymentReversed && $by !== null
+                                ? $taxDates->ofPayment($by)
+                                : $settlement->settledAt,
+                        ];
+                    }
+                }
             }
         }
 
-        return $shares;
-    }
-
-    private function proportional(Money $total, BigDecimal $part, BigDecimal $whole): Money
-    {
-        if ($whole->isZero()) {
-            return Money::zero($this->baseCurrency);
-        }
-
-        return Money::fromCalculation(
-            BigDecimal::of($total->amountAsString())
-                ->multipliedBy($part)
-                ->dividedBy($whole, 10, RoundingMode::HalfUp),
-            $this->baseCurrency,
-        );
+        return array_values(array_filter(
+            $shares,
+            static fn (array $share): bool => !$share['base']->isZero() || !$share['tax']->isZero(),
+        ));
     }
 
     /**

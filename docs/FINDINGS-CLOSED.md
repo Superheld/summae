@@ -56,7 +56,7 @@ status, so scanning the list no longer suggests open work that is long done. Res
 keep their original text under the resolution note: why a decision was made is worth more than
 a short file.
 
-**Highest number issued: `IMPL-072`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
+**Highest number issued: `IMPL-074`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
 reused, so this table lists open findings too — as one line with a pointer, never with their text,
 which stays in `FINDINGS-OPEN.md` until the finding is closed.
 
@@ -138,6 +138,8 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-070 the DATEV batch credited expenses | ✅ **RESOLVED 2026-12-24** — an entry with two debits and one credit was exported with one of the debits on the credit side, and reverse charge added both tax halves to the amount. The rows of an entry move every account by exactly what the entry did; fixture `datev-compound-entries` |
 | IMPL-071 an error code thrown and not catalogued | ✅ **RESOLVED 2026-12-24** — `E_TAXCODE_INVALID` stood in neither the catalogue nor the exit codes, and the guard compared only those two. It reads the sources now |
 | IMPL-072 a pack asking for banker's rounding got half-up | ✅ **RESOLVED 2026-12-24** — `halfEven` was accepted and never read. It is refused (`E_POLICY_INVALID`), and so is a manifest without a policy, on which Node crashed with a `TypeError` |
+| IMPL-073 the cash-basis statement ignored signs | ✅ **RESOLVED 2026-12-24** — a reversed expense of 100.00 counted 200.00, a refund raised what it refunded, reverse charge counted its tax as an expense twice, a sale paid in two parts counted twice, and what the owner paid privately never appeared. `CashEffect` answers what is paid when, for this statement and for the cash-basis VAT return; fixtures `cash-basis-what-is-paid`, `cash-basis-tax-and-advances`, `vat-return-cash-what-is-paid`, `de-euer-anzahlung` |
+| IMPL-074 a returned payment left its invoice settled | ✅ **RESOLVED 2026-12-24** — `reverse` on a payment did not touch the settlement, so ledger and open items parted for good, and nothing could undo a settlement although an error message asked for it. The item is open again; fixture `reverse-payment-reopens-item` |
 | IMPL-047 two persisted stores are columnar and undeclared | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
 | IMPL-048 the adapters agree on row order and stored bytes by coincidence | ✅ **RESOLVED 2026-08-30** — the order of a repository read is a contract now, stated on the ports in both languages and established in application code after hydration, never by `ORDER BY`. Nine Node reads ordered by `rowid`; three PHP reads ordered by nothing; `open_items.all()` and `assets.all()` were sorted in **neither** language's application code and agreed only because UUIDv7 is time-ordered. `RepositoryOrderContractTest` / `repository-order-contract.test.ts` make the store adversarial — every `summae_*` table emptied and re-inserted backwards, so SQLite's scan order is the exact opposite of the documented one — and thirteen reads plus the audit chain have to come back unchanged. The document columns are pinned to `text` (MySQL's native `JSON` is binary and reorders keys), guarded by recording the schema builder itself, since SQLite maps both spellings to the same column and cannot answer the question. **Pinning the type found a live Postgres defect the memo had not predicted:** the audit filter reads into the payload with `->>`, which needs a json value, so nine fixtures crashed on Postgres the moment the column stopped being one — `AuditSql` casts per row now, in the predicate, where it is visible |
 | IMPL-049 a posting is several statements and no transaction | ✅ **RESOLVED 2026-12-24** — and it did not need the crash the entry assumed: any *refused* `postVoucher` left its voucher in the books, and the corrected retry then read as a duplicate. A `UnitOfWork` port, required by `Tenant`, and `Tenant.atomically` around every dispatched operation; undo log in memory, transaction in the adapters. Proven by breaking all state-changing operations at every id they draw |
@@ -3226,3 +3228,46 @@ and nothing ever read the field. A pack that promised one rounding was calculate
 core has one way of rounding, on purpose, so the value is refused; it is gone from the schema as well.
 No shipped pack and no fixture used it. The same reading found that a manifest without `packPolicy`
 crashed the Node resolver, where PHP refused it.
+
+## IMPL-073 — the cash-basis statement ignored signs
+
+**Found and closed 2026-12-24**, while checking what a small business sees after IMPL-067.
+
+`cashBasisReport` took `abs()` of every line and, where a payment settled an item, only the lines of the
+invoice. For one sale and one purchase, paid once and in full, that is right, and all twelve fixtures
+were of that kind. What it did otherwise:
+
+| case | reported | right |
+|---|---|---|
+| cash expense 100.00, reversed | 200.00 expense | 0.00 |
+| expense 100.00, 40.00 refunded | 140.00 | 60.00 |
+| reverse-charge invoice 1000.00, paid | 1380.00 expense | 1000.00 (tax on both sides) |
+| sale 100.00, 40.00 paid at once, rest later | 200.00 income | 100.00 |
+| payment less a fee and a discount | both missing | both counted |
+| expense paid by the owner privately | missing | counted |
+| receivable set off against a payable | missing | both counted |
+| invoice paid, credited, paid back | full amount | what is left |
+| advance received (`de`) | in the year of the final invoice | in the year it came in |
+
+The cash-basis VAT return had its own copy of the question and two of the same defects: a part paid at
+once waited for the settlement, and an invoice with two open items was declared twice.
+
+**How it was closed.** One class, `CashEffect`, says which part of an entry is realised when; the shares
+of an entry always add up to the entry. The private account counts as money. Income and expense that no
+payment can reach (posted against a liability account that opens no item, wages for instance) is named in
+`gapWarnings` instead of being left out in silence. `de-euer` 2026.8 names the account for advances.
+
+**Statements for past years change** where they contained one of these cases. The books do not.
+
+## IMPL-074 — a returned payment left its invoice settled
+
+**Found and closed 2026-12-24.** A direct debit comes back: the payment is reversed, the receivables
+account shows the claim again, and `openItems` does not, because the settlement was left alone. The cash-basis
+VAT return kept declaring the tax. Reversing the invoice was refused with "undo the settlement first",
+which no operation could do.
+
+**How it was closed.** `reverse` gives every settlement of the reversed entry a counterpart with a
+negative amount (`cause: payment_reversed`, audit event `openItem`/`reopened`). Both stay on record. A
+reversed entry can no longer settle anything, and the lines of an entry that has settled something can no
+longer be corrected. Items left settled by a reversal in earlier versions are not repaired: summae cannot
+know whether a later payment was meant for them.

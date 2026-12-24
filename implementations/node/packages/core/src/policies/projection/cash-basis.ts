@@ -1,4 +1,3 @@
-import Big from 'big.js';
 import { DomainError } from '../../domain-error.js';
 import type { Mapping } from './mapping/mapping.js';
 import type { MappingRegistry } from './mapping/mapping-registry.js';
@@ -15,6 +14,7 @@ import { Money } from '../../substrate/money.js';
 import type { Account } from '../../substrate/account.js';
 import type { EntryLine } from '../../substrate/entry-line.js';
 import type { JournalEntry } from '../../substrate/journal-entry.js';
+import { CashEffect } from './cash-effect.js';
 import { isIntegerParam } from './parameters.js';
 import { compareStrings } from '../../substrate/string-order.js';
 
@@ -22,8 +22,8 @@ const NON_PROFIT_SUBTYPES = new Set(['bank', 'cash', 'transit', 'ar', 'ap']);
 
 /**
  * Cash-basis accounting as a projection over the double-entry journal — rules R1–R7
- * (euer-projektions-beweis.md). Cash effect via money accounts, OP link on
- * settlement (proportional), 10-day rule, VAT cash-effective, R7 includeNonCash.
+ * (euer-projektions-beweis.md). What is paid when is `CashEffect`'s answer; here it gets a year
+ * (10-day rule) and a category. R7 includeNonCash.
  * Bound to the calendar year: a deviating FY → E_CASHBASIS_DEVIATING_FISCAL_YEAR.
  */
 export class CashBasisProjection {
@@ -66,64 +66,60 @@ export class CashBasisProjection {
     const expenses = new Map<string, Money>();
     // Accounts that fell back to their own name because the mapping assigns them no position.
     const gapAccounts = new Map<string, string>();
-    const addTo = (bucket: Map<string, Money>, label: string, amount: Money): void => {
-      bucket.set(label, (bucket.get(label) ?? Money.zero(this.baseCurrency)).add(amount));
+    const notPaid: Array<Record<string, unknown>> = [];
+    const cashEffect = new CashEffect(this.baseCurrency, this.accounts, this.journal, this.openItems);
+    /**
+     * `amount` is signed, debit positive. The bucket follows the account and the sign follows the
+     * side: what comes back reduces what went out (IMPL-073).
+     */
+    const add = (account: Account, line: EntryLine, amount: Money, label: string): void => {
+      const isIncome =
+        account.type === 'revenue' ||
+        // Tax on a turnover belongs to the income, also when it is given back. An untagged line on the
+        // same account is a payment to the tax office or a refund from it.
+        (account.subtype === 'tax_out' && (line.taxTag !== null || line.side === 'credit')) ||
+        (account.type === 'liability' && account.subtype !== 'tax_out');
+      const bucket = isIncome ? income : expenses;
+      const current = bucket.get(label) ?? Money.zero(this.baseCurrency);
+      bucket.set(label, isIncome ? current.subtract(amount) : current.add(amount));
     };
 
     for (const entry of this.journal.all()) {
       if (asOf !== null && entry.entryDate.isAfter(asOf)) continue;
 
-      const bankFlow = this.bankFlow(entry);
-
-      if (bankFlow.isZero()) {
-        // R7: non-cash mandatory categories (posting year).
-        if (mapping === null || entry.entryDate.year() !== year) continue;
+      // R7: categories that need no payment count when they are posted, whatever the entry moves.
+      if (mapping !== null && entry.entryDate.year() === year) {
         for (const line of entry.lines()) {
           const account = this.accounts.byId(line.accountId);
-          if (account === null) continue;
-          const leaf = mapping.leafFor(account.number.value);
-          if (leaf === null || !leaf.includeNonCash) continue;
-
-          if (account.type === 'revenue' || account.subtype === 'tax_out') {
-            const signed = line.side === 'credit' ? line.money : line.money.negate();
-            addTo(income, leaf.label, signed);
-          } else if (account.type === 'expense' || account.subtype === 'tax_in') {
-            const signed = line.side === 'debit' ? line.money : line.money.negate();
-            addTo(expenses, leaf.label, signed);
-          }
+          const leaf = account === null ? null : mapping.leafFor(account.number.value);
+          if (account === null || leaf === null || !leaf.includeNonCash) continue;
+          add(account, line, CashEffect.signed(line), leaf.label);
         }
+      }
+
+      if (!cashEffect.moves(entry)) {
+        if (entry.entryDate.year() === year) notPaid.push(...this.withoutOpenItem(entry, mapping));
         continue;
       }
 
       // R1: cash-effective — target year (R2), source possibly via OP link.
       if (this.assignYear(entry) !== year) continue;
-      const inflow = bankFlow.isPositive();
 
-      for (const sourced of this.sourceLines(entry)) {
-        const account = this.accounts.byId(sourced.line.accountId);
+      for (const { line, amount } of cashEffect.realisedBy(entry)) {
+        const account = this.accounts.byId(line.accountId);
         if (account === null || (account.subtype !== null && NON_PROFIT_SUBTYPES.has(account.subtype))) {
           continue;
         }
-        const amount = this.proportional(sourced.line.money, sourced.ratio);
-
-        if (account.subtype === 'tax_out' || account.subtype === 'tax_in') {
-          // Tax flows through the cash-basis result only where the pack's category
-          // mapping maps the tax account (and provides its label). The German EÜR maps
-          // its VAT accounts → VAT becomes income/expense; an unmapped tax account is a
-          // neutral pass-through (e.g. US sales tax). No jurisdiction text in the core.
-          const taxLeaf = mapping !== null ? mapping.leafFor(account.number.value) : null;
-          if (taxLeaf === null) continue;
-          if (account.subtype === 'tax_out') {
-            addTo(inflow ? income : expenses, taxLeaf.label, amount);
-          } else {
-            addTo(expenses, taxLeaf.label, amount);
-          }
-        } else if (account.type === 'revenue') {
-          addTo(income, this.label(mapping, account, gapAccounts), amount);
-        } else if (account.type === 'expense') {
-          addTo(expenses, this.label(mapping, account, gapAccounts), amount);
+        const leaf = mapping === null ? null : mapping.leafFor(account.number.value);
+        if (leaf?.includeNonCash === true) continue;
+        if (account.type === 'revenue' || account.type === 'expense') {
+          add(account, line, amount, this.label(mapping, account, gapAccounts));
+        } else if (leaf !== null) {
+          // R4/R5: assets, loans, private, pass-through items are neutral, unless the pack's mapping
+          // names the account. The German EÜR names its VAT accounts and advances received; US sales
+          // tax is unmapped and stays a pass-through. No jurisdiction text in the core.
+          add(account, line, amount, leaf.label);
         }
-        // R4/R5: assets, loans, private, pass-through items — neutral.
       }
     }
 
@@ -131,7 +127,8 @@ export class CashBasisProjection {
     // contributed are named, which is what a reader of THIS report needs.
     const gapWarnings = [...gapAccounts.keys()]
       .sort(compareStrings)
-      .map((account) => ({ account, assignedTo: gapAccounts.get(account)! }));
+      .map((account): Record<string, unknown> => ({ account, assignedTo: gapAccounts.get(account)! }))
+      .concat(notPaid);
 
     // The result the statement exists to produce (F-IO-003).
     //
@@ -175,15 +172,33 @@ export class CashBasisProjection {
     }
   }
 
-  private bankFlow(entry: JournalEntry): Money {
-    let flow = Money.zero(this.baseCurrency);
-    for (const line of entry.lines()) {
-      const account = this.accounts.byId(line.accountId);
-      const subtype = account?.subtype ?? null;
-      if (subtype !== 'bank' && subtype !== 'cash') continue;
-      flow = line.side === 'debit' ? flow.add(line.money) : flow.subtract(line.money);
-    }
-    return flow;
+  /**
+   * Income or expense this statement will never see. It waits for money, and what ties the money to
+   * it is an open item; against a liability account that opens none (wages payable, say) the payment
+   * is only a payment, and the expense is missing without a trace. So it is named.
+   */
+  private withoutOpenItem(entry: JournalEntry, mapping: Mapping | null): Array<Record<string, unknown>> {
+    if (entry.reverses !== null || entry.reversedBy() !== null) return [];
+    const lines = entry.lines().map((line) => ({ line, account: this.accounts.byId(line.accountId) }));
+    if (!lines.some(({ account }) => account?.type === 'liability' && account.subtype === null)) return [];
+    if (lines.some(({ account }) => account?.subtype === 'ar' || account?.subtype === 'ap')) return [];
+
+    return lines.flatMap(({ line, account }) =>
+      account !== null &&
+      (account.type === 'revenue' || account.type === 'expense') &&
+      mapping?.leafFor(account.number.value)?.includeNonCash !== true
+        ? [
+            {
+              reason: 'no_open_item',
+              sequenceNumber: entry.sequenceNumber,
+              entryDate: entry.entryDate.iso,
+              account: account.number.value,
+              side: line.side,
+              money: line.money.toJSON(),
+            },
+          ]
+        : [],
+    );
   }
 
   private assignYear(entry: JournalEntry): number {
@@ -205,31 +220,6 @@ export class CashBasisProjection {
     const month = date.month();
     const day = Number(date.iso.slice(8, 10));
     return (month === 12 && day >= 22) || (month === 1 && day <= 10);
-  }
-
-  private sourceLines(entry: JournalEntry): Array<{ line: EntryLine; ratio: Big }> {
-    const sourced: Array<{ line: EntryLine; ratio: Big }> = [];
-
-    for (const item of this.openItems.all()) {
-      for (const settlement of item.settlements()) {
-        if (!settlement.entryId.equals(entry.id)) continue;
-        const origin = this.journal.byId(item.originEntryId);
-        if (origin === null || item.money.isZero()) continue;
-        const ratio = new Big(settlement.money.amountAsString()).div(new Big(item.money.amountAsString()));
-        for (const line of origin.lines()) sourced.push({ line, ratio });
-      }
-    }
-
-    if (sourced.length > 0) return sourced;
-
-    const one = new Big(1);
-    for (const line of entry.lines()) sourced.push({ line, ratio: one });
-    return sourced;
-  }
-
-  private proportional(amount: Money, ratio: Big): Money {
-    if (ratio.eq(1)) return amount.abs();
-    return Money.fromCalculation(new Big(amount.abs().amountAsString()).times(ratio), this.baseCurrency);
   }
 
   /**

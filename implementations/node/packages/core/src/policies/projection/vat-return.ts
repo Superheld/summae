@@ -11,9 +11,9 @@ import { CalendarDate } from '../../substrate/calendar-date.js';
 import type { Currency } from '../../substrate/currency.js';
 import { Money } from '../../substrate/money.js';
 import type { JournalEntry } from '../../substrate/journal-entry.js';
-import type { OpenItem } from '../../records/open-item.js';
 import type { TaxCodeRegistry } from '../expansion/tax/tax-code-registry.js';
 import type { TaxProfile } from '../expansion/tax/tax-profile.js';
+import { CashEffect } from './cash-effect.js';
 import { integerOr } from './parameters.js';
 import { TaxDates } from './tax-dates.js';
 import { DomainError, rejectedValue } from '../../domain-error.js';
@@ -50,6 +50,8 @@ interface Share {
   base: Money;
   tax: Money;
   settledAt: CalendarDate;
+  /** The date that decides the tax period; differs from `settledAt` for a reversal into the original's. */
+  paidAt: CalendarDate;
 }
 
 /**
@@ -111,34 +113,9 @@ export class VatReturnProjection {
     };
 
     if (this.profile.isCashBasis()) {
-      for (const item of this.openItems.all()) {
-        const origin = this.journal.byId(item.originEntryId);
-        if (origin === null || (asOf !== null && origin.entryDate.isAfter(asOf))) continue;
-        const contributions = this.entryContributions(origin, directions);
-        if (contributions.size === 0) continue;
-        for (const share of this.allocateToSettlements(item, contributions)) {
-          if (asOf !== null && share.settledAt.isAfter(asOf)) continue;
-          if (inPeriod(share.settledAt, year, quarter, month)) add(share.key, share.base, share.tax);
-        }
-      }
-
-      for (const entry of this.journal.all()) {
-        if (!inPeriod(taxDates.ofPayment(entry), year, quarter, month)) continue;
-        if (asOf !== null && entry.entryDate.isAfter(asOf)) continue;
-        if (this.openItems.byOriginEntry(entry.id).length > 0) continue;
-        // IMPL-005: this loop's premise is "no open item ⇒ the money moved at posting time"
-        // (a cash sale). A reversal has no open item of its own, but it is not a cash
-        // movement either. When the entry it reverses carries open items, its tax already
-        // follows those items' settlements above — counting it here would declare a
-        // correction for money that never moved: reversing an unpaid invoice would claim
-        // back tax that was never due. Reversals of genuinely cash-effective entries
-        // (target without open items) still count here, at their own posting date.
-        if (entry.reverses !== null && this.openItems.byOriginEntry(entry.reverses).length > 0) {
-          continue;
-        }
-        for (const [key, contribution] of this.entryContributions(entry, directions)) {
-          add(key, contribution.base, contribution.tax);
-        }
+      for (const share of this.paidShares(directions, taxDates, asOf)) {
+        if (asOf !== null && share.settledAt.isAfter(asOf)) continue;
+        if (inPeriod(share.paidAt, year, quarter, month)) add(share.key, share.base, share.tax);
       }
     } else {
       for (const entry of this.journal.all()) {
@@ -376,51 +353,44 @@ export class VatReturnProjection {
     return amount === null ? null : Money.of(amount, this.baseCurrency);
   }
 
-  private allocateToSettlements(item: OpenItem, contributions: Map<string, KeyAmount>): Share[] {
+  /**
+   * Every contribution, cut into the parts that were paid (`CashEffect`): what an entry moved in money
+   * itself, at its posting, and what its open items carry, at each of their settlements. The reversal
+   * of an unpaid invoice therefore declares nothing (IMPL-005), and neither does the cancellation of
+   * its item (IMPL-008).
+   */
+  private paidShares(directions: Map<string, string>, taxDates: TaxDates, asOf: CalendarDate | null): Share[] {
+    const cashEffect = new CashEffect(this.baseCurrency, this.accounts, this.journal, this.openItems);
     const shares: Share[] = [];
-    const allocated = new Map<string, KeyAmount>();
-    let remaining = item.money;
-    const total = new Big(item.money.amountAsString());
+    const push = (share: Share): void => {
+      if (!share.base.isZero() || !share.tax.isZero()) shares.push(share);
+    };
 
-    for (const settlement of item.settlements()) {
-      // IMPL-008: a cancellation closes the item without any money moving. Counting it here would
-      // declare cash-basis VAT for a reversed invoice that was never paid — the exact opposite of
-      // what the reversal means. Skipped before `remaining` is touched, so the proportional split
-      // of any real payments is unaffected.
-      if (settlement.cause === 'cancellation') continue;
-      remaining = remaining.subtract(settlement.money);
-      const isFinal = remaining.isZero();
-      const ratio = new Big(settlement.money.amountAsString());
+    for (const entry of this.journal.all()) {
+      if (asOf !== null && entry.entryDate.isAfter(asOf)) continue;
+      const items = this.openItems.byOriginEntry(entry.id);
+      for (const [key, contribution] of this.entryContributions(entry, directions)) {
+        const base = cashEffect.split(entry, contribution.base);
+        const tax = cashEffect.split(entry, contribution.tax);
+        push({ key, base: base[0]!, tax: tax[0]!, settledAt: entry.entryDate, paidAt: taxDates.ofPayment(entry) });
 
-      for (const [key, contribution] of contributions) {
-        const current = allocated.get(key) ?? {
-          base: Money.zero(this.baseCurrency),
-          tax: Money.zero(this.baseCurrency),
-        };
-
-        let base: Money;
-        let tax: Money;
-        if (isFinal) {
-          base = contribution.base.subtract(current.base);
-          tax = contribution.tax.subtract(current.tax);
-        } else {
-          base = this.proportional(contribution.base, ratio, total);
-          tax = this.proportional(contribution.tax, ratio, total);
-        }
-
-        allocated.set(key, { base: current.base.add(base), tax: current.tax.add(tax) });
-        shares.push({ key, base, tax, settledAt: settlement.settledAt });
+        items.forEach((item, index) => {
+          const bases = cashEffect.perSettlement(item, base[index + 1]!);
+          const taxes = cashEffect.perSettlement(item, tax[index + 1]!);
+          item.settlements().forEach((settlement, position) => {
+            const by = this.journal.byId(settlement.entryId);
+            push({
+              key,
+              base: bases[position]!,
+              tax: taxes[position]!,
+              settledAt: settlement.settledAt,
+              // A payment taken back belongs where the reversal says it does.
+              paidAt: settlement.cause === 'payment_reversed' && by !== null ? taxDates.ofPayment(by) : settlement.settledAt,
+            });
+          });
+        });
       }
     }
     return shares;
   }
-
-  private proportional(total: Money, part: Big, whole: Big): Money {
-    if (whole.eq(0)) return Money.zero(this.baseCurrency);
-    return Money.fromCalculation(
-      new Big(total.amountAsString()).times(part).div(whole),
-      this.baseCurrency,
-    );
-  }
-
 }

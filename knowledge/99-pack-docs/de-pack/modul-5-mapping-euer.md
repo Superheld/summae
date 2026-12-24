@@ -1,7 +1,7 @@
 # Modul 5 — EÜR (Anlage EÜR) (`mapping`)
 
 ```
-kind: mapping · id: de-euer · version: 2026.7 · formatVersion: 0.6
+kind: mapping · id: de-euer · version: 2026.8 · formatVersion: 0.6
 contributes: ["mappings"] · dependsOn: [{kind: accounts, id: de-konten}]
 data.mapping = { id, kind: "cash-basis-categories", version, positions[] }
 ```
@@ -20,18 +20,22 @@ Buchung** — kein eigener Buchungsstil. Ordnet Konten den EÜR-Zeilen zu und st
   Zahlungsfluss (AfA-Aufwand, unentgeltliche Wertabgabe als Einnahme). Regel R7 /
   datenformat.md.
 - **transit (1300) ist EÜR-neutral** (Geldtransit/PSP-Umbuchungen) — gehört in keine Position.
+- Ein **Verbindlichkeitskonto** in einer Position zählt als Einnahme, sobald Geld darauf eingeht.
+- **Löhne** gegen `3300`–`3320` öffnen keinen offenen Posten: die Zahlung findet ihren Aufwand nicht.
+  Die EÜR nennt sie in `gapWarnings` (`no_open_item`); wer eine EÜR macht, bucht Löhne bei Zahlung oder
+  gegen ein Konto mit `subtype: ap`.
 - Selektoren `{from,to}` / `{numbers}`.
 
 ## Positionsstruktur (auf DE-Konten Modul 1)
 
 | Pos | Label im Modul | Konten |
 |---|---|---|
-| E1 | Umsatzerlöse | 4000–4019, 4020 |
+| E1 | Umsatzerlöse | 4000–4019, 4020, 3550 (erhaltene Anzahlungen: Einnahme mit dem Zufluss, § 11 Abs. 1 EStG; die Schlussrechnung nimmt sie heraus) |
 | E2 | Steuerfreie innergemeinschaftliche Lieferungen | 4030 |
 | E3 | Vereinnahmte USt | 3100–3199 |
 | E4 | Unentgeltliche Wertabgaben | 4050 · `includeNonCash` |
 | E5 | Betriebseinnahmen als Kleinunternehmer (§ 19 UStG) | 4040 |
-| E6 | Sonstige betriebliche Erträge | 4900 |
+| E6 | Erträge aus Anlagenabgang | 4900 |
 | E6a | Erträge aus Zuschreibungen (bei der Einnahmen-Überschuss-Rechnung ohne Ansatz) | 4910 |
 | E7 | Bestandsveränderungen (bei der Einnahmen-Überschuss-Rechnung ohne Ansatz) | 4100–4199 |
 | E7a | Andere aktivierte Eigenleistungen (bei der EÜR ohne Ansatz) | 4200–4299 |
@@ -48,5 +52,5 @@ Buchung** — kein eigener Buchungsstil. Ordnet Konten den EÜR-Zeilen zu und st
 
 ## Belege
 
-`euer-projektions-beweis.md` (R1–R7, 8 Fälle grün), `tax/non-cash-benefit`,
+`euer-projektions-beweis.md` (R1–R7, 8 Fälle grün), `de-euer-anzahlung`, `tax/non-cash-benefit`,
 EÜR-Metadaten `recurring`/`due`/`economicYear` + OP-Verknüpfung (Pflicht).

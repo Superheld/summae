@@ -57,11 +57,13 @@ export type OpenItemStatus = 'open' | 'partially_settled' | 'settled' | 'cancell
  * field is absent; `cancellation` arises only from `reverse` and means the item is done because its
  * origin entry was reversed — no money moved. Without the distinction a reversal is indistinguishable
  * from a payment, and cash-basis VAT would declare tax for money that never arrived.
+ * `payment_reversed` is the counterpart of a payment that was reversed itself, with a negative amount:
+ * the item is open again (IMPL-074).
  */
-export type SettlementCause = 'payment' | 'cancellation';
+export type SettlementCause = 'payment' | 'cancellation' | 'payment_reversed';
 
 export function parseSettlementCause(value: unknown): SettlementCause {
-  return value === 'cancellation' ? 'cancellation' : 'payment';
+  return value === 'cancellation' || value === 'payment_reversed' ? value : 'payment';
 }
 
 /**

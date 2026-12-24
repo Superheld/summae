@@ -1,0 +1,281 @@
+{
+  "fixture": "de-euer-anzahlung",
+  "description": "An advance is income when it arrives (§ 11 Abs. 1 EStG), and `de-euer` says so by naming 3550. The final invoice, paid in the next year, adds only the rest. Before, the advance was missing in the year it came in, and the next year carried all of it.",
+  "covers": [
+    "F-CORE-008",
+    "F-TAX-009"
+  ],
+  "setup": {},
+  "steps": [
+    {
+      "op": "createTenant",
+      "input": {
+        "name": "EÜR",
+        "baseCurrency": "EUR",
+        "pack": "de",
+        "firstFiscalYear": 2026
+      },
+      "expect": {
+        "result": {
+          "id": "$T1"
+        }
+      }
+    },
+    {
+      "op": "createFiscalYear",
+      "input": {
+        "tenant": "$T1",
+        "year": 2027,
+        "start": "2027-01-01",
+        "end": "2027-12-31"
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "AZ-1",
+          "voucherDate": "2026-11-02"
+        },
+        "entryDate": "2026-11-02",
+        "text": "AZ-1",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "119.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "3550",
+            "side": "credit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "3100",
+            "side": "credit",
+            "money": {
+              "amount": "19.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "USt19",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "100.00",
+                "currency": "EUR"
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "SR-1",
+          "voucherDate": "2026-12-15"
+        },
+        "entryDate": "2026-12-15",
+        "text": "SR-1",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "1071.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "3550",
+            "side": "debit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "3100",
+            "side": "debit",
+            "money": {
+              "amount": "19.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "USt19",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "-100.00",
+                "currency": "EUR"
+              }
+            }
+          },
+          {
+            "account": "4000",
+            "side": "credit",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "USt19",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "1000.00",
+                "currency": "EUR"
+              }
+            }
+          },
+          {
+            "account": "3100",
+            "side": "credit",
+            "money": {
+              "amount": "190.00",
+              "currency": "EUR"
+            },
+            "taxTag": {
+              "code": "USt19",
+              "appliedVersion": "2024-01-01",
+              "reportingKey": "81",
+              "baseMoney": {
+                "amount": "1000.00",
+                "currency": "EUR"
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "openItemsCreated": [
+            {
+              "id": "$OP1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "ZE-1",
+          "voucherDate": "2027-02-01"
+        },
+        "entryDate": "2027-02-01",
+        "text": "ZE-1",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "1071.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1400",
+            "side": "credit",
+            "money": {
+              "amount": "1071.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$E3"
+          }
+        }
+      }
+    },
+    {
+      "op": "settle",
+      "input": {
+        "tenant": "$T1",
+        "entryId": "$E3",
+        "allocations": [
+          {
+            "openItemId": "$OP1",
+            "money": {
+              "amount": "1071.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {}
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "cashBasisReport",
+      "params": {
+        "tenant": "$T1",
+        "year": 2026,
+        "mapping": "de-euer"
+      },
+      "expect": {
+        "income": [
+          {
+            "category": "Umsatzerlöse",
+            "amount": "100.00"
+          },
+          {
+            "category": "Vereinnahmte USt",
+            "amount": "19.00"
+          }
+        ],
+        "expenses": [],
+        "surplus": "119.00",
+        "gapWarnings": []
+      }
+    },
+    {
+      "name": "cashBasisReport",
+      "params": {
+        "tenant": "$T1",
+        "year": 2027,
+        "mapping": "de-euer"
+      },
+      "expect": {
+        "income": [
+          {
+            "category": "Umsatzerlöse",
+            "amount": "900.00"
+          },
+          {
+            "category": "Vereinnahmte USt",
+            "amount": "171.00"
+          }
+        ],
+        "expenses": [],
+        "surplus": "1071.00",
+        "gapWarnings": []
+      }
+    }
+  ]
+}

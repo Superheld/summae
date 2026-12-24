@@ -236,3 +236,8 @@ datev-compound-entries
 de-ust-ohne-bemessungsgrundlage
 taxcode-invalid
 resolver-policy-not-implemented
+cash-basis-what-is-paid
+cash-basis-tax-and-advances
+vat-return-cash-what-is-paid
+reverse-payment-reopens-item
+de-euer-anzahlung

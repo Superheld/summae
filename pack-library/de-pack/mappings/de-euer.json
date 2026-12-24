@@ -2,7 +2,7 @@
   "formatVersion": "0.6",
   "id": "de-euer",
   "kind": "mapping",
-  "version": "2026.7",
+  "version": "2026.8",
   "name": "Einnahmen-Überschuss-Rechnung §4 Abs. 3 EStG (Anlage EÜR, auf den neutralen DE-Rahmen)",
   "contributes": [
     "mappings"
@@ -17,7 +17,7 @@
     "mapping": {
       "id": "de-euer",
       "kind": "cash-basis-categories",
-      "version": "2026.6",
+      "version": "2026.8",
       "positions": [
         {
           "key": "E1",
@@ -29,6 +29,7 @@
             },
             {
               "numbers": [
+                "3550",
                 "4020"
               ]
             }

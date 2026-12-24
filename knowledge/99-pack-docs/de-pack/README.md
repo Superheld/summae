@@ -28,22 +28,24 @@ neuer Packs.
 
 ## Module (alle DE-eigen)
 
-| # | Datei | `kind` | `id` | Version |
-|---|---|---|---|---|
-| 1 | `modul-1-konten-de.md` | `accounts` | `de-konten` | 2026.4 |
-| 2 | `modul-2-tax-de-ust-2026.md` | `tax` | `de-ust` | 2026.5 |
-| 3 | `modul-3-mapping-bilanz-hgb-266.md` | `mapping` | `de-bilanz` | 2026.3 |
-| 4 | `modul-4-mapping-guv-275.md` | `mapping` | `de-guv` | 2026.1 |
-| 5 | `modul-5-mapping-euer.md` | `mapping` | `de-euer` | 2026.4 |
-| 6 | `modul-6-depreciation-afa-de.md` | `depreciation` | `de-afa` | 2026.7 |
-| 7 | `modul-7-asset-accounts-de.md` | `assetAccounts` | `de-assets` | 2026.1 |
-| 8 | `modul-8-policy-de-eur.md` | `policy` | `de-policy` | 2026.1 |
-| 9 | `modul-9-result-appropriation.md` | `resultAppropriation` | `de-ergebnisverwendung` | 2026.1 |
-| 10 | `modul-10-production-cost-de.md` | `productionCost` | `de-herstellungskosten` | 2026.1 |
-| 11 | `modul-11-legal-forms-de.md` | `legalForms` | `de-rechtsformen` | 2026.1 |
-| 12 | `modul-12-constraint-entgeltminderung.md` | `constraint` | `de-entgeltminderung` | 2026.1 |
-| 13 | `modul-13-constraint-kleinunternehmer.md` | `constraint` | `de-kleinunternehmer` | 2026.1 |
-| 14 | `modul-14-constraint-kapitalgesellschaft.md` | `constraint` | `de-kapitalgesellschaft` | 2026.1 |
+| # | Datei | `kind` | `id` |
+|---|---|---|---|
+| 1 | `modul-1-konten-de.md` | `accounts` | `de-konten` |
+| 2 | `modul-2-tax-de-ust-2026.md` | `tax` | `de-ust` |
+| 3 | `modul-3-mapping-bilanz-hgb-266.md` | `mapping` | `de-bilanz` |
+| 4 | `modul-4-mapping-guv-275.md` | `mapping` | `de-guv` |
+| 5 | `modul-5-mapping-euer.md` | `mapping` | `de-euer` |
+| 6 | `modul-6-depreciation-afa-de.md` | `depreciation` | `de-afa` |
+| 7 | `modul-7-asset-accounts-de.md` | `assetAccounts` | `de-assets` |
+| 8 | `modul-8-policy-de-eur.md` | `policy` | `de-policy` |
+| 9 | `modul-9-result-appropriation.md` | `resultAppropriation` | `de-ergebnisverwendung` |
+| 10 | `modul-10-production-cost-de.md` | `productionCost` | `de-herstellungskosten` |
+| 11 | `modul-11-legal-forms-de.md` | `legalForms` | `de-rechtsformen` |
+| 12 | `modul-12-constraint-entgeltminderung.md` | `constraint` | `de-entgeltminderung` |
+| 13 | `modul-13-constraint-kleinunternehmer.md` | `constraint` | `de-kleinunternehmer` |
+| 14 | `modul-14-constraint-kapitalgesellschaft.md` | `constraint` | `de-kapitalgesellschaft` |
+
+Die Versionen stehen im Kopf jedes Moduldokuments und in `manifest-de.md`; beide sind gegen das Pack geprüft.
 
 Dazu:
 

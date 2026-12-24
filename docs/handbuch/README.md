@@ -1080,9 +1080,17 @@ cash-basis VAT return must not count it as received.
 **A reversal is refused once an open item has been touched**
 (`E_ENTRY_HAS_SETTLED_ITEMS`). If a payment has already been allocated to the
 item, cancelling it would drop that payment out of the open-item history while
-the ledger still carries it. Post a credit note or a refund instead — which is
+the ledger still carries it. If the payment itself did not hold (see below), reverse that
+first. Otherwise post a credit note or a refund instead — which is
 also the correct tax treatment, because a correction belongs in the period in
 which it happened, not in the period of the original invoice.
+
+**Reversing a payment opens again what it had settled.** That is the returned direct debit: `reverse`
+the entry of the payment, and every item it settled gets a counterpart to that settlement (`"cause":
+"payment_reversed"`, negative amount) and is back in `openItems`. A cash-basis VAT return takes the tax
+back in the period of the reversal. A reversed entry, or a reversal, cannot settle anything
+(`E_ENTRY_ALREADY_REVERSED`). Payments reversed with 0.19.0 or earlier left their items settled, and an
+update does not touch them: compare `openItems` with the balance of your receivables account.
 
 #### settle
 
@@ -2907,8 +2915,10 @@ keeps assets == liabilities + equity when a mapping is incomplete.
 ### cashBasisReport — cash-basis report (EÜR)
 
 `year` (yes), `asOf` (no), `mapping` (no; without a mapping the account name
-applies). Cash effectiveness via money accounts, the 10-day rule, VAT
-income-effective, asset payments not deductible. A deviating fiscal year →
+applies). What counts is what was paid: through a bank or cash account, through the
+owner's `private` account, or by setting a receivable off against a payable. An invoice counts with
+the payments that settle it, in shares if it is paid in parts; what comes back reduces what went out.
+The 10-day rule applies, VAT counts as income and expense, payments for assets are not deductible. A deviating fiscal year →
 `E_CASHBASIS_DEVIATING_FISCAL_YEAR`. Output: `income[]`/`expenses[]` (each
 `{category, amount}`, sorted by category), `totalIncome`, `totalExpenses` and
 **`surplus`** — the figure the statement exists to produce.
@@ -2919,6 +2929,12 @@ income-effective, asset payments not deductible. A deviating fiscal year →
   "expenses": [ { "category": "Raumkosten", "amount": "1200.00" } ],
   "totalIncome": "5000.00", "totalExpenses": "1200.00", "surplus": "3800.00" }
 ```
+
+**`gapWarnings[]` holds two things.** `{account, assignedTo}` is an account the mapping has no category
+for; its amount stands under the account's own name. `{reason: "no_open_item", sequenceNumber,
+entryDate, account, side, money}` is income or expense that is **not in the statement**: it was posted
+against a liability account that opens no item (wages payable, say), so its payment cannot be traced back
+to it. Post it when it is paid, or against an account with `subtype: "ap"`.
 
 > **Do not compute the surplus yourself.** It is here for the same reason
 > `incomeStatement` publishes `netIncome` and `balanceSheet` both totals: subtracting one of a

@@ -759,6 +759,28 @@ function reverseSettled(ops: TenantOperations): void {
   ops.execute('reverse', { entryId: String(invoice.id), entryDate: '2026-01-26', text: 'Storno' });
 }
 
+/** And `openItem/reopened`: the reversed entry was the payment. */
+function reversePayment(ops: TenantOperations): void {
+  const { voucherId } = seed(ops);
+  ops.execute('createAccount', { number: '1400', name: 'Forderungen', type: 'asset', subtype: 'ar' });
+  ops.execute('createAccount', { number: '8400', name: 'Erlöse', type: 'revenue' });
+  const money = { amount: '119.00', currency: 'EUR' };
+  const post = (debit: string, credit: string): Record<string, unknown> =>
+    ops.execute('post', {
+      entryDate: '2026-01-20',
+      voucherId,
+      text: 'x',
+      lines: [
+        { account: debit, side: 'debit', money },
+        { account: credit, side: 'credit', money },
+      ],
+    }) as Record<string, unknown>;
+  const [item] = post('1400', '8400').openItemsCreated as Array<{ id: string }>;
+  const payment = String(post('1200', '1400').id);
+  ops.execute('settle', { entryId: payment, allocations: [{ openItemId: item!.id, money }] });
+  ops.execute('reverse', { entryId: payment, entryDate: '2026-01-26', text: 'Rücklastschrift' });
+}
+
 /** Likewise `provision/reopened`: what `remeasureProvision` records on a provision already settled. */
 function reopenSettledProvision(ops: TenantOperations): void {
   seed(ops);
@@ -775,7 +797,7 @@ function auditRecords(ops: TenantOperations): Array<Record<string, unknown>> {
 
 /** Every audit record every recipe produces, from a fresh tenant each time. */
 function allObservedRecords(buildTenant: TenantBuilder): Array<Record<string, unknown>> {
-  const runs: Array<(ops: TenantOperations) => void> = [reverseSettled, reopenSettledProvision, ...AUDITED.map((c) => c.run)];
+  const runs: Array<(ops: TenantOperations) => void> = [reverseSettled, reversePayment, reopenSettledProvision, ...AUDITED.map((c) => c.run)];
   const records = runs.flatMap((run) => {
     const ops = freshOps(buildTenant);
     run(ops);

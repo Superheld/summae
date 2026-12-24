@@ -537,7 +537,8 @@
               "cause": {
                 "enum": [
                   "payment",
-                  "cancellation"
+                  "cancellation",
+                  "payment_reversed"
                 ]
               },
               "difference": {

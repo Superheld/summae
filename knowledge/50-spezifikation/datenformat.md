@@ -84,19 +84,23 @@ Invarianten im Format (von jedem Reader prüfbar): Σ debit = Σ credit (gilt au
 
 `id`, `kind` (`receivable|payable`), `originEntryId` + `originLineIndex`, `money`, `partnerId?`,
 `settlements[]` (`{ "entryId", "money", "settledAt", "cause", "difference" }`). Formatinvariante:
-Σ settlements ≤ money.
+Σ settlements ≤ money. Ein Betrag ist **nur** bei `cause: payment_reversed` negativ.
 
 `remaining` und `status` stehen zwar in der abgelegten Form, sind aber **abgeleitet** (aus `money`
 minus Ausgleichen) und nie Wahrheit — dieselbe Regel wie bei Salden. `status`:
 `open | partially_settled | settled | cancelled`.
 
 `settlements[].cause` (v0.6/IMPL-008): `payment` (Voreinstellung, wenn das Feld fehlt) oder
-`cancellation`. `cancellation` entsteht **nur** durch `reverse` und heißt: der Posten ist
+`cancellation` oder `payment_reversed`. `cancellation` entsteht **nur** durch `reverse` und heißt: der Posten ist
 erledigt, weil die Ursprungsbuchung storniert wurde — es ist **kein Geldfluss**. Ohne diese
 Unterscheidung wäre ein Storno von einer Zahlung nicht zu trennen, und bei Ist-Versteuerung würde
 die USt-VA Steuer erklären, für die nie Geld geflossen ist. `settlements[].difference` bleibt wie
 gehabt (`null` oder `{ "money", "kind" }`, Skonto/Forderungsverlust/Kleindifferenz) — es beschreibt
 den *Betragsunterschied* eines Ausgleichs, `cause` dagegen seinen *Anlass*.
+
+`payment_reversed` (0.11, IMPL-074) ist das Gegenstück eines Ausgleichs, dessen **Zahlung** storniert
+wurde (Rücklastschrift): gleicher Betrag, negativ, `entryId` = die Storno-Buchung. Der Posten ist danach
+wieder offen, und beide Einträge bleiben stehen.
 
 ### `dimensionType` / Stammdaten
 
