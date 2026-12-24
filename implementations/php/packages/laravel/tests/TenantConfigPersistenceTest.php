@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Summae\Laravel\Tests;
 
 use Summae\Core\Composition\TenantOperations;
+use Summae\Core\Composition\TenantRecord;
 use Summae\Core\Substrate\CalendarDate;
 use Summae\Core\Substrate\Uuid;
 use Summae\Laravel\Repository\DatabaseTenantRecordRepository;
@@ -73,6 +74,35 @@ final class TenantConfigPersistenceTest extends AdapterTestCase
         $last = end($records);
         self::assertNotFalse($last);
         self::assertSame(['from' => 1, 'to' => 0], $last->changes['stepCount'] ?? null);
+    }
+
+    /** The absence of a key is what a fixture cannot assert: its comparison checks the fields it names. */
+    public function testStoresTheSchemeWithoutTheNameOfWhoeverSetIt(): void
+    {
+        $first = $this->tenantOn(Uuid::fromString(self::TENANT_C), 'Config GmbH');
+        $scheme = ['method' => 'step_ladder', 'steps' => []];
+        (new TenantOperations($first))->execute('setAllocationScheme', [...$scheme, 'actor' => 'controller']);
+        $store = new DatabaseTenantRecordRepository($this->connection, Uuid::fromString(self::TENANT_C));
+
+        $record = $store->load();
+        self::assertNotNull($record);
+        self::assertSame($scheme, $record->config['allocationScheme'] ?? null);
+        $records = $this->rawSchemeRecords($first);
+        $last = end($records);
+        self::assertNotFalse($last);
+        self::assertSame('controller', $last->actor);
+
+        // What an older version stored: dropped on the way in, not only on the way out.
+        $store->save(new TenantRecord(
+            $record->id,
+            $record->name,
+            $record->baseCurrency,
+            $record->packIdentity,
+            [...$record->config, 'allocationScheme' => [...$scheme, 'actor' => 'controller']],
+        ));
+        $reported = (new TenantOperations($this->tenantOn(Uuid::fromString(self::TENANT_C))))
+            ->project('tenantConfiguration', []);
+        self::assertSame($scheme, $reported['allocationScheme']);
     }
 
     public function testNamesItsTenantSoAnUnknownIdIsNotAnEmptyLedger(): void

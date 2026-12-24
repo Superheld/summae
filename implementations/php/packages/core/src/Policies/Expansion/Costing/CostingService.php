@@ -133,7 +133,8 @@ final class CostingService
         $this->applyPendingScheme();
         $previousStepCount = count($this->schemeSteps);
         $previousRateCount = count($this->rateDefinitions);
-        $result = $this->applyAllocationScheme($input);
+        $scheme = self::schemeOf($input);
+        $result = $this->applyAllocationScheme($scheme);
 
         if ($this->audit !== null && $this->tenantId !== null) {
             $this->audit->record($this->audit->actorOf($input), 'allocationScheme', $this->tenantId, 'changed', [
@@ -142,11 +143,30 @@ final class CostingService
                 'rateCount' => ['from' => $previousRateCount, 'to' => $result['rateCount']],
             ]);
         }
-        // The raw input, not the parsed fields: it is exactly what this method accepts, so reloading
-        // it on the next open runs the same validation again rather than a second, drifting reader.
-        $this->configStore?->rememberAllocationScheme($input);
+        // The input as given, not the parsed fields: it is exactly what this method accepts, so
+        // reloading it on the next open runs the same validation again rather than a second,
+        // drifting reader.
+        $this->configStore?->rememberAllocationScheme($scheme);
 
         return $result;
+    }
+
+    /**
+     * The scheme without the name of whoever set it (IMPL-047).
+     *
+     * `actor` says who performed the operation and belongs to the audit record, which has it. Kept
+     * in the configuration as well, it was a person's name in a place no inventory listed. Taken
+     * out on the way in from the store too, so books written before this stop reporting it.
+     *
+     * @param array<string, mixed> $input
+     *
+     * @return array<string, mixed>
+     */
+    private static function schemeOf(array $input): array
+    {
+        unset($input['actor']);
+
+        return $input;
     }
 
     /**
@@ -166,7 +186,7 @@ final class CostingService
      */
     public function restoreAllocationScheme(array $input): void
     {
-        $this->pendingScheme = $input;
+        $this->pendingScheme = self::schemeOf($input);
     }
 
     /** Applies what `restoreAllocationScheme` handed back, once, at the moment it is first needed. */

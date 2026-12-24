@@ -149,7 +149,7 @@ export const AUDITED_EVENTS: ReadonlyArray<{ objectType: string; actions: readon
   { objectType: 'dimensionValue', actions: ['created'] },
   { objectType: 'depreciationRun', actions: ['completed'] },
   { objectType: 'inventoryValuation', actions: ['valued'] },
-  { objectType: 'provision', actions: ['recognized', 'used', 'released', 'remeasured'] },
+  { objectType: 'provision', actions: ['recognized', 'used', 'released', 'remeasured', 'reopened'] },
   { objectType: 'deferral', actions: ['recognized'] },
   { objectType: 'deferralRelease', actions: ['completed'] },
   { objectType: 'inputTaxAdjustment', actions: ['adjusted'] },

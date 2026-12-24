@@ -24,10 +24,9 @@ use Summae\Laravel\Schema\SchemaInstaller;
  * document types — a sixth aggregate arrives as a table, and a table nobody declared is exactly what
  * this must notice.
  *
- * Two tables are exceptions, and the exception carries its reason (IMPL-047). They are columnar
- * rather than one-document-per-row, and one of them (`tenants.config`) stores a shape that follows
- * its own input closely enough that declaring it is a decision rather than a paragraph. The
- * cross-test compares both byte-exact across engines, so they are unguarded only against a *schema*.
+ * Two tables are columnar rather than one-document-per-row — `fiscal_years.periods` and
+ * `tenants.config` — and were exceptions until format 0.11 declared both columns (IMPL-047). There
+ * are no exceptions left, and the map for them went with the last one.
  *
  * The SAME checks live in the Node persisted-document-contract.test.ts.
  */
@@ -48,12 +47,8 @@ final class PersistedDocumentContractTest extends TestCase
         'provisions' => ['provision'],
         'deferrals' => ['deferral'],
         'inventory_valuations' => ['inventoryValuation'],
-    ];
-
-    /** @var array<string, string> */
-    private const EXCEPTIONS = [
-        'fiscal_years' => 'columnar; the `periods` column is JSON that no $defs entry describes — IMPL-047',
-        'tenants' => 'columnar; `config` carries the tenant configuration (SPEC-015) and follows the operation input closely — IMPL-047',
+        'fiscal_years' => ['fiscalYearPeriods'],
+        'tenants' => ['tenantConfiguration'],
     ];
 
     /** @return list<string> */
@@ -103,13 +98,13 @@ final class PersistedDocumentContractTest extends TestCase
     {
         $undeclared = array_values(array_filter(
             self::installedTables(),
-            static fn (string $table): bool => !isset(self::DECLARED[$table]) && !isset(self::EXCEPTIONS[$table]),
+            static fn (string $table): bool => !isset(self::DECLARED[$table]),
         ));
 
         self::assertSame(
             [],
             $undeclared,
-            'these tables store documents the format does not declare and no exception covers (IMPL-046)',
+            'these tables store documents the format does not declare (IMPL-046)',
         );
     }
 
@@ -128,14 +123,14 @@ final class PersistedDocumentContractTest extends TestCase
         self::assertSame([], $missing, 'the map points at $defs the schema does not have');
     }
 
-    public function testEveryExceptionStillHasItsTable(): void
+    public function testTheMapNamesOnlyExistingTables(): void
     {
         $tables = self::installedTables();
         $stale = array_values(array_filter(
-            array_keys(self::EXCEPTIONS),
+            array_keys(self::DECLARED),
             static fn (string $table): bool => !in_array($table, $tables, true),
         ));
 
-        self::assertSame([], $stale, 'an exception outlived its table — delete it rather than carrying it');
+        self::assertSame([], $stale, 'the map names a table the schema installer does not create');
     }
 }

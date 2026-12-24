@@ -117,15 +117,29 @@ final readonly class GdpduExportProjection
                     . ' back as content for the embedding to write.',
                 'Document images. The carrier holds the bookkeeping data and the voucher REFERENCE; the voucher'
                     . " files themselves are the archive's, as everywhere else in summae.",
-                'Dimensions on the posting line (cost centres and the like). journalExport carries them and'
-                    . ' journal.csv does not. Whether a dimension belongs on this carrier at all is an open'
-                    . ' question rather than an oversight — it is argued in docs/proposals/app-inbox-questions.md,'
-                    . ' because the answer is about what a jurisdiction asks of a data carrier and does not belong'
-                    . ' in this file. What is not defensible either way is silence: the field exists in the source,'
-                    . ' disappears in this mapping, and a reader comparing the two is entitled to be told which.'
-                    . ' If they are asked for, journalExport has them.',
             ],
         ];
+    }
+
+    /**
+     * The dimensions of a posting line as one text value, `costCenter=MAT, project=P1` (app finding
+     * F-36).
+     *
+     * One column rather than one per type: the types are the tenant's own master data, and a carrier
+     * cannot have a column for every possible one. They are part of what was recorded about the
+     * entry, and need not be cost accounting at all — a tenant may use them for branches or funded
+     * projects.
+     */
+    private static function dimensionText(mixed $value): string
+    {
+        $parts = [];
+        foreach (is_array($value) ? $value : [] as $dimension) {
+            if (is_array($dimension)) {
+                $parts[] = self::text($dimension['type'] ?? null) . '=' . self::text($dimension['code'] ?? null);
+            }
+        }
+
+        return implode(', ', $parts);
     }
 
     private static function text(mixed $value): string
@@ -236,6 +250,10 @@ final readonly class GdpduExportProjection
 
         $scale = $this->baseCurrency->scale;
         $journalRows = [];
+        // Its own list, joined on only if it holds anything: like partners.csv, the column is there
+        // when the books have something to put in it. Books without dimensions get the carrier they
+        // always did.
+        $dimensions = [];
         foreach ($entries as $entry) {
             $data = $entry->jsonSerialize();
             $lines = is_array($data['lines'] ?? null) ? array_values($data['lines']) : [];
@@ -264,7 +282,17 @@ final readonly class GdpduExportProjection
                     self::text($data['reversedBy'] ?? null),
                     self::text($data['recordedAt'] ?? null),
                 ];
+                $dimensions[] = self::dimensionText($line['dimensions'] ?? null);
             }
+        }
+
+        $withDimensions = array_filter($dimensions, static fn (string $value): bool => $value !== '') !== [];
+        if ($withDimensions) {
+            $journalRows = array_map(
+                static fn (array $row, string $value): array => [...$row, $value],
+                $journalRows,
+                $dimensions,
+            );
         }
 
         $alpha = ['kind' => 'alphanumeric'];
@@ -319,6 +347,9 @@ final readonly class GdpduExportProjection
                     ['name' => 'reverses', 'description' => 'Bei Storno: ID der stornierten Buchung', 'type' => $alpha],
                     ['name' => 'reversedBy', 'description' => 'Bei stornierter Buchung: ID der Stornobuchung', 'type' => $alpha],
                     ['name' => 'recordedAt', 'description' => 'Erfassungszeitpunkt (kanonisch, UTC)', 'type' => $alpha],
+                    ...($withDimensions
+                        ? [['name' => 'dimensions', 'description' => 'Zusatzkontierung als Typ=Wert (z. B. Kostenstelle), mehrere durch Komma getrennt', 'type' => $alpha]]
+                        : []),
                 ],
                 'rows' => $journalRows,
                 'foreignKeys' => [

@@ -61,12 +61,13 @@ them.** What had to happen first was the format itself — the aggregates were d
 (IMPL-046), so a row for `provision.reason` now resolves the way `partner.name` always did, and the
 guard is unchanged rather than relaxed.
 
-**Two stores are still outside it, and that is written down rather than left to be discovered**
-(IMPL-047): the fiscal year's `periods` and the tenant's `config` are columnar JSON that no `$defs`
-entry describes yet. `config` is the one that matters here — an `allocationScheme` can arrive
-carrying the `actor` that set it, so an operator's name can come to rest in a configuration field
-nobody declared. It is compared byte-exact between the two engines by the cross-test; it is not yet
-schema-declared, and until it is, this inventory cannot honestly list its fields.
+**The last two stores joined it with format 0.11** (IMPL-047, closed 2026-12-24): the fiscal year's
+`periods` and the tenant's `config`. `config` was the one that mattered here, because a stored
+`allocationScheme` could carry the `actor` that set it — an operator's name in a configuration field
+nobody had declared. It is no longer stored, and one that an older version stored is dropped when the
+books are opened; who set the scheme is in the audit record, as for every other change. What is left
+in `config` are codes and labels (cost centres, projects, statement positions). They are the tenant's
+own words, so a tenant that names a cost centre after a person has put a name there.
 
 **What guards this list now.** `GdprConformanceDocTest` / `gdpr-conformance-doc.test.ts` resolve every
 row against the schema **and** hold the table against what `personalDataDescription` actually
@@ -168,7 +169,7 @@ Three consequences worth being explicit about:
 | 5 | Restriction of processing (Art. 18) has no mechanism | ➖ **deliberate for now** | `partner.status` is a commercial state on purpose and should not be overloaded into an access control — the same distinction the code already draws between `Partner.deactivate` (a state) and `Account.lock` (a control). A real restriction would need a gate in front of every read, which is a constraint-socket question, and that socket has one predicate today. |
 | 6 | Retention-period expiry | ➖ | summae holds no retention clock and will not: the periods are jurisdictional (§ 147 AO is six or ten years depending on the class of record) and the decision to erase is the controller's. The library's contribution is the entry date, which it already publishes. |
 | 7 | **Does an account name belong in the inventory?** | ⚠️ open, and small | `account.name` is operator free text, and a chart that opens one debtor account per customer puts a person's name in it — the German practice of personal accounts (`Debitorenkonten`) does exactly that. It is *not* in § 1 today, because in most charts an account name is a category (*„Erlöse 19 %"*) and listing it would flood the inventory with rows about the chart of accounts. Both readings are defensible and the answer decides one row, not a mechanism. Named here rather than settled quietly. |
-| 8 | **Two persisted stores are not schema-declared** | ⚠️ open — IMPL-047 | The fiscal year's `periods` and the tenant's `config` are columnar JSON no `$defs` entry describes. `config` can carry an `actor` — an operator's name — inside a stored `allocationScheme`, which is why it is a privacy row and not only a format row. The cross-test compares both byte-exact between engines; what is missing is the declaration that would let § 1 list their fields. |
+| 8 | ~~Two persisted stores are not schema-declared~~ | ✅ **closed 2026-12-24** | Format 0.11 declares `fiscalYearPeriods` and `tenantConfiguration`, and a stored `allocationScheme` no longer carries the `actor` who set it (IMPL-047). Every table the schema installer creates has a declared document now; the exception list is gone. |
 
 ---
 

@@ -23,6 +23,10 @@ summae/
 Both implementations run against the **same `testing/testsuite/`** and produce
 byte-identical results — that is the heart of the promise.
 
+**One currency per tenant.** Books are kept in one currency, and amounts in another are refused. A
+business that invoices in foreign currencies needs those amounts converted before they reach summae;
+translation at the reporting date (§ 256a HGB) is not part of it.
+
 ## Installation
 
 Embed the core in a project:

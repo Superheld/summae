@@ -507,6 +507,19 @@ trait OperationRecipes
                 $ops->execute('reverse', ['entryId' => $invoiceId, 'entryDate' => '2026-01-26', 'text' => 'Storno']);
 
                 return;
+            case 'reopenSettledProvision':
+                // Likewise `provision/reopened`: what `remeasureProvision` records on a provision
+                // already settled.
+                $this->seed($ops);
+                $provisionId = $this->recognizeProvision($ops);
+                $ops->execute('releaseProvision', ['provisionId' => $provisionId, 'date' => '2026-03-31']);
+                $ops->execute('remeasureProvision', [
+                    'provisionId' => $provisionId,
+                    'amount' => ['amount' => '300.00', 'currency' => 'EUR'],
+                    'date' => '2026-04-30',
+                ]);
+
+                return;
             case 'importChartOfAccounts':
                 $ops->execute('importChartOfAccounts', [
                     'rows' => [['number' => '4980', 'name' => 'Sonstiges', 'type' => 'expense']],

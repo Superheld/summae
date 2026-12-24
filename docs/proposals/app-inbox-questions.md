@@ -1,7 +1,8 @@
-# Three questions the app inbox left open — none of them a defect
+# Three questions the app inbox left open — none of them a defect — ✅ DECIDED
 
-**State: open, 2026-08-30. Each is a decision before it is a task; each has a conservative
-placeholder already shipped, so nothing is silently broken while the question stands.**
+**State: decided, 2026-12-24.** §1: a settled provision that gets an amount again is recorded as
+`reopened` (option 2). §2: the dimensions are on the carrier, as one text column. §3: the refusal is
+not built, the warning is the answer. The arguments below are as they were written on 2026-08-30.
 
 The app inbox (`docs/FINDINGS.md` in the summae-app repository) is the return value of dogfooding:
 an embedding application's register of what it needed from summae and did not get. Eight entries were open when
@@ -18,7 +19,9 @@ they are here rather than in the findings register.
 
 ## 1. `remeasureProvision` on a settled provision (app finding F-38)
 
-**Open. Nothing built, deliberately — including no refusal.**
+**Decided 2026-12-24: option 2, built.** The movement and the audit record say `reopened` when a
+provision that carried nothing carries something again; a look that finds it still at zero stays
+`remeasured`. Pinned by `provisions/provision-reopened`.
 
 ```
 useProvision      → status "open",    carryingAmount 1000.00
@@ -61,8 +64,11 @@ does not have, and the copy would be wrong on the day this is answered.
 
 ## 2. Dimensions on the Z3 carrier (app finding F-36)
 
-**Open. The smallest closure shipped — the carrier now admits the gap — and the substantive
-question is untouched.**
+**Decided 2026-12-24: included, built.** One text column `dimensions` at the end of `journal.csv`,
+present when at least one exported line carries a dimension — the way `partners.csv` is present when
+there are partners. That condition is not only thrift: `io/gdpdu-data-carrier` pins the bytes of a
+carrier without dimensions, and those books get exactly that carrier still. Pinned by
+`io/gdpdu-dimensions`.
 
 `gdpduExport`'s `journal.csv` has eighteen columns and none of them is a dimension. The data is in
 the projection the carrier is built from: `journalExport`'s posting lines carry `dimensions[]`, and
@@ -98,7 +104,9 @@ call to make inside a bug-fix pass.
 
 ## 3. Refusing an output tax code on an input entry (app finding F-33)
 
-**Open. The warning shipped; the refusal did not, and the reason is a finding of its own.**
+**Decided 2026-12-24: the refusal is not built.** The warning reaches every route to the impossible
+composition; a refusal would cost a pack-format change and be strict in one place the warning already
+covers. If a second jurisdiction needs it, `direction` on the tax code version is the shape.
 
 Two entries, identical but for the tax code, both `direction: 'input'`:
 

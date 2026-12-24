@@ -20,8 +20,8 @@ export interface ProvisionMovement {
  * register reads as "this business has no provisions", which is the one sentence a filter typo
  * must never be able to write.
  *
- * Note for anyone counting: there are TWO, not three. The three words that look like statuses —
- * `used`, `released`, `remeasured` — are MOVEMENT kinds, and a provision that has been used is
+ * Note for anyone counting: there are TWO. The words that look like statuses —
+ * `used`, `released`, `remeasured`, `reopened` — are MOVEMENT kinds, and a provision that has been used is
  * still `open` if anything remains.
  */
 export const PROVISION_STATUSES: readonly string[] = ['open', 'settled'];

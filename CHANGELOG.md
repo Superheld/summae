@@ -10,6 +10,29 @@ versioning per SemVer (0.x: minor may break).
 > should describe what was released. The mapping lives at the top of
 > [`docs/FINDINGS-OPEN.md`](docs/FINDINGS-OPEN.md).
 
+## Unreleased
+
+### Data format 0.11
+
+- **`reopened`** is a new movement kind of a provision and a new audit action: a settled provision that
+  gets an amount again through `remeasureProvision`. It used to be recorded as `remeasured`, like any
+  change of estimate. The posting text says "Provision reopened" as well. Stored movements keep the
+  name they were written with.
+- **The two last undeclared stores are declared:** `fiscalYearPeriods` and `tenantConfiguration`
+  (IMPL-047). A stored allocation scheme no longer keeps the `actor` who set it — the audit record has
+  it — and `tenantConfiguration` stops reporting one that an earlier version stored.
+
+### Changed
+
+- **`gdpduExport`: `journal.csv` has a column `dimensions`** when at least one exported line carries a
+  dimension: `costCenter=FERT, project=P1`. Carriers of books without dimensions are unchanged.
+
+### Decided
+
+- One currency per tenant stays; the README says so now. Translation at the reporting date (§ 256a HGB)
+  is out of scope until an application brings a concrete case.
+- Cost accounting stays single-circle. An output tax code on an input entry stays a warning.
+
 ## 0.19.0 — 2026-12-24
 
 ### An operation is all or nothing (IMPL-049, F-CORE-057)

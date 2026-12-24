@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://netmechanics.de/rechnungswesen/format/0.10/format.schema.json",
-  "title": "Rechnungswesen-Datenformat v0.10",
+  "$id": "https://netmechanics.de/rechnungswesen/format/0.11/format.schema.json",
+  "title": "Rechnungswesen-Datenformat v0.11",
   "$defs": {
     "uuid": {
       "type": "string",
@@ -2064,7 +2064,8 @@
                   "recognized",
                   "used",
                   "released",
-                  "remeasured"
+                  "remeasured",
+                  "reopened"
                 ]
               },
               "date": {
@@ -2361,6 +2362,318 @@
       },
       "additionalProperties": false,
       "description": "Der AKT des Bewertens von Vorräten (§ 240 Abs. 1, § 253 Abs. 4 HGB), wie die Adapter ihn ablegen (v0.10) — nicht ein Lagerbestand. summae führt KEIN Lagerkonto: Mengen sind Eingabe eines Vorgangs und werden nicht fortgeschrieben. Was bleibt, ist die Bewertung selbst: welche Menge zu welchem Wert, woher der Wert kam (source: input oder ein freigegebener Herstellungskosten-Lauf), was der Vergleich mit dem Marktwert ergab (writtenDownToMarket) und welche Buchung daraus wurde. Die Mengen- und Wertfelder sind DEZIMALSTRINGS, keine JSON-Zahlen — 0.1 ist nicht 0.1, und eine Menge, die in PHP und Node verschieden zurückliest, bricht die Byte-Parität beim ersten Export. Eine erneute Bewertung derselben Periode ist eine neue version; die alte bleibt, weil eine Korrektur zur Geschichte gehört."
+    },
+    "fiscalYearPeriods": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "period",
+          "start",
+          "end",
+          "status"
+        ],
+        "properties": {
+          "period": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "start": {
+            "$ref": "#/$defs/date"
+          },
+          "end": {
+            "$ref": "#/$defs/date"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "closed"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "Die Perioden eines Geschäftsjahrs, wie die Adapter sie in der Spalte periods ablegen (v0.11). Jahr, Beginn und Ende stehen in eigenen Spalten daneben."
+    },
+    "tenantConfiguration": {
+      "type": "object",
+      "required": [
+        "taxProfile",
+        "dimensionTypes",
+        "dimensionValues",
+        "allocationScheme",
+        "mappings",
+        "entityProfile"
+      ],
+      "properties": {
+        "taxProfile": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "taxationMethod",
+                "vatPeriod",
+                "smallBusiness"
+              ],
+              "properties": {
+                "taxationMethod": {
+                  "enum": [
+                    "accrual",
+                    "cash"
+                  ]
+                },
+                "vatPeriod": {
+                  "enum": [
+                    "monthly",
+                    "quarterly",
+                    "yearly"
+                  ]
+                },
+                "smallBusiness": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "validFrom",
+                      "value"
+                    ],
+                    "properties": {
+                      "validFrom": {
+                        "$ref": "#/$defs/date"
+                      },
+                      "value": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dimensionTypes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "dimensionValues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "typeCode",
+              "code"
+            ],
+            "properties": {
+              "typeCode": {
+                "type": "string",
+                "minLength": 1
+              },
+              "code": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "allocationScheme": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [],
+              "properties": {
+                "method": {
+                  "enum": [
+                    "step_ladder",
+                    "simultaneous"
+                  ]
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "sender",
+                      "receivers"
+                    ],
+                    "properties": {
+                      "sender": {
+                        "type": "string"
+                      },
+                      "receivers": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "code",
+                            "share"
+                          ],
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "share": {
+                              "type": "string"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "rates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "costCenter",
+                      "label",
+                      "base"
+                    ],
+                    "properties": {
+                      "costCenter": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "base": {
+                        "type": "object",
+                        "properties": {
+                          "accounts": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "costCenters": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "productionCost": {
+                  "type": "object",
+                  "properties": {
+                    "include": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "components": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "base"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "base": {
+                            "type": "object",
+                            "properties": {
+                              "accounts": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "costCenters": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mappings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/mapping"
+          }
+        },
+        "entityProfile": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "legalForm",
+                "sizeClass"
+              ],
+              "properties": {
+                "legalForm": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sizeClass": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "description": "Die Einrichtung eines Mandanten, wie die Adapter sie in der Spalte config ablegen (v0.11, SPEC-015, IMPL-047). Das Umlageschema steht hier OHNE actor: wer es gesetzt hat, sagt der Audit-Satz, und ein Personenname gehört nicht ein zweites Mal in eine Konfiguration. Bestände, die vor 0.11 geschrieben wurden, können ihn noch tragen; er wird beim Lesen verworfen und beim nächsten Schreiben nicht mehr abgelegt."
     }
   }
 }

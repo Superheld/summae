@@ -85,6 +85,20 @@ function text(value: unknown): string {
 }
 
 /**
+ * The dimensions of a posting line as one text value, `costCenter=MAT, project=P1` (app finding F-36).
+ *
+ * One column rather than one per type: the types are the tenant's own master data, and a carrier
+ * cannot have a column for every possible one. They are part of what was recorded about the entry,
+ * and need not be cost accounting at all — a tenant may use them for branches or funded projects.
+ */
+function dimensionText(value: unknown): string {
+  if (!Array.isArray(value)) return '';
+  return (value as Array<Record<string, unknown>>)
+    .map((dimension) => `${text(dimension.type)}=${text(dimension.code)}`)
+    .join(', ');
+}
+
+/**
  * CSV with the standard's quoting: a value is wrapped when it carries the delimiter, a quote or a
  * line break, and an inner quote is doubled. Unconditional quoting would also be legal and is not
  * used, because a file an auditor may open by hand should be readable by hand.
@@ -180,13 +194,6 @@ export class GdpduExportProjection {
         + ' back as content for the embedding to write.',
         'Document images. The carrier holds the bookkeeping data and the voucher REFERENCE; the voucher'
         + ' files themselves are the archive\'s, as everywhere else in summae.',
-        'Dimensions on the posting line (cost centres and the like). journalExport carries them and'
-        + ' journal.csv does not. Whether a dimension belongs on this carrier at all is an open'
-        + ' question rather than an oversight — it is argued in docs/proposals/app-inbox-questions.md,'
-        + ' because the answer is about what a jurisdiction asks of a data carrier and does not belong'
-        + ' in this file. What is not defensible either way is silence: the field exists in the source,'
-        + ' disappears in this mapping, and a reader comparing the two is entitled to be told which.'
-        + ' If they are asked for, journalExport has them.',
       ],
     };
   }
@@ -206,6 +213,9 @@ export class GdpduExportProjection {
 
     const scale = this.baseCurrency.scale;
     const journalRows: string[][] = [];
+    // Its own list, joined on only if it holds anything: like partners.csv, the column is there when
+    // the books have something to put in it. Books without dimensions get the carrier they always did.
+    const dimensions: string[] = [];
     for (const entry of entries) {
       const data = entry.toJSON();
       const lines = Array.isArray(data.lines) ? data.lines : [];
@@ -234,8 +244,11 @@ export class GdpduExportProjection {
           text(data.reversedBy),
           text(data.recordedAt),
         ]);
+        dimensions.push(dimensionText(line.dimensions));
       });
     }
+
+    const withDimensions = dimensions.some((value) => value !== '');
 
     const tables: TableSpec[] = [
       {
@@ -261,8 +274,11 @@ export class GdpduExportProjection {
           { name: 'reverses', description: 'Bei Storno: ID der stornierten Buchung', type: ALPHA },
           { name: 'reversedBy', description: 'Bei stornierter Buchung: ID der Stornobuchung', type: ALPHA },
           { name: 'recordedAt', description: 'Erfassungszeitpunkt (kanonisch, UTC)', type: ALPHA },
+          ...(withDimensions
+            ? [{ name: 'dimensions', description: 'Zusatzkontierung als Typ=Wert (z. B. Kostenstelle), mehrere durch Komma getrennt', type: ALPHA }]
+            : []),
         ],
-        rows: journalRows,
+        rows: withDimensions ? journalRows.map((row, index) => [...row, dimensions[index] ?? '']) : journalRows,
         foreignKeys: [
           { columns: ['accountNumber'], references: 'accounts.csv' },
           { columns: ['voucherId'], references: 'vouchers.csv' },

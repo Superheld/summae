@@ -270,6 +270,12 @@ final class ProvisionService
 
         $carrying = $provision->carryingAmount();
         $delta = $targetCarrying->subtract($carrying);
+        // A provision that carried nothing any more and carries something again is not re-measured,
+        // it is set aside anew: the release or the use that settled it stands, and this comes after
+        // it. It is the way to correct a provision released too early, so it is accepted — and
+        // called what it is, because "remeasured" on a settled provision read like an ordinary
+        // change of estimate.
+        $kind = $provision->isSettled() && $delta->isPositive() ? 'reopened' : 'remeasured';
 
         $entryId = null;
         if (!$delta->isZero()) {
@@ -286,13 +292,13 @@ final class ProvisionService
                     ['account' => $provision->releaseAccount->value, 'side' => 'credit', 'money' => $delta->abs()->jsonSerialize()],
                 ];
 
-            $entryId = $this->post($date, sprintf('Provision remeasured: %s', $provision->reason), 'RST-B', $lines);
+            $entryId = $this->post($date, sprintf('Provision %s: %s', $kind, $provision->reason), 'RST-B', $lines);
             $provision->moveCarryingAmount($delta);
         }
 
-        $provision->record('remeasured', $date, $delta, $entryId, $rate === null ? null : sprintf('discounted at %s%%', $rate));
+        $provision->record($kind, $date, $delta, $entryId, $rate === null ? null : sprintf('discounted at %s%%', $rate));
         $this->provisions->save($provision);
-        $this->trace($input, $provision, 'remeasured', [
+        $this->trace($input, $provision, $kind, [
             'carryingAmount' => ['from' => $carrying->amountAsString(), 'to' => $provision->carryingAmount()->amountAsString()],
         ]);
 

@@ -1,0 +1,201 @@
+{
+  "fixture": "gdpdu-dimensions",
+  "description": "F-IO-012: the dimensions of a posting line are on the data carrier, as ONE text column `dimensions` at the end of journal.csv — `costCenter=FERT, project=P1` — because the types are the tenant's own master data and a carrier cannot have a column for each. They are part of what was recorded about the entry, journalExport carries them, and the mapping used to drop them. The column is there when the exported lines carry at least one dimension, like partners.csv is there when there are partners: books without dimensions get the carrier `gdpdu-data-carrier` pins, unchanged.",
+  "covers": [
+    "F-IO-012"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "Pruefer GmbH",
+      "baseCurrency": "EUR"
+    },
+    "accounts": [
+      {
+        "number": "1200",
+        "name": "Bank",
+        "type": "asset",
+        "subtype": "bank"
+      },
+      {
+        "number": "6000",
+        "name": "Bürobedarf",
+        "type": "expense"
+      }
+    ],
+    "fiscalYears": [
+      {
+        "year": 2026,
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      },
+      {
+        "year": 2027,
+        "start": "2027-01-01",
+        "end": "2027-12-31"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "op": "defineDimensionType",
+      "input": {
+        "code": "costCenter"
+      }
+    },
+    {
+      "op": "defineDimensionType",
+      "input": {
+        "code": "project"
+      }
+    },
+    {
+      "op": "defineDimensionValue",
+      "input": {
+        "type": "costCenter",
+        "code": "FERT"
+      }
+    },
+    {
+      "op": "defineDimensionValue",
+      "input": {
+        "type": "project",
+        "code": "P1"
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "ER-1",
+          "voucherDate": "2026-03-10"
+        },
+        "entryDate": "2026-03-10",
+        "text": "Papier",
+        "lines": [
+          {
+            "account": "6000",
+            "side": "debit",
+            "money": {
+              "amount": "60.00",
+              "currency": "EUR"
+            },
+            "dimensions": [
+              {
+                "type": "costCenter",
+                "code": "FERT"
+              },
+              {
+                "type": "project",
+                "code": "P1"
+              }
+            ]
+          },
+          {
+            "account": "6000",
+            "side": "debit",
+            "money": {
+              "amount": "40.00",
+              "currency": "EUR"
+            },
+            "dimensions": [
+              {
+                "type": "costCenter",
+                "code": "FERT"
+              }
+            ]
+          },
+          {
+            "account": "1200",
+            "side": "credit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "ER-2",
+          "voucherDate": "2027-03-10"
+        },
+        "entryDate": "2027-03-10",
+        "text": "Papier",
+        "lines": [
+          {
+            "account": "6000",
+            "side": "debit",
+            "money": {
+              "amount": "10.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1200",
+            "side": "credit",
+            "money": {
+              "amount": "10.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "gdpduExport",
+      "params": {
+        "fiscalYear": 2026
+      },
+      "expect": {
+        "comment": "At least one exported line carries a dimension, so the column is there and index.xml describes it; the line without one leaves it empty",
+        "indexXml": "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"no\"?>\n<!DOCTYPE DataSet SYSTEM \"gdpdu-01-03-2019.dtd\">\n<DataSet>\n  <Version>1.0</Version>\n  <DataSupplier>\n    <Name>Pruefer GmbH</Name>\n    <Location>019ea186-6500-7000-8000-000000000001</Location>\n    <Comment>summae, exportiert 2026-06-07T10:00:00.000Z</Comment>\n  </DataSupplier>\n  <Media>\n    <Name>Disk1</Name>\n    <Table>\n      <URL>journal.csv</URL>\n      <Name>Journal</Name>\n      <Description>Buchungssätze, eine Zeile je Buchungsposition (Journalfunktion)</Description>\n      <UTF8 />\n      <DecimalSymbol>.</DecimalSymbol>\n      <DigitGroupingSymbol>,</DigitGroupingSymbol>\n      <VariableLength>\n        <ColumnDelimiter>;</ColumnDelimiter>\n        <RecordDelimiter>&#13;&#10;</RecordDelimiter>\n        <TextEncapsulator>\"</TextEncapsulator>\n        <VariablePrimaryKey>\n          <Name>entryId</Name>\n          <Description>Eindeutige Buchungs-ID (UUIDv7)</Description>\n          <AlphaNumeric />\n        </VariablePrimaryKey>\n        <VariablePrimaryKey>\n          <Name>lineNumber</Name>\n          <Description>Position innerhalb der Buchung, ab 1</Description>\n          <Numeric>\n            <Accuracy>0</Accuracy>\n          </Numeric>\n        </VariablePrimaryKey>\n        <VariableColumn>\n          <Name>sequenceNumber</Name>\n          <Description>Lückenlose Journalnummer je Geschäftsjahr</Description>\n          <Numeric>\n            <Accuracy>0</Accuracy>\n          </Numeric>\n        </VariableColumn>\n        <VariableColumn>\n          <Name>entryDate</Name>\n          <Description>Buchungsdatum (zonenlos)</Description>\n          <Date>\n            <Format>YYYY-MM-DD</Format>\n          </Date>\n        </VariableColumn>\n        <VariableColumn>\n          <Name>voucherId</Name>\n          <Description>Belegreferenz (Pflicht)</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>voucherNumber</Name>\n          <Description>Belegnummer des referenzierten Belegs</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>text</Name>\n          <Description>Buchungstext</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>accountNumber</Name>\n          <Description>Kontonummer (führende Nullen signifikant)</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>accountName</Name>\n          <Description>Kontobezeichnung zum Zeitpunkt des Exports</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>side</Name>\n          <Description>debit|credit (Soll/Haben)</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>amount</Name>\n          <Description>Betrag in Belegwährung, Vorzeichen positiv</Description>\n          <Numeric>\n            <Accuracy>2</Accuracy>\n          </Numeric>\n        </VariableColumn>\n        <VariableColumn>\n          <Name>currency</Name>\n          <Description>ISO-4217-Code</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>taxCode</Name>\n          <Description>Steuerschlüssel des Packs, leer wenn ungetaggt</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>taxReportingKey</Name>\n          <Description>Meldeschlüssel (z. B. UStVA-Kennzahl)</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>status</Name>\n          <Description>entered|finalized (Festschreibung)</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>reverses</Name>\n          <Description>Bei Storno: ID der stornierten Buchung</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>reversedBy</Name>\n          <Description>Bei stornierter Buchung: ID der Stornobuchung</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>recordedAt</Name>\n          <Description>Erfassungszeitpunkt (kanonisch, UTC)</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>dimensions</Name>\n          <Description>Zusatzkontierung als Typ=Wert (z. B. Kostenstelle), mehrere durch Komma getrennt</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <ForeignKey>\n          <Name>accountNumber</Name>\n          <References>accounts.csv</References>\n        </ForeignKey>\n        <ForeignKey>\n          <Name>voucherId</Name>\n          <References>vouchers.csv</References>\n        </ForeignKey>\n      </VariableLength>\n    </Table>\n    <Table>\n      <URL>accounts.csv</URL>\n      <Name>Konten</Name>\n      <Description>Kontenplan (Kontenfunktion)</Description>\n      <UTF8 />\n      <DecimalSymbol>.</DecimalSymbol>\n      <DigitGroupingSymbol>,</DigitGroupingSymbol>\n      <VariableLength>\n        <ColumnDelimiter>;</ColumnDelimiter>\n        <RecordDelimiter>&#13;&#10;</RecordDelimiter>\n        <TextEncapsulator>\"</TextEncapsulator>\n        <VariablePrimaryKey>\n          <Name>number</Name>\n          <Description>Kontonummer</Description>\n          <AlphaNumeric />\n        </VariablePrimaryKey>\n        <VariableColumn>\n          <Name>name</Name>\n          <Description>Kontobezeichnung</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>type</Name>\n          <Description>asset|liability|equity|expense|revenue</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>subtype</Name>\n          <Description>Kanonischer Subtyp (bank, cash, ar, ap, tax_in, …)</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>status</Name>\n          <Description>active|locked</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n      </VariableLength>\n    </Table>\n    <Table>\n      <URL>vouchers.csv</URL>\n      <Name>Belege</Name>\n      <Description>Belegstammdaten; die Belegbilder selbst gehören dem Archiv</Description>\n      <UTF8 />\n      <DecimalSymbol>.</DecimalSymbol>\n      <DigitGroupingSymbol>,</DigitGroupingSymbol>\n      <VariableLength>\n        <ColumnDelimiter>;</ColumnDelimiter>\n        <RecordDelimiter>&#13;&#10;</RecordDelimiter>\n        <TextEncapsulator>\"</TextEncapsulator>\n        <VariablePrimaryKey>\n          <Name>voucherId</Name>\n          <Description>Eindeutige Beleg-ID</Description>\n          <AlphaNumeric />\n        </VariablePrimaryKey>\n        <VariableColumn>\n          <Name>voucherNumber</Name>\n          <Description>Belegnummer</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>voucherDate</Name>\n          <Description>Belegdatum</Description>\n          <Date>\n            <Format>YYYY-MM-DD</Format>\n          </Date>\n        </VariableColumn>\n        <VariableColumn>\n          <Name>serviceDate</Name>\n          <Description>Leistungsdatum, falls erfasst — maßgeblich für die Steuerregelversion</Description>\n          <Date>\n            <Format>YYYY-MM-DD</Format>\n          </Date>\n        </VariableColumn>\n        <VariableColumn>\n          <Name>kind</Name>\n          <Description>Belegart</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>partnerId</Name>\n          <Description>Geschäftspartner, falls zugeordnet</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n      </VariableLength>\n    </Table>\n    <Table>\n      <URL>auditLog.csv</URL>\n      <Name>Aenderungsprotokoll</Name>\n      <Description>Audit-Trail; seit Format 0.8 hash-verkettet (Unveränderbarkeit prüfbar)</Description>\n      <UTF8 />\n      <DecimalSymbol>.</DecimalSymbol>\n      <DigitGroupingSymbol>,</DigitGroupingSymbol>\n      <VariableLength>\n        <ColumnDelimiter>;</ColumnDelimiter>\n        <RecordDelimiter>&#13;&#10;</RecordDelimiter>\n        <TextEncapsulator>\"</TextEncapsulator>\n        <VariablePrimaryKey>\n          <Name>recordId</Name>\n          <Description>Eindeutige Satz-ID</Description>\n          <AlphaNumeric />\n        </VariablePrimaryKey>\n        <VariableColumn>\n          <Name>at</Name>\n          <Description>Änderungszeitpunkt (kanonisch, UTC)</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>actor</Name>\n          <Description>Vom Aufrufer gemeldete Identität; nie verifiziert</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>objectType</Name>\n          <Description>Betroffener Objekttyp; \"redacted\" = nach Löschrecht geleerte Hülle</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>objectId</Name>\n          <Description>Betroffenes Objekt</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>action</Name>\n          <Description>created|corrected|finalized|locked|…</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>changes</Name>\n          <Description>Vorher/Nachher-Diff der geänderten Felder (JSON)</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>previousRecordHash</Name>\n          <Description>SHA-256 des Vorgängersatzes (Hash-Kette)</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n        <VariableColumn>\n          <Name>recordHash</Name>\n          <Description>SHA-256 dieses Satzes</Description>\n          <AlphaNumeric />\n        </VariableColumn>\n      </VariableLength>\n    </Table>\n  </Media>\n</DataSet>\n",
+        "tables": [
+          {
+            "url": "journal.csv",
+            "rowCount": 3,
+            "content": "entryId;lineNumber;sequenceNumber;entryDate;voucherId;voucherNumber;text;accountNumber;accountName;side;amount;currency;taxCode;taxReportingKey;status;reverses;reversedBy;recordedAt;dimensions\r\n019ea186-6500-7000-8000-00000000000c;1;1;2026-03-10;019ea186-6500-7000-8000-00000000000a;ER-1;Papier;6000;Bürobedarf;debit;60.00;EUR;;;entered;;;2026-06-07T10:00:00.000Z;costCenter=FERT, project=P1\r\n019ea186-6500-7000-8000-00000000000c;2;1;2026-03-10;019ea186-6500-7000-8000-00000000000a;ER-1;Papier;6000;Bürobedarf;debit;40.00;EUR;;;entered;;;2026-06-07T10:00:00.000Z;costCenter=FERT\r\n019ea186-6500-7000-8000-00000000000c;3;1;2026-03-10;019ea186-6500-7000-8000-00000000000a;ER-1;Papier;1200;Bank;credit;100.00;EUR;;;entered;;;2026-06-07T10:00:00.000Z;\r\n"
+          },
+          {
+            "url": "accounts.csv"
+          },
+          {
+            "url": "vouchers.csv"
+          },
+          {
+            "url": "auditLog.csv"
+          }
+        ]
+      }
+    },
+    {
+      "name": "gdpduExport",
+      "params": {
+        "fiscalYear": 2027
+      },
+      "expect": {
+        "comment": "The same books, a year whose lines carry none: no column",
+        "tables": [
+          {
+            "url": "journal.csv",
+            "rowCount": 2,
+            "content": "entryId;lineNumber;sequenceNumber;entryDate;voucherId;voucherNumber;text;accountNumber;accountName;side;amount;currency;taxCode;taxReportingKey;status;reverses;reversedBy;recordedAt\r\n019ea186-6500-7000-8000-000000000010;1;1;2027-03-10;019ea186-6500-7000-8000-00000000000e;ER-2;Papier;6000;Bürobedarf;debit;10.00;EUR;;;entered;;;2026-06-07T10:00:00.000Z\r\n019ea186-6500-7000-8000-000000000010;2;1;2027-03-10;019ea186-6500-7000-8000-00000000000e;ER-2;Papier;1200;Bank;credit;10.00;EUR;;;entered;;;2026-06-07T10:00:00.000Z\r\n"
+          },
+          {
+            "url": "accounts.csv"
+          },
+          {
+            "url": "vouchers.csv"
+          },
+          {
+            "url": "auditLog.csv"
+          }
+        ]
+      }
+    }
+  ]
+}
