@@ -123,6 +123,14 @@ export function freshTenant(buildTenant: TenantBuilder, ids?: (clock: FixedClock
   tenant.inventory.setRuleModule({
     inventory: { categories: [{ account: '1140', changeAccount: '5200' }] },
   });
+  tenant.receivables.setRuleModule({
+    receivables: {
+      specificAllowanceAccount: '1480',
+      generalAllowanceAccount: '1490',
+      expenseAccount: '4930',
+      incomeAccount: '8400',
+    },
+  });
   return tenant;
 }
 
@@ -581,6 +589,17 @@ export const AUDITED: readonly Case[] = [
     },
   },
   {
+    op: 'reclassifyAsset',
+    objectType: 'asset',
+    action: 'reclassified',
+    run: (ops) => {
+      const { voucherId } = seed(ops);
+      const assetId = acquire(ops, voucherId);
+      ops.execute('createAccount', { number: '0499', name: 'Andere Anlagen', type: 'asset' });
+      ops.execute('reclassifyAsset', { assetId, assetAccount: '0499', date: '2026-06-30' });
+    },
+  },
+  {
     op: 'bookSpecialDepreciation',
     objectType: 'asset',
     action: 'specialDepreciationBooked',
@@ -704,6 +723,15 @@ export const AUDITED: readonly Case[] = [
         valuationDate: '2026-12-31',
         categories: [{ account: '1140', quantity: '100', unitCost: '12.50' }],
       });
+    },
+  },
+  {
+    op: 'valuateReceivables',
+    objectType: 'receivablesValuation',
+    action: 'valued',
+    run: (ops) => {
+      seed(ops);
+      ops.execute('valuateReceivables', { valuationDate: '2026-12-31', generalRate: '1' });
     },
   },
   {

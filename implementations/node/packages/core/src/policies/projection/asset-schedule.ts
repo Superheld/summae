@@ -1,5 +1,7 @@
+import type { FiscalCalendar } from '../../ledger/fiscal-calendar.js';
 import type { AssetRepository } from '../../port.js';
 import type { Asset } from '../expansion/assets/asset.js';
+import type { AccountNumber } from '../../substrate/account-number.js';
 import { CalendarDate } from '../../substrate/calendar-date.js';
 import type { Currency } from '../../substrate/currency.js';
 import { Money } from '../../substrate/money.js';
@@ -16,6 +18,7 @@ const FIGURES = [
   'depreciationOfYear',
   'writeUpsOfYear',
   'depreciationOnDisposals',
+  'depreciationOnTransfers',
   'closingDepreciation',
   'openingBookValue',
   'closingBookValue',
@@ -38,12 +41,12 @@ type Figure = (typeof FIGURES)[number];
  * per-asset rows because that is where a figure is checked, and the per-account totals because that
  * is where it is filed.
  *
- * **`transfers` is always `0.00`, and saying why is more useful than leaving the column out.** A
- * statutory schedule has a column for reclassifications between positions. summae has no operation
- * that moves an asset from one account to another, so the column is *structurally* zero rather than
- * unimplemented — a schedule missing the column would be incomplete for whoever files it, and one
- * that silently omitted it would be worse. If a transfer operation ever arrives, this column starts
- * carrying figures and nothing else about the shape changes.
+ * **An asset that moved to another account has a row on each** (F-CORE-058): cost and accumulated
+ * depreciation leave the one and arrive on the other under `transfers` and `depreciationOnTransfers`,
+ * so both columns add up to zero over all accounts.
+ *
+ * **It explains the asset accounts, so it holds what is on them** (IMPL-082). An asset expensed at once
+ * never was. A pooled one that was sold still is, where the pack keeps the pool whole until its term ends.
  *
  * **What a disposal does to the year.** The whole accumulated depreciation of a disposed asset
  * leaves with it: it is reported under `onDisposals` and the closing accumulated depreciation is
@@ -54,39 +57,42 @@ export class AssetScheduleProjection {
   constructor(
     private readonly baseCurrency: Currency,
     private readonly assets: AssetRepository,
+    private readonly calendar: FiscalCalendar,
+    private readonly leavesAccountOn: (asset: Asset) => CalendarDate | null,
   ) {}
 
   compute(params: Record<string, unknown>): Record<string, unknown> {
     const fiscalYear = integerOr(params.fiscalYear, 0);
-    const yearStart = CalendarDate.of(`${String(fiscalYear).padStart(4, '0')}-01-01`);
-    const yearEnd = CalendarDate.of(`${String(fiscalYear).padStart(4, '0')}-12-31`);
+    const yearStart = this.calendar.startOf(fiscalYear);
+    const yearEnd = this.calendar.endOf(fiscalYear);
 
-    const assets = [...this.assets.all()].sort((a, b) => {
-      const byAccount = a.assetAccount.compareTo(b.assetAccount);
-      if (byAccount !== 0) return byAccount;
-      const byDate = a.acquiredOn.compareTo(b.acquiredOn);
-      return byDate !== 0 ? byDate : a.id.compareTo(b.id);
-    });
+    const stays = this.assets
+      .all()
+      .filter((asset) => asset.route !== 'immediate_expense')
+      .flatMap((asset) => this.staysOf(asset))
+      // Not there yet, or gone before the year began: both would show a row of zeros.
+      .filter(({ from, until }) => !from.isAfter(yearEnd) && until?.isBefore(yearStart) !== true)
+      .sort(
+        (a, b) =>
+          a.account.compareTo(b.account) ||
+          a.asset.acquiredOn.compareTo(b.asset.acquiredOn) ||
+          a.asset.id.compareTo(b.asset.id) ||
+          a.position - b.position,
+      );
 
     const rows: Array<Record<string, unknown>> = [];
     const byAccount = new Map<string, Record<Figure, Money>>();
 
-    for (const asset of assets) {
-      // An asset acquired after the year has no line in it at all. One disposed before it has none
-      // either — both would otherwise show a row of zeros that a reader has to discount.
-      if (asset.acquiredOn.isAfter(yearEnd)) continue;
-      const disposedOn = asset.disposedOnDate();
-      if (disposedOn !== null && disposedOn.isBefore(yearStart)) continue;
-
-      const figures = this.scheduleFor(asset, yearStart, yearEnd);
+    for (const stay of stays) {
+      const figures = this.scheduleFor(stay, yearStart, yearEnd);
+      const account = stay.account.value;
       rows.push({
-        assetId: asset.id.value,
-        name: asset.name,
-        account: asset.assetAccount.value,
+        assetId: stay.asset.id.value,
+        name: stay.asset.name,
+        account,
         ...Object.fromEntries(FIGURES.map((key) => [key, figures[key].amountAsString()])),
       });
 
-      const account = asset.assetAccount.value;
       const group = byAccount.get(account) ?? this.zeroFigures();
       for (const key of FIGURES) group[key] = group[key].add(figures[key]);
       byAccount.set(account, group);
@@ -115,62 +121,100 @@ export class AssetScheduleProjection {
     return Object.fromEntries(FIGURES.map((key) => [key, zero])) as Record<Figure, Money>;
   }
 
-  private scheduleFor(asset: Asset, yearStart: CalendarDate, yearEnd: CalendarDate): Record<Figure, Money> {
+  /** An asset's time on each account it was on. All but the last end with a transfer. */
+  private staysOf(asset: Asset): Stay[] {
+    const transfers = asset.assetTransfers();
+
+    return [...transfers, null].map((next, position) => {
+      const previous = transfers[position - 1] ?? null;
+      return {
+        asset,
+        position,
+        account: next?.from ?? asset.assetAccount,
+        from: previous?.date ?? asset.acquiredOn,
+        until: next?.date ?? this.leavesAccountOn(asset),
+        endsWithTransfer: next !== null,
+        firstDepreciation: previous?.depreciationsBefore ?? 0,
+        endOfDepreciations: next?.depreciationsBefore ?? Number.MAX_SAFE_INTEGER,
+      };
+    });
+  }
+
+  private scheduleFor(stay: Stay, yearStart: CalendarDate, yearEnd: CalendarDate): Record<Figure, Money> {
+    const { asset } = stay;
     const zero = Money.zero(this.baseCurrency);
-    const acquiredInYear = !asset.acquiredOn.isBefore(yearStart);
-    const disposedOn = asset.disposedOnDate();
-    const disposedInYear = disposedOn !== null && !disposedOn.isAfter(yearEnd);
+    const cost = asset.acquisitionCost;
+    const heldAtStart = stay.from.isBefore(yearStart);
+    const arrivedByTransfer = !heldAtStart && stay.position > 0;
+    const left = stay.until !== null && !stay.until.isAfter(yearEnd);
 
-    const openingCost = acquiredInYear ? zero : asset.acquisitionCost;
-    const additions = acquiredInYear ? asset.acquisitionCost : zero;
-    const disposals = disposedInYear ? asset.acquisitionCost : zero;
-    const closingCost = openingCost.add(additions).subtract(disposals);
-
-    const openingDepreciation = acquiredInYear ? zero : asset.accumulatedDepreciationAt(dayBefore(yearStart));
-
+    const openingDepreciation = heldAtStart ? asset.accumulatedDepreciationAt(dayBefore(yearStart)) : zero;
+    let arrivedDepreciation = zero;
     let depreciationOfYear = zero;
     let writeUpsOfYear = zero;
-    for (const booking of asset.depreciationsForPersistence()) {
-      const date = CalendarDate.of(booking.date);
-      if (date.isBefore(yearStart) || date.isAfter(yearEnd)) continue;
+    asset.depreciationsForPersistence().forEach((booking, index) => {
+      if (index >= stay.endOfDepreciations) return;
 
       const amount = Money.of(booking.amount.amount, this.baseCurrency);
+      if (index < stay.firstDepreciation) {
+        if (arrivedByTransfer) arrivedDepreciation = arrivedDepreciation.add(amount);
+        return;
+      }
+
+      const date = CalendarDate.of(booking.date);
+      if (date.isBefore(yearStart) || date.isAfter(yearEnd)) return;
       if (booking.kind === 'writeUp') {
         // A write-up is stored as a negative depreciation so every existing reader picks it up; here
         // it is reported positive under its own name, because a schedule that showed it as "less
         // depreciation" would hide a legally distinct event.
         writeUpsOfYear = writeUpsOfYear.add(amount.negate());
-        continue;
+        return;
       }
       depreciationOfYear = depreciationOfYear.add(amount);
-    }
+    });
 
-    const depreciationOnDisposals = disposedInYear
-      ? openingDepreciation.add(depreciationOfYear).subtract(writeUpsOfYear)
-      : zero;
+    // Whatever leaves the account takes all of its accumulated depreciation with it.
+    const accumulated = openingDepreciation.add(arrivedDepreciation).add(depreciationOfYear).subtract(writeUpsOfYear);
+    const disposed = left && !stay.endsWithTransfer;
+    const movedOn = left && stay.endsWithTransfer;
 
-    const closingDepreciation = openingDepreciation
-      .add(depreciationOfYear)
-      .subtract(writeUpsOfYear)
-      .subtract(depreciationOnDisposals);
+    const openingCost = heldAtStart ? cost : zero;
+    const additions = heldAtStart || arrivedByTransfer ? zero : cost;
+    const disposals = disposed ? cost : zero;
+    const transfers = (arrivedByTransfer ? cost : zero).subtract(movedOn ? cost : zero);
+    const closingCost = openingCost.add(additions).subtract(disposals).add(transfers);
+    const depreciationOnDisposals = disposed ? accumulated : zero;
+    const depreciationOnTransfers = arrivedDepreciation.subtract(movedOn ? accumulated : zero);
+    const closingDepreciation = left ? zero : accumulated;
 
     return {
       openingCost,
       additions,
       disposals,
-      // Structurally zero: see the class comment. The column is here so the schedule is complete in
-      // shape, not because a transfer could occur and did not.
-      transfers: zero,
+      transfers,
       closingCost,
       openingDepreciation,
       depreciationOfYear,
       writeUpsOfYear,
       depreciationOnDisposals,
+      depreciationOnTransfers,
       closingDepreciation,
       openingBookValue: openingCost.subtract(openingDepreciation),
       closingBookValue: closingCost.subtract(closingDepreciation),
     };
   }
+}
+
+interface Stay {
+  readonly asset: Asset;
+  readonly position: number;
+  readonly account: AccountNumber;
+  readonly from: CalendarDate;
+  readonly until: CalendarDate | null;
+  readonly endsWithTransfer: boolean;
+  /** The part of the asset's depreciation history that was booked on this account. */
+  readonly firstDepreciation: number;
+  readonly endOfDepreciations: number;
 }
 
 /**

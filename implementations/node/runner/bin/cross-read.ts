@@ -136,6 +136,7 @@ const AGGREGATE_COLUMNS: ReadonlyArray<readonly [string, ReadonlyArray<readonly 
   ['provisions', [['payload', 'provision']]],
   ['deferrals', [['payload', 'deferral']]],
   ['inventory_valuations', [['payload', 'inventoryValuation']]],
+  ['receivables_valuations', [['payload', 'receivablesValuation']]],
   ['fiscal_years', [['periods', 'fiscalYearPeriods']]],
   ['tenants', [['config', 'tenantConfiguration']]],
 ];

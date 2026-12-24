@@ -6,12 +6,15 @@ namespace Summae\Core\Policies\Expansion\Assets;
 
 use Summae\Core\DomainError;
 use Summae\Core\Ledger\AuditWriter;
+use Summae\Core\Ledger\FiscalCalendar;
 use Summae\Core\Ledger\Ledger;
+use Summae\Core\Port\AccountRepository;
 use Summae\Core\Port\AssetRepository;
 use Summae\Core\Port\FiscalYearRepository;
 use Summae\Core\Port\VoucherRepository;
 use Summae\Core\Records\Voucher;
 use Summae\Core\Substrate\AccountNumber;
+use Summae\Core\Substrate\AccountType;
 use Summae\Core\Substrate\CalendarDate;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Exception\InvalidValue;
@@ -37,6 +40,8 @@ use Summae\Core\Substrate\Uuid;
  */
 final class AssetService
 {
+    private readonly FiscalCalendar $calendar;
+
     /**
      * @param array<string, mixed> $ruleModule gwgThresholds, usefulLife, account keys
      */
@@ -45,6 +50,7 @@ final class AssetService
         private readonly AssetRepository $assets,
         private readonly FiscalYearRepository $fiscalYears,
         private readonly VoucherRepository $vouchers,
+        private readonly AccountRepository $accounts,
         private readonly Ledger $ledger,
         private readonly IdGenerator $ids,
         private array $ruleModule = [],
@@ -55,6 +61,7 @@ final class AssetService
         private readonly ?Uuid $tenantId = null,
         private readonly ?AuditWriter $audit = null,
     ) {
+        $this->calendar = new FiscalCalendar($fiscalYears);
     }
 
     /**
@@ -248,6 +255,7 @@ final class AssetService
         $asset->assertActive();
 
         $disposedOn = CalendarDate::of(is_string($input['disposedOn'] ?? null) ? $input['disposedOn'] : '');
+        $asset->assertNotTransferredAfter($disposedOn);
         $asset->dispose($disposedOn);
         $this->assets->save($asset);
 
@@ -279,7 +287,7 @@ final class AssetService
         $lines = $this->disposalLines($asset, $carrying, $proceeds, $bankAccount, $proceedsAccount);
 
         if ($lines !== []) {
-            $this->postMachineEntry($disposedOn, $voucherId, sprintf('Asset disposal %s', $asset->name), $this->withDimensions($asset, $lines));
+            $this->postAbout($asset, $disposedOn, $voucherId, sprintf('Asset disposal %s', $asset->name), $lines);
         }
 
         $this->trace($input, 'asset', $asset->id, 'disposed', [
@@ -360,20 +368,21 @@ final class AssetService
             ), ['assetId' => $asset->id->value]);
         }
 
-        $date = CalendarDate::of(sprintf('%04d-12-31', $fiscalYear));
+        $date = $this->calendar->endOf($fiscalYear);
 
         $voucherId = is_string($input['voucherId'] ?? null) && $input['voucherId'] !== ''
             ? $this->requireVoucherId($input['voucherId'])
             : $this->usageVoucher($asset, $fiscalYear);
 
-        $entry = $this->postMachineEntry(
+        $entry = $this->postAbout(
+            $asset,
             $date,
             $voucherId,
             sprintf('Output depreciation %s %d (%d units)', $asset->name, $fiscalYear, $units),
-            $this->withDimensions($asset, [
+            [
                 ['account' => $this->depreciationExpenseAccount(), 'side' => 'debit', 'money' => $amount->jsonSerialize()],
                 ['account' => $asset->assetAccount->value, 'side' => 'credit', 'money' => $amount->jsonSerialize()],
-            ]),
+            ],
         );
 
         $before = $asset->reportedUnits();
@@ -404,7 +413,7 @@ final class AssetService
         $voucher = new Voucher(
             $this->ids->next(),
             sprintf('LAFA-%d-%s', $fiscalYear, substr($asset->id->value, -6)),
-            CalendarDate::of(sprintf('%04d-12-31', $fiscalYear)),
+            $this->calendar->endOf($fiscalYear),
             kind: 'internal',
         );
         $this->vouchers->add($voucher);
@@ -467,20 +476,21 @@ final class AssetService
             ), ['amount' => $amount->amountAsString(), 'remaining' => $remaining->amountAsString()]);
         }
 
-        $date = CalendarDate::of(sprintf('%04d-12-31', $fiscalYear));
+        $date = $this->calendar->endOf($fiscalYear);
 
         $voucherId = is_string($input['voucherId'] ?? null) && $input['voucherId'] !== ''
             ? $this->requireVoucherId($input['voucherId'])
             : $this->specialDepreciationVoucher($asset, $fiscalYear);
 
-        $entry = $this->postMachineEntry(
+        $entry = $this->postAbout(
+            $asset,
             $date,
             $voucherId,
             sprintf('Special depreciation %s %d', $asset->name, $fiscalYear),
-            $this->withDimensions($asset, [
+            [
                 ['account' => $this->depreciationExpenseAccount(), 'side' => 'debit', 'money' => $amount->jsonSerialize()],
                 ['account' => $asset->assetAccount->value, 'side' => 'credit', 'money' => $amount->jsonSerialize()],
-            ]),
+            ],
         );
 
         $asset->recordSpecialDepreciation($date, $amount, $entry);
@@ -507,7 +517,7 @@ final class AssetService
         $voucher = new Voucher(
             $this->ids->next(),
             sprintf('SAFA-%d-%s', $fiscalYear, substr($asset->id->value, -6)),
-            CalendarDate::of(sprintf('%04d-12-31', $fiscalYear)),
+            $this->calendar->endOf($fiscalYear),
             kind: 'internal',
         );
         $this->vouchers->add($voucher);
@@ -545,7 +555,7 @@ final class AssetService
 
             $budget = $cost->allocate($rate, (string) round(100 - (float) $rate, 4))[0];
 
-            return [$budget, $acquiredOn->year() + $years - 1];
+            return [$budget, $this->calendar->yearOf($acquiredOn) + $years - 1];
         }
 
         throw new DomainError('E_PACK_INCOHERENT', sprintf(
@@ -619,14 +629,15 @@ final class AssetService
             ? $this->requireVoucherId($input['voucherId'])
             : $this->writeDownVoucher($asset, $date);
 
-        $entry = $this->postMachineEntry(
+        $entry = $this->postAbout(
+            $asset,
             $date,
             $voucherId,
             sprintf('Write-down %s: %s', $asset->name, $reason),
-            $this->withDimensions($asset, [
+            [
                 ['account' => $this->impairmentExpenseAccount(), 'side' => 'debit', 'money' => $amount->jsonSerialize()],
                 ['account' => $asset->assetAccount->value, 'side' => 'credit', 'money' => $amount->jsonSerialize()],
-            ]),
+            ],
         );
 
         $asset->recordWriteDown($date, $amount, $entry, $openPlanMonths);
@@ -730,14 +741,15 @@ final class AssetService
             ? $this->requireVoucherId($input['voucherId'])
             : $this->writeUpVoucher($asset, $date);
 
-        $entry = $this->postMachineEntry(
+        $entry = $this->postAbout(
+            $asset,
             $date,
             $voucherId,
             sprintf('Write-up %s: %s', $asset->name, $reason),
-            $this->withDimensions($asset, [
+            [
                 ['account' => $asset->assetAccount->value, 'side' => 'debit', 'money' => $amount->jsonSerialize()],
                 ['account' => $this->writeUpIncomeAccount(), 'side' => 'credit', 'money' => $amount->jsonSerialize()],
-            ]),
+            ],
         );
 
         $asset->recordWriteUp($date, $amount, $entry, $openPlanMonths);
@@ -798,6 +810,114 @@ final class AssetService
         $this->vouchers->add($voucher);
 
         return $voucher->id;
+    }
+
+    /**
+     * Moves an asset to another asset account at its carrying amount (F-CORE-058): a building bought to be
+     * let that the business now uses itself, a machine that was filed in the wrong place.
+     *
+     * It is neither a disposal nor an acquisition. Nothing is gained or lost, the plan runs on, and the
+     * movement schedule shows it in columns of its own. Doing it by hand moves the balance and leaves the
+     * register behind, which goes on depreciating the old account.
+     *
+     * @param array<string, mixed> $input
+     *
+     * @return array<string, mixed>
+     */
+    public function reclassifyAsset(array $input): array
+    {
+        $asset = $this->requireAsset($input['assetId'] ?? null);
+        $asset->assertActive();
+
+        // An expensed asset is on no asset account; a pooled one shares its account with the pool it
+        // belongs to and cannot leave it alone.
+        if ($asset->route !== AssetRoute::Capitalize) {
+            throw new DomainError('E_INPUT_INVALID', sprintf(
+                'reclassifyAsset: applies to a capitalised asset, not to route "%s"',
+                $asset->route->value,
+            ), ['assetId' => $asset->id->value, 'route' => $asset->route->value]);
+        }
+
+        $from = $asset->assetAccount;
+        $to = AccountNumber::of(is_string($input['assetAccount'] ?? null) ? $input['assetAccount'] : '');
+        $account = $this->accounts->byNumber($to);
+        if ($account === null) {
+            throw new DomainError('E_ACCOUNT_UNKNOWN', sprintf('account %s does not exist', $to->value), ['account' => $to->value]);
+        }
+        if ($account->type !== AccountType::Asset || $to->equals($from)) {
+            throw new DomainError('E_INPUT_INVALID', sprintf(
+                'reclassifyAsset: "assetAccount" must be another asset account, %s is %s',
+                $to->value,
+                $to->equals($from) ? 'the one it is on' : sprintf('of type "%s"', $account->type->value),
+            ), ['assetAccount' => $to->value]);
+        }
+
+        $date = CalendarDate::of(is_string($input['date'] ?? null) ? $input['date'] : '');
+        $last = $asset->lastMovementOn();
+        if ($date->isBefore($last)) {
+            throw new DomainError('E_INPUT_INVALID', sprintf(
+                'reclassifyAsset: something was booked about asset %s on %s already, so its carrying amount on %s can no longer be moved',
+                $asset->id->value,
+                $last->iso,
+                $date->iso,
+            ), ['assetId' => $asset->id->value, 'date' => $date->iso, 'lastMovementOn' => $last->iso]);
+        }
+
+        $bookValue = $asset->bookValueAt(null);
+        $voucherId = $input['voucherId'] ?? null;
+        $text = $input['text'] ?? null;
+        $entryId = $bookValue->isZero() ? null : $this->postAbout(
+            $asset,
+            $date,
+            is_string($voucherId) ? $this->requireVoucherId($voucherId) : $this->reclassificationVoucher($asset, $date),
+            is_string($text) ? $text : sprintf('Reclassification %s', $asset->name),
+            [
+                ['account' => $to->value, 'side' => 'debit', 'money' => $bookValue->jsonSerialize()],
+                ['account' => $from->value, 'side' => 'credit', 'money' => $bookValue->jsonSerialize()],
+            ],
+        );
+
+        $asset->transferTo($to, $date, $entryId);
+        $this->assets->save($asset);
+        $this->trace($input, 'asset', $asset->id, 'reclassified', ['assetAccount' => ['from' => $from->value, 'to' => $to->value]]);
+
+        return [
+            'assetId' => $asset->id->value,
+            'entryId' => $entryId?->value,
+            'from' => $from->value,
+            'to' => $to->value,
+            'acquisitionCost' => $asset->acquisitionCost->amountAsString(),
+            'accumulatedDepreciation' => $asset->accumulatedDepreciationAt(null)->amountAsString(),
+            'bookValue' => $bookValue->amountAsString(),
+        ];
+    }
+
+    private function reclassificationVoucher(Asset $asset, CalendarDate $date): Uuid
+    {
+        $voucher = new Voucher(
+            $this->ids->next(),
+            sprintf('UMB-%s-%s', str_replace('-', '', $date->iso), substr($asset->id->value, -6)),
+            $date,
+            kind: 'internal',
+        );
+        $this->vouchers->add($voucher);
+
+        return $voucher->id;
+    }
+
+    /**
+     * The day an asset leaves its account, or null. For a pooled one that its pack keeps in the pool
+     * after a sale, that is the end of the pool's term, not the day of the sale.
+     */
+    public function leavesAccountOn(Asset $asset): ?CalendarDate
+    {
+        $disposedOn = $asset->disposedOn();
+        if ($disposedOn === null || !$this->staysInPool($asset)) {
+            return $disposedOn;
+        }
+        $termEnds = $this->calendar->endOf($this->planMonthYear($asset, count($asset->monthlySchedule)));
+
+        return $termEnds->isAfter($disposedOn) ? $termEnds : $disposedOn;
     }
 
     private function rebaseAfterSpecialWindow(Asset $asset, int $fiscalYear): void
@@ -918,14 +1038,15 @@ final class AssetService
 
             $bookingDate = $this->bookingDate($asset, $fiscalYear, $period, $months);
 
-            $entry = $this->postMachineEntry(
+            $entry = $this->postAbout(
+                $asset,
                 $bookingDate,
                 $this->depreciationVoucher($asset, $fiscalYear, $period),
                 sprintf('Depreciation %s %d%s', $asset->name, $fiscalYear, $period === null ? '' : sprintf('/%02d', $period)),
-                $this->withDimensions($asset, [
+                [
                     ['account' => $this->depreciationExpenseAccount(), 'side' => 'debit', 'money' => $amount->jsonSerialize()],
                     ['account' => $asset->assetAccount->value, 'side' => 'credit', 'money' => $amount->jsonSerialize()],
-                ]),
+                ],
             );
 
             // Record the distribution over the plan months (idempotency + asOf).
@@ -1080,6 +1201,27 @@ final class AssetService
         $periodEntity = $year->period($period);
         $life = count($asset->monthlySchedule);
 
+        if ($this->isDissolvedByFiscalYear($asset)) {
+            // One part of the pool per fiscal year. A year with fewer periods than plan months takes the
+            // rest in its last one.
+            $first = ($fiscalYear - $this->calendar->yearOf($asset->acquiredOn)) * 12 + $period;
+            $amount = Money::zero($this->baseCurrency);
+            if ($first < 1 || $first > $life) {
+                return [[], $amount, false];
+            }
+
+            $isLast = $period === count($year->periods());
+            $open = [];
+            for ($planMonth = $first; $planMonth < $first + ($isLast ? 12 - ($first - 1) % 12 : 1); $planMonth++) {
+                if (!$asset->isMonthBooked($planMonth)) {
+                    $open[] = $planMonth;
+                    $amount = $amount->add($asset->monthlySchedule[$planMonth - 1]);
+                }
+            }
+
+            return [$open, $amount, $open === []];
+        }
+
         for ($planMonth = 1; $planMonth <= $life; $planMonth++) {
             $date = $asset->planMonthDate($planMonth);
 
@@ -1185,6 +1327,18 @@ final class AssetService
         );
     }
 
+    /**
+     * An entry about an asset's carrying amount.
+     *
+     * @param list<array<string, mixed>> $lines
+     */
+    private function postAbout(Asset $asset, CalendarDate $date, Uuid $voucherId, string $text, array $lines): Uuid
+    {
+        $asset->assertNotTransferredAfter($date);
+
+        return $this->postMachineEntry($date, $voucherId, $text, $this->withDimensions($asset, $lines));
+    }
+
     /** @param list<array<string, mixed>> $lines */
     private function postMachineEntry(CalendarDate $date, Uuid $voucherId, string $text, array $lines): Uuid
     {
@@ -1206,7 +1360,7 @@ final class AssetService
         $voucher = new Voucher(
             $this->ids->next(),
             sprintf('AFA-%d%s-%s', $fiscalYear, $period === null ? '' : sprintf('-%02d', $period), substr($asset->id->value, -6)),
-            CalendarDate::of(sprintf('%04d-12-31', $fiscalYear)),
+            $this->calendar->endOf($fiscalYear),
             kind: 'internal',
         );
         $this->vouchers->add($voucher);
@@ -1324,21 +1478,25 @@ final class AssetService
      * belonging to the following fiscal year were pulled into this one. Which months belong to a
      * fiscal year is what a fiscal year is; reading it off the calendar was simply wrong.
      *
-     * Falls back to the calendar year for a month beyond every fiscal year that has been set up.
-     * That is not a second opinion about the boundary — it keeps the weighting COMPLETE. The yearly
-     * amount comes from allocating the cost across all buckets by month count, so dropping the
-     * months that reach past the last configured year would push their share into the years that
-     * remain and write the asset off too fast. With calendar-year fiscal years the fallback is
-     * identical to the answer above; with deviating ones it is the old behaviour, and it corrects
-     * itself as soon as the year is created. The honest limit: set up the fiscal years an asset
-     * runs through.
+     * A month beyond every fiscal year that has been set up has one as well (`FiscalCalendar`). Leaving it
+     * out would push its share into the years that remain; filing it under its calendar year put half of
+     * the next year into this one wherever the two differ (IMPL-082).
      */
     private function planMonthYear(Asset $asset, int $planMonth): int
     {
-        $date = $asset->planMonthDate($planMonth);
-        $year = $this->fiscalYears->forDate($date);
+        // A pool is dissolved in equal parts per fiscal year, however short one is, so its twelve plan
+        // months belong to one year each time (IMPL-082).
+        if ($this->isDissolvedByFiscalYear($asset)) {
+            return $this->calendar->yearOf($asset->acquiredOn) + intdiv($planMonth - 1, 12);
+        }
 
-        return $year === null ? $date->year() : $year->year;
+        return $this->calendar->yearOf($asset->planMonthDate($planMonth));
+    }
+
+    private function isDissolvedByFiscalYear(Asset $asset): bool
+    {
+        return $asset->route === AssetRoute::Pool
+            && ($this->applicableThreshold($asset->acquiredOn)['poolProRataInFirstYear'] ?? null) === false;
     }
 
     /**
@@ -1612,11 +1770,12 @@ final class AssetService
             return;
         }
 
-        $entry = $this->postMachineEntry(
+        $entry = $this->postAbout(
+            $asset,
             $disposedOn,
             $voucherId,
             sprintf('Depreciation up to disposal %s', $asset->name),
-            $this->withDimensions($asset, [
+            [
                 [
                     'account' => $this->depreciationExpenseAccount(),
                     'side' => 'debit',
@@ -1627,7 +1786,7 @@ final class AssetService
                     'side' => 'credit',
                     'money' => $amount->jsonSerialize(),
                 ],
-            ]),
+            ],
         );
 
         $amounts = $this->monthAmounts($asset, $due, $amount);

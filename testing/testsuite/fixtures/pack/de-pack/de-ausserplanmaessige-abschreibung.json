@@ -1,0 +1,117 @@
+{
+  "fixture": "de-ausserplanmaessige-abschreibung",
+  "description": "An unscheduled write-down has its own line in the income statement (§ 277 Abs. 3 HGB), beside the ordinary depreciation of the same machine. In the pack it has its own account.",
+  "covers": [
+    "F-AST-002",
+    "F-CORE-024"
+  ],
+  "setup": {},
+  "steps": [
+    {
+      "op": "createTenant",
+      "input": {
+        "name": "Maschinenbau GmbH",
+        "baseCurrency": "EUR",
+        "pack": "de",
+        "firstFiscalYear": 2026
+      },
+      "expect": {
+        "result": {
+          "id": "$T1"
+        }
+      }
+    },
+    {
+      "op": "createVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "ER-1",
+          "voucherDate": "2026-01-02"
+        }
+      },
+      "expect": {
+        "result": {
+          "id": "$V1"
+        }
+      }
+    },
+    {
+      "op": "acquireAsset",
+      "input": {
+        "tenant": "$T1",
+        "name": "Fräsmaschine",
+        "assetClass": "machine",
+        "assetAccount": "0100",
+        "acquisitionCost": {
+          "amount": "12000.00",
+          "currency": "EUR"
+        },
+        "acquiredOn": "2026-01-02",
+        "voucherId": "$V1",
+        "usefulLifeMonths": 120,
+        "gwgChoice": "capitalize"
+      },
+      "expect": {
+        "result": {
+          "route": "capitalize",
+          "id": "$A1"
+        }
+      }
+    },
+    {
+      "op": "runDepreciation",
+      "input": {
+        "tenant": "$T1",
+        "fiscalYear": 2026
+      },
+      "expect": {
+        "result": {
+          "totalDepreciation": {
+            "amount": "1200.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "writeDownAsset",
+      "input": {
+        "tenant": "$T1",
+        "assetId": "$A1",
+        "amount": {
+          "amount": "4000.00",
+          "currency": "EUR"
+        },
+        "date": "2026-12-31",
+        "voucherId": "$V1",
+        "reason": "Spindelschaden"
+      },
+      "expect": {
+        "result": {}
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "incomeStatement",
+      "params": {
+        "tenant": "$T1",
+        "fiscalYear": 2026,
+        "mapping": "de-guv"
+      },
+      "expect": {
+        "positions": [
+          {
+            "key": "5",
+            "amount": "-1200.00"
+          },
+          {
+            "key": "5a",
+            "amount": "-4000.00"
+          }
+        ]
+      }
+    }
+  ]
+}

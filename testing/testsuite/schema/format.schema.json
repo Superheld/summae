@@ -912,7 +912,8 @@
             "inventory",
             "provisions",
             "deferrals",
-            "inputTaxAdjustment"
+            "inputTaxAdjustment",
+            "receivables"
           ]
         },
         "version": {
@@ -938,7 +939,8 @@
               "inventory",
               "provisions",
               "deferrals",
-              "inputTaxAdjustment"
+              "inputTaxAdjustment",
+              "receivables"
             ]
           }
         },
@@ -1806,6 +1808,46 @@
             },
             "additionalProperties": false
           }
+        },
+        "transfers": {
+          "type": "array",
+          "description": "Seit 0.11: Umgliederungen auf ein anderes Anlagekonto (F-CORE-058). Fehlt bei \u00e4lteren Best\u00e4nden; das Gut steht dann, wo es zugegangen ist.",
+          "items": {
+            "type": "object",
+            "required": [
+              "date",
+              "from",
+              "to",
+              "entryId",
+              "depreciationsBefore"
+            ],
+            "properties": {
+              "date": {
+                "$ref": "#/$defs/date"
+              },
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "entryId": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "depreciationsBefore": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false,
@@ -2367,6 +2409,171 @@
       },
       "additionalProperties": false,
       "description": "Der AKT des Bewertens von Vorräten (§ 240 Abs. 1, § 253 Abs. 4 HGB), wie die Adapter ihn ablegen (v0.10) — nicht ein Lagerbestand. summae führt KEIN Lagerkonto: Mengen sind Eingabe eines Vorgangs und werden nicht fortgeschrieben. Was bleibt, ist die Bewertung selbst: welche Menge zu welchem Wert, woher der Wert kam (source: input oder ein freigegebener Herstellungskosten-Lauf), was der Vergleich mit dem Marktwert ergab (writtenDownToMarket) und welche Buchung daraus wurde. Die Mengen- und Wertfelder sind DEZIMALSTRINGS, keine JSON-Zahlen — 0.1 ist nicht 0.1, und eine Menge, die in PHP und Node verschieden zurückliest, bricht die Byte-Parität beim ersten Export. Eine erneute Bewertung derselben Periode ist eine neue version; die alte bleibt, weil eine Korrektur zur Geschichte gehört."
+    },
+    "receivablesValuation": {
+      "type": "object",
+      "required": [
+        "id",
+        "valuationDate",
+        "version",
+        "items",
+        "generalRate",
+        "generalBase",
+        "specific",
+        "general",
+        "change",
+        "entryId"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "valuationDate": {
+          "$ref": "#/$defs/date"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "openItemId",
+              "remaining",
+              "net",
+              "rate",
+              "allowance",
+              "reason"
+            ],
+            "properties": {
+              "openItemId": {
+                "$ref": "#/$defs/uuid"
+              },
+              "remaining": {
+                "type": "string",
+                "pattern": "^-?\\d+(\\.\\d+)?$"
+              },
+              "net": {
+                "type": "string",
+                "pattern": "^-?\\d+(\\.\\d+)?$"
+              },
+              "rate": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "allowance": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reason": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "generalRate": {
+          "type": "string",
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        },
+        "generalBase": {
+          "$ref": "#/$defs/money"
+        },
+        "specific": {
+          "type": "object",
+          "required": [
+            "account",
+            "opening",
+            "closing",
+            "change"
+          ],
+          "properties": {
+            "account": {
+              "type": "string",
+              "minLength": 1
+            },
+            "opening": {
+              "type": "string",
+              "pattern": "^-?\\d+(\\.\\d+)?$"
+            },
+            "closing": {
+              "type": "string",
+              "pattern": "^-?\\d+(\\.\\d+)?$"
+            },
+            "change": {
+              "type": "string",
+              "pattern": "^-?\\d+(\\.\\d+)?$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "general": {
+          "type": "object",
+          "required": [
+            "account",
+            "opening",
+            "closing",
+            "change"
+          ],
+          "properties": {
+            "account": {
+              "type": "string",
+              "minLength": 1
+            },
+            "opening": {
+              "type": "string",
+              "pattern": "^-?\\d+(\\.\\d+)?$"
+            },
+            "closing": {
+              "type": "string",
+              "pattern": "^-?\\d+(\\.\\d+)?$"
+            },
+            "change": {
+              "type": "string",
+              "pattern": "^-?\\d+(\\.\\d+)?$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "change": {
+          "$ref": "#/$defs/money"
+        },
+        "entryId": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "description": "Eine Bewertung der Forderungen zu einem Stichtag (F-CORE-059, seit 0.11). items nennt jede Forderung, die an dem Tag offen war: remaining brutto, net ohne die Umsatzsteuer ihrer Buchung. rate ist null, wo der allgemeine Satz galt. specific und general sind die beiden Wertberichtigungen, je mit Konto, Stand davor, Stand danach und gebuchter Differenz. reason ist Betreiber-Freitext (docs/gdpr-conformance.md \u00a7 1)."
     },
     "fiscalYearPeriods": {
       "type": "array",

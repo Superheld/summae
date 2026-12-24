@@ -2,7 +2,7 @@
   "formatVersion": "0.6",
   "id": "de-konten",
   "kind": "accounts",
-  "version": "2026.9",
+  "version": "2026.10",
   "name": "Deutschland — Kontenrahmen (eigener Entwurf, keine SKR-Übernahme)",
   "contributes": [
     "accounts"
@@ -75,6 +75,16 @@
         "type": "asset"
       },
       {
+        "number": "1480",
+        "name": "Einzelwertberichtigungen auf Forderungen",
+        "type": "asset"
+      },
+      {
+        "number": "1490",
+        "name": "Pauschalwertberichtigung auf Forderungen",
+        "type": "asset"
+      },
+      {
         "number": "1500",
         "name": "Vorsteuer Regelsatz",
         "type": "asset",
@@ -118,6 +128,31 @@
         "name": "Privat",
         "type": "equity",
         "subtype": "private"
+      },
+      {
+        "number": "2500",
+        "name": "Nicht eingeforderte ausstehende Einlagen",
+        "type": "equity"
+      },
+      {
+        "number": "2510",
+        "name": "Kapitalrücklage",
+        "type": "equity"
+      },
+      {
+        "number": "2520",
+        "name": "Gesetzliche Rücklage",
+        "type": "equity"
+      },
+      {
+        "number": "2530",
+        "name": "Satzungsmäßige Rücklagen",
+        "type": "equity"
+      },
+      {
+        "number": "2540",
+        "name": "Andere Gewinnrücklagen",
+        "type": "equity"
       },
       {
         "number": "3000",
@@ -241,6 +276,11 @@
         "type": "revenue"
       },
       {
+        "number": "4920",
+        "name": "Erträge aus der Herabsetzung von Wertberichtigungen auf Forderungen",
+        "type": "revenue"
+      },
+      {
         "number": "5000",
         "name": "Wareneinsatz und Fremdleistungen",
         "type": "expense"
@@ -336,8 +376,18 @@
         "type": "expense"
       },
       {
+        "number": "6590",
+        "name": "Außerplanmäßige Abschreibungen auf Anlagen",
+        "type": "expense"
+      },
+      {
         "number": "6700",
         "name": "Forderungsverluste",
+        "type": "expense"
+      },
+      {
+        "number": "6710",
+        "name": "Einstellungen in Wertberichtigungen auf Forderungen",
         "type": "expense"
       },
       {

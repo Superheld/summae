@@ -5,40 +5,41 @@ declare(strict_types=1);
 namespace Summae\Core\Composition;
 
 use Summae\Core\DomainError;
-use Summae\Core\Substrate\Exception\CurrencyMismatch;
-use Summae\Core\Substrate\Exception\InvalidValue;
 use Summae\Core\Ledger\AuditWriter;
+use Summae\Core\Ledger\FiscalCalendar;
 use Summae\Core\Policies\Projection\AccountSheetProjection;
+use Summae\Core\Policies\Projection\AccountsProjection;
 use Summae\Core\Policies\Projection\AssetRegisterProjection;
 use Summae\Core\Policies\Projection\AssetScheduleProjection;
 use Summae\Core\Policies\Projection\AuditDataExportProjection;
 use Summae\Core\Policies\Projection\AuditLogProjection;
 use Summae\Core\Policies\Projection\AuditTrailIntegrityProjection;
-use Summae\Core\Policies\Projection\GdpduExportProjection;
 use Summae\Core\Policies\Projection\BalanceSheetProjection;
 use Summae\Core\Policies\Projection\CashBasisProjection;
 use Summae\Core\Policies\Projection\CashJournalProjection;
+use Summae\Core\Policies\Projection\CostingRunsProjection;
 use Summae\Core\Policies\Projection\DatevExportProjection;
 use Summae\Core\Policies\Projection\DuplicateVouchersProjection;
 use Summae\Core\Policies\Projection\EcSalesListProjection;
+use Summae\Core\Policies\Projection\FiscalYearsProjection;
+use Summae\Core\Policies\Projection\GdpduExportProjection;
 use Summae\Core\Policies\Projection\IncomeStatementProjection;
 use Summae\Core\Policies\Projection\JournalExportProjection;
-use Summae\Core\Policies\Projection\Mapping\MappingImporter;
-use Summae\Core\Policies\Projection\AccountsProjection;
-use Summae\Core\Policies\Projection\CostingRunsProjection;
 use Summae\Core\Policies\Projection\JournalProjection;
+use Summae\Core\Policies\Projection\Mapping\MappingImporter;
 use Summae\Core\Policies\Projection\MeasurementConsistencyProjection;
-use Summae\Core\Policies\Projection\FiscalYearsProjection;
-use Summae\Core\Policies\Projection\UnappropriatedResult;
-use Summae\Core\Policies\Projection\UnappropriatedResultProjection;
 use Summae\Core\Policies\Projection\OpenItemsProjection;
 use Summae\Core\Policies\Projection\PersonalDataDescriptionProjection;
 use Summae\Core\Policies\Projection\SystemDescriptionProjection;
 use Summae\Core\Policies\Projection\TenantConfigurationProjection;
 use Summae\Core\Policies\Projection\TrialBalanceProjection;
+use Summae\Core\Policies\Projection\UnappropriatedResult;
+use Summae\Core\Policies\Projection\UnappropriatedResultProjection;
 use Summae\Core\Policies\Projection\UnfinalizedEntriesProjection;
 use Summae\Core\Policies\Projection\VatReturnProjection;
 use Summae\Core\Records\OpenItem;
+use Summae\Core\Substrate\Exception\CurrencyMismatch;
+use Summae\Core\Substrate\Exception\InvalidValue;
 use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\PostResult;
@@ -127,6 +128,8 @@ final readonly class TenantOperations
             'runDepreciation' => $tenant->assetService->runDepreciation($input),
             'valuateInventory' => $tenant->inventory?->valuate($input)
                 ?? throw new DomainError('E_NOT_IMPLEMENTED', 'Operation "valuateInventory" is not defined'),
+            'valuateReceivables' => $tenant->receivables?->valuate($input)
+                ?? throw new DomainError('E_NOT_IMPLEMENTED', 'Operation "valuateReceivables" is not defined'),
             'recognizeProvision' => $tenant->provisionService?->recognize($input)
                 ?? throw new DomainError('E_NOT_IMPLEMENTED', 'Operation "recognizeProvision" is not defined'),
             'useProvision' => $tenant->provisionService?->use($input)
@@ -143,6 +146,7 @@ final readonly class TenantOperations
                 ?? throw new DomainError('E_NOT_IMPLEMENTED', 'Operation "adjustInputTax" is not defined'),
             'writeDownAsset' => $tenant->assetService->writeDownAsset($input),
             'writeUpAsset' => $tenant->assetService->writeUpAsset($input),
+            'reclassifyAsset' => $tenant->assetService->reclassifyAsset($input),
             'bookSpecialDepreciation' => $tenant->assetService->bookSpecialDepreciation($input),
             'reportAssetUsage' => $tenant->assetService->reportAssetUsage($input),
             'allocate' => $this->allocate($input),
@@ -226,6 +230,7 @@ final readonly class TenantOperations
                 $tenant->assets,
                 $tenant->provisions,
                 $tenant->deferrals,
+                $tenant->receivablesValuations,
             ))->compute($params),
             'auditTrailIntegrity' => (new AuditTrailIntegrityProjection($tenant->audit))->run(),
             'duplicateVouchers' => (new DuplicateVouchersProjection(
@@ -267,7 +272,12 @@ final readonly class TenantOperations
             ))->compute($params),
             'cashJournal' => (new CashJournalProjection($tenant->baseCurrency, $tenant->accounts, $tenant->journal))->compute($params),
             'assetRegister' => (new AssetRegisterProjection($tenant->assets))->compute($params),
-            'assetSchedule' => (new AssetScheduleProjection($tenant->baseCurrency, $tenant->assets))->compute($params),
+            'assetSchedule' => (new AssetScheduleProjection(
+                $tenant->baseCurrency,
+                $tenant->assets,
+                new FiscalCalendar($tenant->fiscalYears),
+                $tenant->assetService->leavesAccountOn(...),
+            ))->compute($params),
             'costingRuns' => (new CostingRunsProjection($tenant->costingRuns))->compute($params),
             'costAllocationSheet' => $tenant->costing->costAllocationSheet($params),
             'overheadRates' => $tenant->costing->overheadRates($params),
@@ -275,6 +285,8 @@ final readonly class TenantOperations
             'measurementConsistency' => (new MeasurementConsistencyProjection($tenant->costingRuns))->compute($params),
             'inventoryValuation' => $tenant->inventory?->valuationReport($params)
                 ?? throw new DomainError('E_NOT_IMPLEMENTED', 'Projection "inventoryValuation" is not defined'),
+            'receivablesValuation' => $tenant->receivables?->valuationReport($params)
+                ?? throw new DomainError('E_NOT_IMPLEMENTED', 'Projection "receivablesValuation" is not defined'),
             'provisionRegister' => $tenant->provisionService?->register($params)
                 ?? throw new DomainError('E_NOT_IMPLEMENTED', 'Projection "provisionRegister" is not defined'),
             'deferralRegister' => $tenant->deferralService?->register($params)

@@ -3,6 +3,8 @@ import { ResultAppropriationService } from '../policies/expansion/result-appropr
 import { EntityProfileService, LegalFormRegistry } from '../policies/projection/legal-forms.js';
 import { CostingService } from '../policies/expansion/costing/costing-service.js';
 import { InventoryService } from '../policies/expansion/inventory/inventory-service.js';
+import { FiscalCalendar } from '../ledger/fiscal-calendar.js';
+import { ReceivablesService } from '../policies/expansion/receivables/receivables-service.js';
 import { ProvisionService } from '../policies/expansion/provisions/provision-service.js';
 import { DeferralService } from '../policies/expansion/deferrals/deferral-service.js';
 import { InputTaxAdjustmentService } from '../policies/expansion/tax/input-tax-adjustment-service.js';
@@ -15,6 +17,7 @@ import {
   InMemoryOpenItemRepository,
   InMemoryCostingRunRepository,
   InMemoryInventoryValuationRepository,
+  InMemoryReceivablesValuationRepository,
   InMemoryProvisionRepository,
   InMemoryDeferralRepository,
   InMemoryPartnerRepository,
@@ -42,6 +45,7 @@ import type {
   AuditTrail,
   CostingRunRepository,
   InventoryValuationRepository,
+  ReceivablesValuationRepository,
   DeferralRepository,
   ProvisionRepository,
   FiscalYearRepository,
@@ -79,6 +83,8 @@ export class Tenant {
     readonly costingRuns: CostingRunRepository,
     /** Same, for stock (F-CORE-050) — `inventoryValuation` reads it. */
     readonly inventoryValuations: InventoryValuationRepository,
+    /** Same, for receivables (F-CORE-059): `receivablesValuation` reads it. */
+    readonly receivablesValuations: ReceivablesValuationRepository,
     /** Same, for provisions (F-CORE-051) — `provisionRegister` reads it. */
     readonly provisions: ProvisionRepository,
     /** Same, for prepaid and deferred items (F-CORE-053) — `deferralRegister` reads it. */
@@ -96,6 +102,7 @@ export class Tenant {
     readonly resultAppropriation: ResultAppropriationService,
     readonly costing: CostingService,
     readonly inventory: InventoryService,
+    readonly receivables: ReceivablesService,
     readonly provisionService: ProvisionService,
     readonly deferralService: DeferralService,
     /**
@@ -225,6 +232,7 @@ export class Tenant {
         partners: new InMemoryPartnerRepository(work),
         costingRuns: new InMemoryCostingRunRepository(work),
         inventoryValuations: new InMemoryInventoryValuationRepository(work),
+        receivablesValuations: new InMemoryReceivablesValuationRepository(work),
         provisions: new InMemoryProvisionRepository(work),
         deferrals: new InMemoryDeferralRepository(work),
         audit: new InMemoryAuditTrail(work),
@@ -264,6 +272,7 @@ export class Tenant {
       partners: PartnerRepository;
       costingRuns: CostingRunRepository;
       inventoryValuations: InventoryValuationRepository;
+      receivablesValuations: ReceivablesValuationRepository;
       provisions: ProvisionRepository;
       deferrals: DeferralRepository;
       audit: AuditTrail;
@@ -297,6 +306,7 @@ export class Tenant {
       partners,
       costingRuns,
       inventoryValuations,
+      receivablesValuations,
       provisions,
       deferrals,
       audit,
@@ -336,7 +346,7 @@ export class Tenant {
       auditWriter,
       configStore,
     );
-    const assetService = new AssetService(baseCurrency, assets, fiscalYears, vouchers, ledger, ids, tenantId, auditWriter);
+    const assetService = new AssetService(baseCurrency, assets, fiscalYears, vouchers, accounts, ledger, ids, tenantId, auditWriter);
     const resultAppropriation = new ResultAppropriationService(baseCurrency, accounts, journal, ledger, auditWriter);
     const costing = new CostingService(
       baseCurrency,
@@ -359,6 +369,18 @@ export class Tenant {
       ids,
       {},
       tenantId,
+      auditWriter,
+    );
+    const receivables = new ReceivablesService(
+      baseCurrency,
+      accounts,
+      journal,
+      openItems,
+      vouchers,
+      receivablesValuations,
+      new FiscalCalendar(fiscalYears),
+      ledger,
+      ids,
       auditWriter,
     );
     const provisionService = new ProvisionService(
@@ -408,6 +430,7 @@ export class Tenant {
       partners,
       costingRuns,
       inventoryValuations,
+      receivablesValuations,
       provisions,
       deferrals,
       audit,
@@ -418,6 +441,7 @@ export class Tenant {
       resultAppropriation,
       costing,
       inventory,
+      receivables,
       provisionService,
       deferralService,
       inputTaxAdjustment,

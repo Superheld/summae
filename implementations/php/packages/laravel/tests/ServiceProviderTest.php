@@ -130,7 +130,7 @@ final class ServiceProviderTest extends TestCase
         $files = glob(__DIR__ . '/../database/migrations/*.php') ?: [''];
 
         self::assertSame(
-            ['2026_12_24_000001_update_summae_tables.php', 'c48fcefe'],
+            ['2026_12_24_000001_update_summae_tables.php', '3ad5919a'],
             [basename(end($files)), hash('crc32b', implode("\n", $columns))],
         );
     }

@@ -1,0 +1,515 @@
+{
+  "fixture": "asset-schedule-matches-the-accounts",
+  "description": "The movement schedule explains the balance of the asset accounts, so its closing carrying amounts are those balances. Four things broke that, all of them invisible with a calendar year and ordinary assets (IMPL-082). (1) Output-based depreciation and the additional allowance were booked on 31 December of the year's number. A fiscal year is named after the year it ends in; for one that ends on 30 June that day lies in the NEXT fiscal year. (2) The schedule cut its year from January to December. (3) The window of the additional allowance was counted from the calendar year of the acquisition, which for a purchase in the first half of a deviating year closed it a year early. (4) The schedule listed an asset that was expensed at once, which never stood on an asset account, and it took a sold item out of a pool that the pack keeps whole until its term ends.",
+  "covers": [
+    "F-CORE-055",
+    "F-CORE-016"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "Fixture GmbH",
+      "baseCurrency": "EUR"
+    },
+    "accounts": [
+      {
+        "number": "0300",
+        "name": "Fuhrpark und Ausstattung",
+        "type": "asset",
+        "subtype": "fixed_asset"
+      },
+      {
+        "number": "0350",
+        "name": "Sammelposten",
+        "type": "asset",
+        "subtype": "fixed_asset"
+      },
+      {
+        "number": "1200",
+        "name": "Bank",
+        "type": "asset",
+        "subtype": "bank"
+      },
+      {
+        "number": "4830",
+        "name": "Abschreibungen",
+        "type": "expense"
+      },
+      {
+        "number": "4855",
+        "name": "Sofortabschreibung",
+        "type": "expense"
+      },
+      {
+        "number": "4910",
+        "name": "Erträge aus Anlagenabgang",
+        "type": "revenue"
+      },
+      {
+        "number": "6900",
+        "name": "Verluste aus Anlagenabgang",
+        "type": "expense"
+      }
+    ],
+    "fiscalYears": [
+      {
+        "year": 2027,
+        "start": "2026-07-01",
+        "end": "2027-06-30"
+      },
+      {
+        "year": 2028,
+        "start": "2027-07-01",
+        "end": "2028-06-30"
+      },
+      {
+        "year": 2029,
+        "start": "2028-07-01",
+        "end": "2029-06-30"
+      },
+      {
+        "year": 2030,
+        "start": "2029-07-01",
+        "end": "2030-06-30"
+      },
+      {
+        "year": 2031,
+        "start": "2030-07-01",
+        "end": "2031-06-30"
+      }
+    ],
+    "vouchers": [
+      {
+        "id": "$V1",
+        "voucherNumber": "AN-001",
+        "voucherDate": "2026-08-01"
+      },
+      {
+        "id": "$V2",
+        "voucherNumber": "AN-002",
+        "voucherDate": "2026-08-01"
+      },
+      {
+        "id": "$V3",
+        "voucherNumber": "AN-003",
+        "voucherDate": "2026-08-01"
+      },
+      {
+        "id": "$V4",
+        "voucherNumber": "AN-004",
+        "voucherDate": "2026-08-01"
+      }
+    ],
+    "ruleModule": {
+      "usefulLife": [
+        {
+          "assetClass": "rack",
+          "months": 120
+        },
+        {
+          "assetClass": "lorry",
+          "months": 108
+        }
+      ],
+      "gwgThresholds": [
+        {
+          "validFrom": "2018-01-01",
+          "validTo": null,
+          "immediateMax": "800.00",
+          "poolMin": "250.01",
+          "poolMax": "1000.00",
+          "poolYears": 5,
+          "poolReducedOnDisposal": false,
+          "poolProRataInFirstYear": false
+        }
+      ],
+      "specialDepreciation": [
+        {
+          "validFrom": "2020-01-01",
+          "validTo": null,
+          "rate": "40.00",
+          "years": 5
+        }
+      ],
+      "assetAccounts": {
+        "acquisitionCounterAccount": "1200",
+        "depreciationExpenseAccount": "4830",
+        "gwgExpenseAccount": "4855",
+        "disposalProceedsAccount": "4910",
+        "disposalLossAccount": "6900"
+      }
+    }
+  },
+  "steps": [
+    {
+      "op": "acquireAsset",
+      "input": {
+        "name": "LKW",
+        "assetClass": "lorry",
+        "assetAccount": "0300",
+        "acquisitionCost": {
+          "amount": "40000.00",
+          "currency": "EUR"
+        },
+        "acquiredOn": "2026-09-01",
+        "voucherId": "$V1",
+        "depreciationMethod": "units_of_production",
+        "totalUnits": 200000
+      },
+      "expect": {
+        "result": {
+          "id": "$A1"
+        }
+      }
+    },
+    {
+      "op": "acquireAsset",
+      "input": {
+        "name": "Regal",
+        "assetClass": "rack",
+        "assetAccount": "0300",
+        "acquisitionCost": {
+          "amount": "12000.00",
+          "currency": "EUR"
+        },
+        "acquiredOn": "2026-08-01",
+        "voucherId": "$V2",
+        "specialDepreciation": true
+      },
+      "expect": {
+        "result": {
+          "id": "$A2"
+        }
+      }
+    },
+    {
+      "op": "acquireAsset",
+      "input": {
+        "name": "Stuhl",
+        "assetClass": "rack",
+        "assetAccount": "0300",
+        "acquisitionCost": {
+          "amount": "200.00",
+          "currency": "EUR"
+        },
+        "acquiredOn": "2026-08-01",
+        "voucherId": "$V3"
+      },
+      "expect": {
+        "result": {
+          "route": "immediate_expense"
+        }
+      }
+    },
+    {
+      "op": "acquireAsset",
+      "input": {
+        "name": "Kamera",
+        "assetClass": "rack",
+        "assetAccount": "0350",
+        "acquisitionCost": {
+          "amount": "600.00",
+          "currency": "EUR"
+        },
+        "acquiredOn": "2026-10-01",
+        "voucherId": "$V4",
+        "gwgChoice": "pool"
+      },
+      "expect": {
+        "result": {
+          "id": "$A4",
+          "route": "pool"
+        }
+      }
+    },
+    {
+      "op": "disposeAsset",
+      "input": {
+        "assetId": "$A4",
+        "disposedOn": "2027-03-31",
+        "proceeds": {
+          "amount": "100.00",
+          "currency": "EUR"
+        }
+      },
+      "expect": {
+        "result": {
+          "status": "disposed"
+        }
+      }
+    },
+    {
+      "op": "reportAssetUsage",
+      "input": {
+        "assetId": "$A1",
+        "fiscalYear": 2027,
+        "units": 20000
+      },
+      "expect": {
+        "result": {
+          "amount": "4000.00"
+        }
+      }
+    },
+    {
+      "op": "bookSpecialDepreciation",
+      "input": {
+        "assetId": "$A2",
+        "fiscalYear": 2027,
+        "amount": {
+          "amount": "1000.00",
+          "currency": "EUR"
+        }
+      },
+      "expect": {
+        "result": {
+          "remainingAllowance": "3800.00"
+        }
+      }
+    },
+    {
+      "op": "runDepreciation",
+      "input": {
+        "fiscalYear": 2027
+      },
+      "expect": {
+        "comment": "Regal elf Monate zu 100,00, Sammelposten ein Fünftel von 600,00",
+        "result": {
+          "totalDepreciation": {
+            "amount": "1220.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "runDepreciation",
+      "input": {
+        "fiscalYear": 2028
+      },
+      "expect": {
+        "result": {
+          "totalDepreciation": {
+            "amount": "1320.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "runDepreciation",
+      "input": {
+        "fiscalYear": 2029
+      },
+      "expect": {
+        "result": {
+          "totalDepreciation": {
+            "amount": "1320.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "runDepreciation",
+      "input": {
+        "fiscalYear": 2030
+      },
+      "expect": {
+        "result": {
+          "totalDepreciation": {
+            "amount": "1320.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "runDepreciation",
+      "input": {
+        "fiscalYear": 2031
+      },
+      "expect": {
+        "result": {
+          "totalDepreciation": {
+            "amount": "1320.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "bookSpecialDepreciation",
+      "input": {
+        "assetId": "$A2",
+        "fiscalYear": 2031,
+        "amount": {
+          "amount": "500.00",
+          "currency": "EUR"
+        }
+      },
+      "expect": {
+        "comment": "Das fünfte Geschäftsjahr. Nach dem Kalenderjahr der Anschaffung wäre das Fenster 2030 zu gewesen",
+        "result": {
+          "remainingAllowance": "3300.00"
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "trialBalance",
+      "params": {
+        "fiscalYear": 2027
+      },
+      "expect": {
+        "rows": [
+          {
+            "account": "0300",
+            "balance": "45900.00"
+          },
+          {
+            "account": "0350",
+            "balance": "480.00"
+          },
+          {
+            "account": "1200",
+            "balance": "-52700.00"
+          },
+          {
+            "account": "4830",
+            "balance": "6220.00"
+          },
+          {
+            "account": "4855",
+            "balance": "200.00"
+          },
+          {
+            "account": "4910",
+            "balance": "-100.00"
+          }
+        ]
+      }
+    },
+    {
+      "name": "assetSchedule",
+      "params": {
+        "fiscalYear": 2027
+      },
+      "expect": {
+        "assets": [
+          {
+            "name": "Regal"
+          },
+          {
+            "name": "LKW"
+          },
+          {
+            "name": "Kamera"
+          }
+        ],
+        "byAccount": [
+          {
+            "account": "0300",
+            "openingCost": "0.00",
+            "additions": "52000.00",
+            "disposals": "0.00",
+            "transfers": "0.00",
+            "closingCost": "52000.00",
+            "openingDepreciation": "0.00",
+            "depreciationOfYear": "6100.00",
+            "writeUpsOfYear": "0.00",
+            "depreciationOnDisposals": "0.00",
+            "depreciationOnTransfers": "0.00",
+            "closingDepreciation": "6100.00",
+            "openingBookValue": "0.00",
+            "closingBookValue": "45900.00"
+          },
+          {
+            "account": "0350",
+            "openingCost": "0.00",
+            "additions": "600.00",
+            "disposals": "0.00",
+            "transfers": "0.00",
+            "closingCost": "600.00",
+            "openingDepreciation": "0.00",
+            "depreciationOfYear": "120.00",
+            "writeUpsOfYear": "0.00",
+            "depreciationOnDisposals": "0.00",
+            "depreciationOnTransfers": "0.00",
+            "closingDepreciation": "120.00",
+            "openingBookValue": "0.00",
+            "closingBookValue": "480.00"
+          }
+        ]
+      }
+    },
+    {
+      "name": "trialBalance",
+      "params": {
+        "fiscalYear": 2031
+      },
+      "expect": {
+        "rows": [
+          {
+            "account": "0300",
+            "balance": "40600.00"
+          },
+          {
+            "account": "0350",
+            "balance": "0.00"
+          },
+          {
+            "account": "1200",
+            "balance": "-52700.00"
+          },
+          {
+            "account": "4830",
+            "balance": "1820.00"
+          }
+        ]
+      }
+    },
+    {
+      "name": "assetSchedule",
+      "params": {
+        "fiscalYear": 2031
+      },
+      "expect": {
+        "byAccount": [
+          {
+            "account": "0300",
+            "openingCost": "52000.00",
+            "additions": "0.00",
+            "disposals": "0.00",
+            "transfers": "0.00",
+            "closingCost": "52000.00",
+            "openingDepreciation": "9700.00",
+            "depreciationOfYear": "1700.00",
+            "writeUpsOfYear": "0.00",
+            "depreciationOnDisposals": "0.00",
+            "depreciationOnTransfers": "0.00",
+            "closingDepreciation": "11400.00",
+            "openingBookValue": "42300.00",
+            "closingBookValue": "40600.00"
+          },
+          {
+            "account": "0350",
+            "openingCost": "600.00",
+            "additions": "0.00",
+            "disposals": "600.00",
+            "transfers": "0.00",
+            "closingCost": "0.00",
+            "openingDepreciation": "480.00",
+            "depreciationOfYear": "120.00",
+            "writeUpsOfYear": "0.00",
+            "depreciationOnDisposals": "600.00",
+            "depreciationOnTransfers": "0.00",
+            "closingDepreciation": "0.00",
+            "openingBookValue": "120.00",
+            "closingBookValue": "0.00"
+          }
+        ]
+      }
+    }
+  ]
+}

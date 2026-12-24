@@ -2,6 +2,7 @@ import type {
   AssetRepository,
   AuditTrail,
   DeferralRepository,
+  ReceivablesValuationRepository,
   PartnerRepository,
   ProvisionRepository,
   VoucherRepository,
@@ -48,6 +49,7 @@ export class PersonalDataDescriptionProjection {
     private readonly assets?: AssetRepository,
     private readonly provisions?: ProvisionRepository,
     private readonly deferrals?: DeferralRepository,
+    private readonly receivablesValuations?: ReceivablesValuationRepository,
   ) {}
 
   compute(_params: Record<string, unknown>): Record<string, unknown> {
@@ -106,6 +108,13 @@ export class PersonalDataDescriptionProjection {
         { holder: 'asset', field: 'name', freeText: true, required: true, present: this.assets?.all().length ?? null },
         { holder: 'provision', field: 'reason', freeText: true, required: true, present: this.provisions?.all().length ?? null },
         { holder: 'deferral', field: 'reason', freeText: true, required: true, present: this.deferrals?.all().length ?? null },
+        {
+          holder: 'receivablesValuation',
+          field: 'items',
+          freeText: true,
+          required: true,
+          present: this.receivablesValuations?.all().length ?? null,
+        },
       ],
       // Which address keys this tenant's data actually uses. The format declares a recommended
       // shape and does not forbid others, so the only truthful answer to "what is in there" is to

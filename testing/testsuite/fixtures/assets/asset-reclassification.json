@@ -1,0 +1,455 @@
+{
+  "fixture": "asset-reclassification",
+  "description": "An asset moves from one asset account to another: a building bought to be let that the business now uses itself (§ 268 Abs. 2 / § 284 Abs. 3 HGB, \"Umbuchungen\"). It is neither a disposal nor an acquisition, so nothing is gained or lost and the plan runs on. What moves is the carrying amount of that day, because this core depreciates net. That is also why it can only be dated on or after the last movement, and why nothing can be booked about the asset before it afterwards: either would change an amount that has already been moved. The register names the account of the day it is asked for. The movement schedule has a row on each account, cost under `transfers` and accumulated depreciation under `depreciationOnTransfers`, and both columns add up to zero. An asset without a carrying amount moves as well; there is nothing to post, so `entryId` is null.",
+  "covers": [
+    "F-CORE-058",
+    "F-CORE-055"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "Fixture GmbH",
+      "baseCurrency": "EUR"
+    },
+    "accounts": [
+      {
+        "number": "0100",
+        "name": "Bebaute Grundstücke, vermietet",
+        "type": "asset",
+        "subtype": "fixed_asset"
+      },
+      {
+        "number": "0200",
+        "name": "Bebaute Grundstücke, eigengenutzt",
+        "type": "asset",
+        "subtype": "fixed_asset"
+      },
+      {
+        "number": "1200",
+        "name": "Bank",
+        "type": "asset",
+        "subtype": "bank"
+      },
+      {
+        "number": "4830",
+        "name": "Abschreibungen",
+        "type": "expense"
+      }
+    ],
+    "fiscalYears": [
+      {
+        "year": 2026,
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      },
+      {
+        "year": 2027,
+        "start": "2027-01-01",
+        "end": "2027-12-31"
+      },
+      {
+        "year": 2028,
+        "start": "2028-01-01",
+        "end": "2028-12-31"
+      }
+    ],
+    "vouchers": [
+      {
+        "id": "$V1",
+        "voucherNumber": "AN-001",
+        "voucherDate": "2026-01-01"
+      }
+    ],
+    "ruleModule": {
+      "usefulLife": [
+        {
+          "assetClass": "building",
+          "months": 24
+        }
+      ],
+      "assetAccounts": {
+        "acquisitionCounterAccount": "1200",
+        "depreciationExpenseAccount": "4830",
+        "gwgExpenseAccount": "4830"
+      }
+    }
+  },
+  "steps": [
+    {
+      "op": "acquireAsset",
+      "input": {
+        "name": "Lagerhalle",
+        "assetClass": "building",
+        "assetAccount": "0100",
+        "acquisitionCost": {
+          "amount": "24000.00",
+          "currency": "EUR"
+        },
+        "acquiredOn": "2026-01-01",
+        "voucherId": "$V1"
+      },
+      "expect": {
+        "result": {
+          "id": "$A1",
+          "assetAccount": "0100"
+        }
+      }
+    },
+    {
+      "op": "runDepreciation",
+      "input": {
+        "fiscalYear": 2026
+      },
+      "expect": {
+        "result": {
+          "totalDepreciation": {
+            "amount": "12000.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "runDepreciation",
+      "input": {
+        "fiscalYear": 2027,
+        "period": 1
+      },
+      "expect": {
+        "result": {
+          "totalDepreciation": {
+            "amount": "1000.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "reclassifyAsset",
+      "input": {
+        "assetId": "$A1",
+        "assetAccount": "0200",
+        "date": "2027-01-15"
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID"
+      }
+    },
+    {
+      "op": "reclassifyAsset",
+      "input": {
+        "assetId": "$A1",
+        "assetAccount": "4830",
+        "date": "2027-01-31"
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID"
+      }
+    },
+    {
+      "op": "reclassifyAsset",
+      "input": {
+        "assetId": "$A1",
+        "assetAccount": "0100",
+        "date": "2027-01-31"
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID"
+      }
+    },
+    {
+      "op": "reclassifyAsset",
+      "input": {
+        "assetId": "$A1",
+        "assetAccount": "0999",
+        "date": "2027-01-31"
+      },
+      "expect": {
+        "error": "E_ACCOUNT_UNKNOWN"
+      }
+    },
+    {
+      "op": "reclassifyAsset",
+      "input": {
+        "assetId": "$A1",
+        "assetAccount": "0200",
+        "date": "2027-01-31",
+        "text": "Lagerhalle: ab Februar selbst genutzt"
+      },
+      "expect": {
+        "result": {
+          "assetId": "$A1",
+          "entryId": "$E1",
+          "from": "0100",
+          "to": "0200",
+          "acquisitionCost": "24000.00",
+          "accumulatedDepreciation": "13000.00",
+          "bookValue": "11000.00"
+        }
+      }
+    },
+    {
+      "op": "writeDownAsset",
+      "input": {
+        "assetId": "$A1",
+        "amount": {
+          "amount": "500.00",
+          "currency": "EUR"
+        },
+        "date": "2027-01-20",
+        "reason": "Zu spät"
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID"
+      }
+    },
+    {
+      "op": "runDepreciation",
+      "input": {
+        "fiscalYear": 2027
+      },
+      "expect": {
+        "comment": "Die übrigen elf Monate, jetzt auf dem neuen Konto",
+        "result": {
+          "totalDepreciation": {
+            "amount": "11000.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "reclassifyAsset",
+      "input": {
+        "assetId": "$A1",
+        "assetAccount": "0100",
+        "date": "2028-03-31"
+      },
+      "expect": {
+        "comment": "Voll abgeschrieben: nichts zu buchen, im Register steht das neue Konto",
+        "result": {
+          "entryId": null,
+          "from": "0200",
+          "to": "0100",
+          "bookValue": "0.00"
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "accountSheet",
+      "params": {
+        "account": "0200",
+        "fiscalYear": 2027
+      },
+      "expect": {
+        "lines": [
+          {
+            "entryDate": "2027-01-31",
+            "side": "debit",
+            "money": {
+              "amount": "11000.00",
+              "currency": "EUR"
+            },
+            "text": "Lagerhalle: ab Februar selbst genutzt"
+          },
+          {
+            "entryDate": "2027-12-31",
+            "side": "credit",
+            "money": {
+              "amount": "11000.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "trialBalance",
+      "params": {
+        "fiscalYear": 2027
+      },
+      "expect": {
+        "rows": [
+          {
+            "account": "0100",
+            "balance": "0.00"
+          },
+          {
+            "account": "0200",
+            "balance": "0.00"
+          },
+          {
+            "account": "1200",
+            "balance": "-24000.00"
+          },
+          {
+            "account": "4830",
+            "balance": "12000.00"
+          }
+        ]
+      }
+    },
+    {
+      "name": "assetRegister",
+      "params": {
+        "asOf": "2026-12-31"
+      },
+      "expect": {
+        "assets": [
+          {
+            "assetAccount": "0100",
+            "bookValue": {
+              "amount": "12000.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "assetRegister",
+      "params": {
+        "asOf": "2027-01-31"
+      },
+      "expect": {
+        "assets": [
+          {
+            "assetAccount": "0200",
+            "bookValue": {
+              "amount": "11000.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "assetSchedule",
+      "params": {
+        "fiscalYear": 2027
+      },
+      "expect": {
+        "byAccount": [
+          {
+            "account": "0100",
+            "openingCost": "24000.00",
+            "additions": "0.00",
+            "disposals": "0.00",
+            "transfers": "-24000.00",
+            "closingCost": "0.00",
+            "openingDepreciation": "12000.00",
+            "depreciationOfYear": "1000.00",
+            "writeUpsOfYear": "0.00",
+            "depreciationOnDisposals": "0.00",
+            "depreciationOnTransfers": "-13000.00",
+            "closingDepreciation": "0.00",
+            "openingBookValue": "12000.00",
+            "closingBookValue": "0.00"
+          },
+          {
+            "account": "0200",
+            "openingCost": "0.00",
+            "additions": "0.00",
+            "disposals": "0.00",
+            "transfers": "24000.00",
+            "closingCost": "24000.00",
+            "openingDepreciation": "0.00",
+            "depreciationOfYear": "11000.00",
+            "writeUpsOfYear": "0.00",
+            "depreciationOnDisposals": "0.00",
+            "depreciationOnTransfers": "13000.00",
+            "closingDepreciation": "24000.00",
+            "openingBookValue": "0.00",
+            "closingBookValue": "0.00"
+          }
+        ],
+        "totals": {
+          "openingCost": "24000.00",
+          "additions": "0.00",
+          "disposals": "0.00",
+          "transfers": "0.00",
+          "closingCost": "24000.00",
+          "openingDepreciation": "12000.00",
+          "depreciationOfYear": "12000.00",
+          "writeUpsOfYear": "0.00",
+          "depreciationOnDisposals": "0.00",
+          "depreciationOnTransfers": "0.00",
+          "closingDepreciation": "24000.00",
+          "openingBookValue": "12000.00",
+          "closingBookValue": "0.00"
+        }
+      }
+    },
+    {
+      "name": "assetSchedule",
+      "params": {
+        "fiscalYear": 2028
+      },
+      "expect": {
+        "byAccount": [
+          {
+            "account": "0100",
+            "openingCost": "0.00",
+            "additions": "0.00",
+            "disposals": "0.00",
+            "transfers": "24000.00",
+            "closingCost": "24000.00",
+            "openingDepreciation": "0.00",
+            "depreciationOfYear": "0.00",
+            "writeUpsOfYear": "0.00",
+            "depreciationOnDisposals": "0.00",
+            "depreciationOnTransfers": "24000.00",
+            "closingDepreciation": "24000.00",
+            "openingBookValue": "0.00",
+            "closingBookValue": "0.00"
+          },
+          {
+            "account": "0200",
+            "openingCost": "24000.00",
+            "additions": "0.00",
+            "disposals": "0.00",
+            "transfers": "-24000.00",
+            "closingCost": "0.00",
+            "openingDepreciation": "24000.00",
+            "depreciationOfYear": "0.00",
+            "writeUpsOfYear": "0.00",
+            "depreciationOnDisposals": "0.00",
+            "depreciationOnTransfers": "-24000.00",
+            "closingDepreciation": "0.00",
+            "openingBookValue": "0.00",
+            "closingBookValue": "0.00"
+          }
+        ]
+      }
+    },
+    {
+      "name": "auditLog",
+      "params": {
+        "objectType": "asset",
+        "action": "reclassified"
+      },
+      "expect": {
+        "count": 2,
+        "records": [
+          {
+            "changes": {
+              "assetAccount": {
+                "from": "0100",
+                "to": "0200"
+              }
+            }
+          },
+          {
+            "changes": {
+              "assetAccount": {
+                "from": "0200",
+                "to": "0100"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

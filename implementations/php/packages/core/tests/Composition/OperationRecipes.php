@@ -110,6 +110,15 @@ trait OperationRecipes
             ],
         ]);
 
+        $tenant->receivables?->setRuleModule([
+            'receivables' => [
+                'specificAllowanceAccount' => '1480',
+                'generalAllowanceAccount' => '1490',
+                'expenseAccount' => '4930',
+                'incomeAccount' => '8400',
+            ],
+        ]);
+
         return $tenant;
     }
 
@@ -196,9 +205,11 @@ trait OperationRecipes
         yield 'disposeAsset' => ['disposeAsset', 'asset', 'disposed'];
         yield 'writeDownAsset' => ['writeDownAsset', 'asset', 'writtenDown'];
         yield 'writeUpAsset' => ['writeUpAsset', 'asset', 'writtenUp'];
+        yield 'reclassifyAsset' => ['reclassifyAsset', 'asset', 'reclassified'];
         yield 'bookSpecialDepreciation' => ['bookSpecialDepreciation', 'asset', 'specialDepreciationBooked'];
         yield 'reportAssetUsage' => ['reportAssetUsage', 'asset', 'usageReported'];
         yield 'valuateInventory' => ['valuateInventory', 'inventoryValuation', 'valued'];
+        yield 'valuateReceivables' => ['valuateReceivables', 'receivablesValuation', 'valued'];
         yield 'recognizeProvision' => ['recognizeProvision', 'provision', 'recognized'];
         yield 'useProvision' => ['useProvision', 'provision', 'used'];
         yield 'releaseProvision' => ['releaseProvision', 'provision', 'released'];
@@ -599,6 +610,12 @@ trait OperationRecipes
                 ]);
 
                 return;
+            case 'reclassifyAsset':
+                $assetId = $this->acquire($ops);
+                $ops->execute('createAccount', ['number' => '0499', 'name' => 'Andere Anlagen', 'type' => 'asset']);
+                $ops->execute('reclassifyAsset', ['assetId' => $assetId, 'assetAccount' => '0499', 'date' => '2026-06-30']);
+
+                return;
             case 'bookSpecialDepreciation':
                 $ops->execute('bookSpecialDepreciation', [
                     'assetId' => $this->acquire($ops, ['specialDepreciation' => true]),
@@ -692,6 +709,11 @@ trait OperationRecipes
                         ['account' => '1140', 'quantity' => '100', 'unitCost' => '12.50'],
                     ],
                 ]);
+
+                return;
+            case 'valuateReceivables':
+                $this->seed($ops);
+                $ops->execute('valuateReceivables', ['valuationDate' => '2026-12-31', 'generalRate' => '1']);
 
                 return;
             case 'runCosting':

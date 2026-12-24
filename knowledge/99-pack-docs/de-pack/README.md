@@ -44,6 +44,11 @@ neuer Packs.
 | 12 | `modul-12-constraint-entgeltminderung.md` | `constraint` | `de-entgeltminderung` |
 | 13 | `modul-13-constraint-kleinunternehmer.md` | `constraint` | `de-kleinunternehmer` |
 | 14 | `modul-14-constraint-kapitalgesellschaft.md` | `constraint` | `de-kapitalgesellschaft` |
+| 15 | `modul-15-inventory-vorraete.md` | `inventory` | `de-vorraete` |
+| 16 | `modul-16-provisions-rueckstellungen.md` | `provisions` | `de-rueckstellungen` |
+| 17 | `modul-17-deferrals-rechnungsabgrenzung.md` | `deferrals` | `de-rechnungsabgrenzung` |
+| 18 | `modul-18-input-tax-vorsteuerberichtigung.md` | `inputTaxAdjustment` | `de-vorsteuerberichtigung` |
+| 19 | `modul-19-receivables-forderungen.md` | `receivables` | `de-forderungen` |
 
 Die Versionen stehen im Kopf jedes Moduldokuments und in `manifest-de.md`; beide sind gegen das Pack geprüft.
 

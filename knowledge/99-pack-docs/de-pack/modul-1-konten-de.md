@@ -1,7 +1,7 @@
 # Modul 1 — Konten DE (`accounts`)
 
 ```
-kind: accounts · id: de-konten · version: 2026.9 · formatVersion: 0.6
+kind: accounts · id: de-konten · version: 2026.10 · formatVersion: 0.6
 contributes: ["accounts"] · dependsOn: []
 data.accounts[]  (account-Objekte, § datenformat „account")
 ```
@@ -71,6 +71,24 @@ die hier auf neutrale Lücken-Nummern umgesetzt werden).
 
 ⚠ **4040 ist die offene fünfte Lücke.** Ohne eigenes Konto kollabiert der
 Wertabgabe-Ertrag (USt19WA) still auf 4000. Entscheidung in `offene-entscheidungen.md`.
+
+## Seit 2026.10: Wertberichtigungen, Eigenkapital, außerplanmäßige Abschreibung
+
+| Nr | Name | type | Wofür |
+|---|---|---|---|
+| 1480 | Einzelwertberichtigungen auf Forderungen | asset | Habensaldo innerhalb von A.II ([Modul 19](modul-19-receivables-forderungen.md)) |
+| 1490 | Pauschalwertberichtigung auf Forderungen | asset | ebenso |
+| 2500 | Nicht eingeforderte ausstehende Einlagen | equity | Sollsaldo, offen vom gezeichneten Kapital abgesetzt (§ 272 Abs. 1 HGB) |
+| 2510 | Kapitalrücklage | equity | Aufgeld und andere Zuzahlungen (§ 272 Abs. 2 HGB) |
+| 2520 | Gesetzliche Rücklage | equity | § 150 AktG, § 5a Abs. 3 GmbHG (UG) |
+| 2530 | Satzungsmäßige Rücklagen | equity | § 272 Abs. 3 HGB |
+| 2540 | Andere Gewinnrücklagen | equity | § 272 Abs. 3 HGB |
+| 4920 | Erträge aus der Herabsetzung von Wertberichtigungen auf Forderungen | revenue | |
+| 6590 | Außerplanmäßige Abschreibungen auf Anlagen | expense | § 277 Abs. 3 HGB: gesondert auszuweisen |
+| 6710 | Einstellungen in Wertberichtigungen auf Forderungen | expense | nicht 6700: ein Verlust steht fest, eine Wertberichtigung erwartet ihn |
+
+Das gezeichnete Kapital bleibt auf 2000. Die Rücklagen liegen im Bereich 25xx, weil er bisher frei war: wer
+sich in 20xx eigene Kapitalkonten je Gesellschafter angelegt hat, findet sie weiter unter P.A1.
 
 ## Hinweise für den Build
 

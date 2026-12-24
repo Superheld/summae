@@ -148,6 +148,18 @@ const TABLES: ReadonlyArray<{ name: string; define: (t: Knex.TableBuilder) => vo
     },
   },
   {
+    // Valuations of receivables (F-CORE-059), found by the day they were made for.
+    name: 'receivables_valuations',
+    define: (t) => {
+      t.uuid('id').primary();
+      t.uuid('tenant_id').index();
+      t.date('valuation_date');
+      t.integer('version');
+      t.text('payload');
+      t.unique(['tenant_id', 'valuation_date', 'version']);
+    },
+  },
+  {
     // Provisions (F-CORE-051). Account and status are columns rather than payload fields because
     // they are what a provision is FOUND by — the open ones on a balance-sheet date, and the
     // account they sit on. Everything else, movements included, travels in the payload.

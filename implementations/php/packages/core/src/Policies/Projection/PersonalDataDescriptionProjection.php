@@ -9,6 +9,7 @@ use Summae\Core\Port\AuditTrail;
 use Summae\Core\Port\DeferralRepository;
 use Summae\Core\Port\PartnerRepository;
 use Summae\Core\Port\ProvisionRepository;
+use Summae\Core\Port\ReceivablesValuationRepository;
 use Summae\Core\Port\VoucherRepository;
 use Summae\Core\Substrate\FormatVersion;
 use Summae\Core\Substrate\StringOrder;
@@ -53,6 +54,7 @@ final readonly class PersonalDataDescriptionProjection
         private ?AssetRepository $assets = null,
         private ?ProvisionRepository $provisions = null,
         private ?DeferralRepository $deferrals = null,
+        private ?ReceivablesValuationRepository $receivablesValuations = null,
     ) {
     }
 
@@ -129,6 +131,7 @@ final readonly class PersonalDataDescriptionProjection
                 ['holder' => 'asset', 'field' => 'name', 'freeText' => true, 'required' => true, 'present' => $this->assets === null ? null : count($this->assets->all())],
                 ['holder' => 'provision', 'field' => 'reason', 'freeText' => true, 'required' => true, 'present' => $this->provisions === null ? null : count($this->provisions->all())],
                 ['holder' => 'deferral', 'field' => 'reason', 'freeText' => true, 'required' => true, 'present' => $this->deferrals === null ? null : count($this->deferrals->all())],
+                ['holder' => 'receivablesValuation', 'field' => 'items', 'freeText' => true, 'required' => true, 'present' => $this->receivablesValuations === null ? null : count($this->receivablesValuations->all())],
             ],
             // Which address keys this tenant's data actually uses. The format declares a recommended
             // shape and does not forbid others, so the only truthful answer to "what is in there" is

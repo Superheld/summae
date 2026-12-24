@@ -1,0 +1,783 @@
+{
+  "fixture": "receivables-valuation",
+  "description": "F-CORE-059: receivables are carried at what is expected to come in. Single ones are assessed with a rate and a reason, all others get the general rate, and none gets both. The allowance is taken on the net amount, because output tax on an unpaid invoice is not lost with it; the tax share comes from the entry the receivable arose from, also where part of the invoice was paid at once. Booked is the difference to what the two allowance accounts carry, so valuing the same day twice books nothing and a paid receivable gives its allowance back. The receivables stay open in full.",
+  "covers": [
+    "F-CORE-059"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "Receivables Ltd",
+      "baseCurrency": "EUR"
+    },
+    "accounts": [
+      {
+        "number": "1200",
+        "name": "Bank",
+        "type": "asset",
+        "subtype": "bank"
+      },
+      {
+        "number": "1400",
+        "name": "Receivables",
+        "type": "asset",
+        "subtype": "ar"
+      },
+      {
+        "number": "1480",
+        "name": "Specific allowances",
+        "type": "asset"
+      },
+      {
+        "number": "1490",
+        "name": "General allowance",
+        "type": "asset"
+      },
+      {
+        "number": "2200",
+        "name": "Opening balances",
+        "type": "equity",
+        "subtype": "opening_balance"
+      },
+      {
+        "number": "3000",
+        "name": "Payables",
+        "type": "liability",
+        "subtype": "ap"
+      },
+      {
+        "number": "3100",
+        "name": "Output tax",
+        "type": "liability",
+        "subtype": "tax_out"
+      },
+      {
+        "number": "4000",
+        "name": "Revenue",
+        "type": "revenue"
+      },
+      {
+        "number": "4920",
+        "name": "Income from released allowances",
+        "type": "revenue"
+      },
+      {
+        "number": "6000",
+        "name": "Other expense",
+        "type": "expense"
+      },
+      {
+        "number": "6710",
+        "name": "Additions to allowances",
+        "type": "expense"
+      }
+    ],
+    "fiscalYears": [
+      {
+        "year": 2026,
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      },
+      {
+        "year": 2027,
+        "start": "2027-01-01",
+        "end": "2027-12-31"
+      }
+    ],
+    "ruleModules": {
+      "receivables": {
+        "specificAllowanceAccount": "1480",
+        "generalAllowanceAccount": "1490",
+        "expenseAccount": "6710",
+        "incomeAccount": "4920"
+      }
+    }
+  },
+  "steps": [
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "INV-1",
+          "voucherDate": "2026-10-01"
+        },
+        "entryDate": "2026-10-01",
+        "text": "Customer in trouble",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "1190.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "4000",
+            "side": "credit",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "3100",
+            "side": "credit",
+            "money": {
+              "amount": "190.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "openItemsCreated": [
+            {
+              "id": "$A"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "INV-2",
+          "voucherDate": "2026-10-15"
+        },
+        "entryDate": "2026-10-15",
+        "text": "Customer that is sound",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "2380.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "4000",
+            "side": "credit",
+            "money": {
+              "amount": "2000.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "3100",
+            "side": "credit",
+            "money": {
+              "amount": "380.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "openItemsCreated": [
+            {
+              "id": "$B"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "OPEN-1",
+          "voucherDate": "2026-01-01"
+        },
+        "entryDate": "2026-01-01",
+        "text": "Receivable from before",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "500.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "2200",
+            "side": "credit",
+            "money": {
+              "amount": "500.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "openItemsCreated": [
+            {
+              "id": "$C"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "INV-3",
+          "voucherDate": "2026-11-02"
+        },
+        "entryDate": "2026-11-02",
+        "text": "Half of it paid at once",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "595.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "595.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "4000",
+            "side": "credit",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "3100",
+            "side": "credit",
+            "money": {
+              "amount": "190.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "openItemsCreated": [
+            {
+              "id": "$D"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "IN-1",
+          "voucherDate": "2026-11-05"
+        },
+        "entryDate": "2026-11-05",
+        "text": "Supplier",
+        "lines": [
+          {
+            "account": "6000",
+            "side": "debit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "3000",
+            "side": "credit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "openItemsCreated": [
+            {
+              "id": "$P"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "valuateReceivables",
+      "input": {
+        "valuationDate": "2026-12-31",
+        "generalRate": "1",
+        "items": [
+          {
+            "openItemId": "01977777-7777-7777-8777-777777777777",
+            "rate": "50",
+            "reason": "x"
+          }
+        ]
+      },
+      "expect": {
+        "error": "E_OPENITEM_UNKNOWN",
+        "comment": "There is no such item."
+      }
+    },
+    {
+      "op": "valuateReceivables",
+      "input": {
+        "valuationDate": "2026-12-31",
+        "generalRate": "1",
+        "items": [
+          {
+            "openItemId": "$P",
+            "rate": "50",
+            "reason": "x"
+          }
+        ]
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID",
+        "comment": "A payable has no allowance."
+      }
+    },
+    {
+      "op": "valuateReceivables",
+      "input": {
+        "valuationDate": "2026-12-31",
+        "generalRate": "1",
+        "items": [
+          {
+            "openItemId": "$A",
+            "rate": "50",
+            "reason": "Insolvency filed on 2026-11-20"
+          },
+          {
+            "openItemId": "$A",
+            "rate": "50",
+            "reason": "Insolvency filed on 2026-11-20"
+          }
+        ]
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID",
+        "comment": "Assessed twice, and which one counts?"
+      }
+    },
+    {
+      "op": "valuateReceivables",
+      "input": {
+        "valuationDate": "2026-12-31",
+        "generalRate": "1",
+        "items": [
+          {
+            "openItemId": "$A",
+            "rate": "100.5",
+            "reason": "Insolvency filed on 2026-11-20"
+          }
+        ]
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID",
+        "comment": "More than everything cannot be lost."
+      }
+    },
+    {
+      "op": "valuateReceivables",
+      "input": {
+        "valuationDate": "2026-12-31",
+        "generalRate": "1",
+        "items": [
+          {
+            "openItemId": "$A",
+            "rate": "50",
+            "reason": " "
+          }
+        ]
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID",
+        "comment": "An assessment without a reason cannot be checked."
+      }
+    },
+    {
+      "op": "valuateReceivables",
+      "input": {
+        "valuationDate": "2026-12-31",
+        "generalRate": "1e1"
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID",
+        "comment": "Both languages must refuse what only one of them reads as ten."
+      }
+    },
+    {
+      "op": "valuateReceivables",
+      "input": {
+        "valuationDate": "2026-09-30",
+        "generalRate": "1",
+        "items": [
+          {
+            "openItemId": "$A",
+            "rate": "50",
+            "reason": "x"
+          }
+        ]
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID",
+        "comment": "Not open yet on that day."
+      }
+    },
+    {
+      "op": "valuateReceivables",
+      "input": {
+        "valuationDate": "2026-12-31",
+        "generalRate": "1.5",
+        "items": [
+          {
+            "openItemId": "$A",
+            "rate": "50",
+            "reason": "Insolvency filed on 2026-11-20"
+          },
+          {
+            "openItemId": "$B",
+            "rate": "0",
+            "reason": "Payment announced and guaranteed"
+          }
+        ]
+      },
+      "expect": {
+        "comment": "Specific: half of 1000 net. General: 1.5 per cent of 500 without tax information and 500 net of the invoice half paid. The one assessed at 0 is in neither.",
+        "result": {
+          "version": 1,
+          "generalBase": "1000.00",
+          "specific": {
+            "account": "1480",
+            "opening": "0.00",
+            "closing": "500.00",
+            "change": "500.00"
+          },
+          "general": {
+            "account": "1490",
+            "opening": "0.00",
+            "closing": "15.00",
+            "change": "15.00"
+          },
+          "allowanceTotal": "515.00",
+          "change": "515.00",
+          "entryId": "$E1"
+        }
+      }
+    },
+    {
+      "op": "valuateReceivables",
+      "input": {
+        "valuationDate": "2026-12-31",
+        "generalRate": "1.5",
+        "items": [
+          {
+            "openItemId": "$A",
+            "rate": "50",
+            "reason": "Insolvency filed on 2026-11-20"
+          },
+          {
+            "openItemId": "$B",
+            "rate": "0",
+            "reason": "Payment announced and guaranteed"
+          }
+        ]
+      },
+      "expect": {
+        "comment": "Nothing has changed, so nothing is booked.",
+        "result": {
+          "version": 2,
+          "allowanceTotal": "515.00",
+          "change": "0.00",
+          "entryId": null
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "voucher": {
+          "voucherNumber": "PAY-1",
+          "voucherDate": "2027-02-01"
+        },
+        "entryDate": "2027-02-01",
+        "text": "Part of it came in",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "2975.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1400",
+            "side": "credit",
+            "money": {
+              "amount": "2975.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$PAY"
+          }
+        }
+      }
+    },
+    {
+      "op": "settle",
+      "input": {
+        "entryId": "$PAY",
+        "allocations": [
+          {
+            "openItemId": "$A",
+            "money": {
+              "amount": "595.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "openItemId": "$B",
+            "money": {
+              "amount": "2380.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "openItems": [
+            {
+              "id": "$A",
+              "status": "partially_settled"
+            },
+            {
+              "id": "$B",
+              "status": "settled"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "valuateReceivables",
+      "input": {
+        "valuationDate": "2026-12-31",
+        "generalRate": "1.5",
+        "items": [
+          {
+            "openItemId": "$A",
+            "rate": "50",
+            "reason": "Insolvency filed on 2026-11-20"
+          },
+          {
+            "openItemId": "$B",
+            "rate": "0",
+            "reason": "Payment announced and guaranteed"
+          }
+        ]
+      },
+      "expect": {
+        "comment": "What has been paid since was still open on that day.",
+        "result": {
+          "version": 3,
+          "change": "0.00",
+          "entryId": null
+        }
+      }
+    },
+    {
+      "op": "valuateReceivables",
+      "input": {
+        "valuationDate": "2027-12-31",
+        "generalRate": "0",
+        "items": [
+          {
+            "openItemId": "$A",
+            "rate": "80",
+            "reason": "Quota announced: 20 per cent"
+          }
+        ]
+      },
+      "expect": {
+        "comment": "80 per cent of the 500 net that are left, and no general allowance any more: both give something back.",
+        "result": {
+          "version": 1,
+          "generalBase": "1000.00",
+          "specific": {
+            "account": "1480",
+            "opening": "500.00",
+            "closing": "400.00",
+            "change": "-100.00"
+          },
+          "general": {
+            "account": "1490",
+            "opening": "15.00",
+            "closing": "0.00",
+            "change": "-15.00"
+          },
+          "change": "-115.00",
+          "entryId": "$E2"
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "receivablesValuation",
+      "params": {
+        "fiscalYear": 2027
+      },
+      "expect": {
+        "valuations": [
+          {
+            "valuationDate": "2027-12-31",
+            "version": 1,
+            "items": [
+              {
+                "openItemId": "$A",
+                "remaining": "595.00",
+                "net": "500.00",
+                "rate": "80",
+                "allowance": "400.00",
+                "reason": "Quota announced: 20 per cent"
+              },
+              {
+                "openItemId": "$C",
+                "remaining": "500.00",
+                "net": "500.00",
+                "rate": null,
+                "allowance": null,
+                "reason": null
+              },
+              {
+                "openItemId": "$D",
+                "remaining": "595.00",
+                "net": "500.00",
+                "rate": null,
+                "allowance": null,
+                "reason": null
+              }
+            ],
+            "allowanceTotal": "400.00",
+            "change": "-115.00"
+          }
+        ]
+      }
+    },
+    {
+      "name": "trialBalance",
+      "params": {
+        "fiscalYear": 2027
+      },
+      "expect": {
+        "comment": "What is owed stands unchanged on 1400; the allowance is beside it.",
+        "rows": [
+          {
+            "account": "1200",
+            "balance": "3570.00"
+          },
+          {
+            "account": "1400",
+            "balance": "1690.00"
+          },
+          {
+            "account": "1480",
+            "balance": "-400.00"
+          },
+          {
+            "account": "1490",
+            "balance": "0.00"
+          },
+          {
+            "account": "2200",
+            "balance": "-500.00"
+          },
+          {
+            "account": "3000",
+            "balance": "-100.00"
+          },
+          {
+            "account": "3100",
+            "balance": "-760.00"
+          },
+          {
+            "account": "4920",
+            "balance": "-115.00"
+          }
+        ]
+      }
+    },
+    {
+      "name": "trialBalance",
+      "params": {
+        "fiscalYear": 2026
+      },
+      "expect": {
+        "rows": [
+          {
+            "account": "1200",
+            "balance": "595.00"
+          },
+          {
+            "account": "1400",
+            "balance": "4665.00"
+          },
+          {
+            "account": "1480",
+            "balance": "-500.00"
+          },
+          {
+            "account": "1490",
+            "balance": "-15.00"
+          },
+          {
+            "account": "2200",
+            "balance": "-500.00"
+          },
+          {
+            "account": "3000",
+            "balance": "-100.00"
+          },
+          {
+            "account": "3100",
+            "balance": "-760.00"
+          },
+          {
+            "account": "4000",
+            "balance": "-4000.00"
+          },
+          {
+            "account": "6000",
+            "balance": "100.00"
+          },
+          {
+            "account": "6710",
+            "balance": "515.00"
+          }
+        ]
+      }
+    }
+  ]
+}

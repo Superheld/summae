@@ -1,0 +1,212 @@
+{
+  "fixture": "depreciation-at-the-edges-of-the-fiscal-years",
+  "description": "A business founded in May whose fiscal year ends on 30 June: a first year of two months, then July to June, and the year after that not set up yet. Two things went wrong here (IMPL-082). (1) A plan month outside every fiscal year fell back to its calendar year. July to December 2027 have the number of the fiscal year that ended in June 2027, so its run took eighteen months instead of twelve. Whether somebody had already created the next fiscal year decided the depreciation of this one. (2) A pool that the pack dissolves in equal parts per fiscal year (`poolProRataInFirstYear: false`) got two sixtieths in the short year instead of a fifth. BMF, letter of 2010-09-30, no. 15: a fifth at the end of each fiscal year, short ones included. Month by month, the last period of the year takes what is left of its part.",
+  "covers": [
+    "F-AST-002",
+    "F-AST-006",
+    "F-CORE-016"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "Fixture GmbH",
+      "baseCurrency": "EUR"
+    },
+    "accounts": [
+      {
+        "number": "0300",
+        "name": "Maschinen",
+        "type": "asset",
+        "subtype": "fixed_asset"
+      },
+      {
+        "number": "0350",
+        "name": "Sammelposten",
+        "type": "asset",
+        "subtype": "fixed_asset"
+      },
+      {
+        "number": "1200",
+        "name": "Bank",
+        "type": "asset",
+        "subtype": "bank"
+      },
+      {
+        "number": "4830",
+        "name": "Abschreibungen",
+        "type": "expense"
+      }
+    ],
+    "fiscalYears": [
+      {
+        "year": 2026,
+        "start": "2026-05-01",
+        "end": "2026-06-30"
+      },
+      {
+        "year": 2027,
+        "start": "2026-07-01",
+        "end": "2027-06-30"
+      }
+    ],
+    "vouchers": [
+      {
+        "id": "$V1",
+        "voucherNumber": "AN-001",
+        "voucherDate": "2026-05-01"
+      },
+      {
+        "id": "$V2",
+        "voucherNumber": "AN-002",
+        "voucherDate": "2026-05-10"
+      }
+    ],
+    "ruleModule": {
+      "usefulLife": [
+        {
+          "assetClass": "machinery",
+          "months": 24
+        }
+      ],
+      "gwgThresholds": [
+        {
+          "validFrom": "2018-01-01",
+          "validTo": null,
+          "immediateMax": "250.00",
+          "poolMin": "250.01",
+          "poolMax": "1000.00",
+          "poolYears": 5,
+          "poolReducedOnDisposal": false,
+          "poolProRataInFirstYear": false
+        }
+      ],
+      "assetAccounts": {
+        "acquisitionCounterAccount": "1200",
+        "depreciationExpenseAccount": "4830",
+        "gwgExpenseAccount": "4830"
+      }
+    }
+  },
+  "steps": [
+    {
+      "op": "acquireAsset",
+      "input": {
+        "name": "Fräse",
+        "assetClass": "machinery",
+        "assetAccount": "0300",
+        "acquisitionCost": {
+          "amount": "2400.00",
+          "currency": "EUR"
+        },
+        "acquiredOn": "2026-05-01",
+        "voucherId": "$V1"
+      },
+      "expect": {
+        "result": {
+          "route": "capitalize"
+        }
+      }
+    },
+    {
+      "op": "acquireAsset",
+      "input": {
+        "name": "Drucker",
+        "assetClass": "machinery",
+        "assetAccount": "0350",
+        "acquisitionCost": {
+          "amount": "600.00",
+          "currency": "EUR"
+        },
+        "acquiredOn": "2026-05-10",
+        "voucherId": "$V2"
+      },
+      "expect": {
+        "result": {
+          "route": "pool"
+        }
+      }
+    },
+    {
+      "op": "runDepreciation",
+      "input": {
+        "fiscalYear": 2026,
+        "period": 1
+      },
+      "expect": {
+        "comment": "100,00 Fräse und 10,00 Sammelposten",
+        "result": {
+          "totalDepreciation": {
+            "amount": "110.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "runDepreciation",
+      "input": {
+        "fiscalYear": 2026,
+        "period": 2
+      },
+      "expect": {
+        "comment": "Letzte Periode: 100,00 Fräse und der Rest des Fünftels, 110,00",
+        "result": {
+          "totalDepreciation": {
+            "amount": "210.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
+      "op": "runDepreciation",
+      "input": {
+        "fiscalYear": 2026
+      },
+      "expect": {
+        "result": {
+          "alreadyRun": true,
+          "nothingDue": false
+        }
+      }
+    },
+    {
+      "op": "runDepreciation",
+      "input": {
+        "fiscalYear": 2027
+      },
+      "expect": {
+        "comment": "Zwölf Monate zu 100,00 und ein Fünftel von 600,00. Bisher achtzehn Monate",
+        "result": {
+          "totalDepreciation": {
+            "amount": "1320.00",
+            "currency": "EUR"
+          }
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "assetSchedule",
+      "params": {
+        "fiscalYear": 2027
+      },
+      "expect": {
+        "byAccount": [
+          {
+            "account": "0300",
+            "openingBookValue": "2200.00",
+            "depreciationOfYear": "1200.00",
+            "closingBookValue": "1000.00"
+          },
+          {
+            "account": "0350",
+            "openingBookValue": "480.00",
+            "depreciationOfYear": "120.00",
+            "closingBookValue": "360.00"
+          }
+        ]
+      }
+    }
+  ]
+}

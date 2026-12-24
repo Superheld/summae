@@ -12,6 +12,7 @@ describeAtomicity('in memory', inMemoryTenant, (tenant) => [
   tenant.partners,
   tenant.costingRuns,
   tenant.inventoryValuations,
+  tenant.receivablesValuations,
   tenant.provisions,
   tenant.deferrals,
   tenant.audit,

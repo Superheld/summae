@@ -549,6 +549,7 @@ want to serve, you create one module:
 | depreciation (expansion) | `depreciation` + `assetAccounts` | depreciation tables resp. the 5 asset contra-accounts |
 | rounding/scale (parameters) | `policy` | `packPolicy` (`roundingMode/taxRoundingGranularity/currencyScale`) |
 | stock valuation (expansion) | `inventory` | `categories[]` (`account`, `changeAccount`, `label?`) — which accounts hold stock and where each one's change is booked |
+| allowance on receivables (expansion) | `receivables` | `specificAllowanceAccount`, `generalAllowanceAccount` (two different asset accounts), `expenseAccount`, `incomeAccount`. The rates are not pack data |
 | provisions (expansion) | `provisions` | `accounts[]` (`account`, `expenseAccount`, `releaseAccount`) + `discounting` (`fromMonths`, `basis`) — the discount **rate** is deliberately not pack data |
 
 `formatVersion` names the **data format the file was authored against**, not the pack's own
@@ -1356,7 +1357,8 @@ carry-forward on the `de` pack means `2300 an 2100`.
 | `actor` | string | no | who recorded it |
 
 Which targets exist is the pack's answer, not the core's: `de` offers
-`carryForward` (2100) and `distribution` (3500), `us` and `default` offer
+`carryForward` (2100), `distribution` (3500) and the reserves `legalReserve` (2520), `statutoryReserve`
+(2530) and `otherReserves` (2540), `us` and `default` offer
 `carryForward` only — a jurisdiction that closes its books straight into retained
 earnings has no second target to offer. Ask a tenant what it accepts before you
 build a form: the shipped packs are listed in §5, and an unoffered target is
@@ -2027,6 +2029,23 @@ a charge against the same asset. On the income side the only nearby account is *
 and a write-up is not one: booking it there would file the figure under a heading that says
 something untrue about it.
 
+#### reclassifyAsset
+
+Move an asset to another asset account: a building you bought to let and now use yourself, or a machine
+filed in the wrong place. `assetId` (yes), `assetAccount` (yes, an existing account of type `asset`),
+`date` (yes), `text` (no), `voucherId` (no), `actor` (no). Output:
+`{ assetId, entryId, from, to, acquisitionCost, accumulatedDepreciation, bookValue }`.
+
+It posts the book value from the old account to the new one. It is neither a sale nor a purchase: cost,
+method and remaining life stay, and the next depreciation is booked on the new account. Do not post this
+by hand. The balance would move and the register would go on depreciating the old account.
+
+- Nothing can be booked about the asset before that date afterwards, and the date cannot lie before the
+  last booking about it (`E_INPUT_INVALID`). Run the depreciation first, then move it.
+- Only for capitalised assets. A pooled one belongs to its pool, an expensed one is on no asset account.
+- `entryId` is `null` when the asset is fully depreciated: there is no book value left to post.
+- `assetSchedule` shows it under `transfers` and `depreciationOnTransfers`.
+
 #### runDepreciation
 
 Depreciation run, idempotent. `fiscalYear` (yes); with `period` a monthly run,
@@ -2103,6 +2122,40 @@ Errors: `E_INVENTORY_ACCOUNT_INVALID`, `E_COSTING_RUN_NOT_RELEASED`, `E_COSTING_
 `E_ACCOUNT_UNKNOWN`, `E_PACK_INCOHERENT` (the pack declares no stock categories, or none for this
 account), `E_INPUT_INVALID` (no categories at all — a valuation of nothing is not a valuation of
 zero; a negative quantity; a missing unit value with no run to derive one from).
+
+#### valuateReceivables
+
+Write open receivables down to what you expect to receive, and book the change. `valuationDate` (yes),
+`generalRate` (yes), `items[]` (no), `actor` (no). Output: `{ valuationId, valuationDate, version, items[],
+generalRate, generalBase, specific, general, allowanceTotal, change, entryId }`.
+
+| key | meaning |
+|---|---|
+| `generalRate` | the loss you expect on all receivables you do not list, in per cent, as a decimal string. `"0"` for none |
+| `items[].openItemId` | a receivable open on that day, from `openItems` |
+| `items[].rate` | the loss you expect on this one, in per cent. `"0"` means you looked at it and it is sound |
+| `items[].reason` | why. Kept with the valuation, because an assessment nobody can follow is worth nothing in an audit |
+
+```json
+{ "valuationDate": "2026-12-31", "generalRate": "1",
+  "items": [ { "openItemId": "…", "rate": "60", "reason": "Insolvency filed on 2026-12-01" } ] }
+```
+
+- **Each receivable is in one of the two.** What you list is not in the general allowance, whatever its rate.
+- **Rates apply to the net amount.** The VAT on an unpaid invoice is taken back when the invoice turns out
+  to be uncollectible, not before. summae finds the tax in the entry the receivable came from. A receivable
+  from your opening balances has no tax lines and counts in full.
+- **The receivable stays open in full.** It is still owed. The allowance sits on accounts of its own, inside the
+  same balance-sheet position.
+- **Only the difference is booked**, against what the allowance accounts carry on that day. Valuing a day twice
+  books nothing the second time, and a corrected rate books the correction. Do not post to these accounts by
+  hand; the next valuation would take it back.
+- **When it is decided**, book the payment, or the loss with `6700` and the VAT correction, and settle the
+  item. The next valuation releases its allowance.
+
+The accounts come from your pack; one without a `receivables` module answers `E_PACK_INCOHERENT`. The rates
+never do: how much will be lost is your assessment. For German tax purposes only a lasting impairment counts
+(§ 6 Abs. 1 Nr. 2 EStG), so the tax balance sheet can differ.
 
 #### setAllocationScheme
 
@@ -2760,12 +2813,12 @@ are your application's data. summae answers what the components add up to and wh
 `fiscalYear` (yes). Output: `fiscalYear`, `assets[]` (one row per asset), `byAccount[]` (the same
 figures per asset account) and `totals`.
 
-Each row carries the twelve figures a statutory schedule wants:
+Each row carries the thirteen figures a statutory schedule wants:
 
 | | |
 |---|---|
 | `openingCost` · `additions` · `disposals` · `transfers` · `closingCost` | the cost side of the year |
-| `openingDepreciation` · `depreciationOfYear` · `writeUpsOfYear` · `depreciationOnDisposals` · `closingDepreciation` | what has been written off it |
+| `openingDepreciation` · `depreciationOfYear` · `writeUpsOfYear` · `depreciationOnDisposals` · `depreciationOnTransfers` · `closingDepreciation` | what has been written off it |
 | `openingBookValue` · `closingBookValue` | what is left, at both ends |
 
 **This is not `assetRegister` with different words.** The register reports the *stock* — cost,
@@ -2781,13 +2834,18 @@ Three things to read carefully:
 - **A write-up is reported positive, under its own name.** Internally it is stored as a negative
   depreciation so every other reader picks it up without a special case; a schedule that showed it
   as "less depreciation" would hide a legally distinct event.
-- **`transfers` is always `0.00`, and that is a statement rather than an omission.** summae has no
-  operation that moves an asset between positions, so the column is *structurally* zero. It is here
-  because a schedule missing it would be incomplete for whoever files it — not because a transfer
-  could have happened and did not.
+- **An asset that moved to another account has a row on each** (`reclassifyAsset`). It leaves the one and
+  arrives on the other under `transfers` and `depreciationOnTransfers`; over all accounts both are zero.
 
-Assets acquired after the year, or disposed before it, are left out entirely rather than shown as a
-row of zeros a reader has to discount.
+`openingBookValue` and `closingBookValue` are the balances of the asset accounts, and that decides what is
+in it:
+
+- An asset expensed at once was never on an asset account and is not listed.
+- A pooled asset that was sold stays until the pool's term ends, if the pack does not reduce the pool on a
+  sale. The German one does not.
+- Assets acquired after the year, or gone before it, are left out.
+
+The year is the fiscal year, also where that is not the calendar year.
 
 ### deferralRegister — what is deferred, over what, and how far it has run
 
@@ -2856,6 +2914,18 @@ that is an answer, not a gap.
 
 Every version is reported, oldest first. A re-valuation is a correction somebody made, and the
 version it corrected is part of the story.
+
+### receivablesValuation — how the receivables were valued
+
+`fiscalYear` (no). Output: `valuations[]`, each with the same fields as the answer of `valuateReceivables`.
+
+`items[]` has every receivable that was open on the day: `openItemId`, `remaining`, `net`, and `rate`,
+`allowance` and `reason` where it was assessed on its own. These three are `null` where the general rate
+applied; `generalBase` is the sum of their net amounts. `specific` and `general` each have the `account`, what
+it carried before (`opening`), what it carries now (`closing`) and the `change`. `entryId` is `null` where nothing
+had to be booked.
+
+A day valued again has several versions. The newest one is what the books show.
 
 ### measurementConsistency — did the way you measure change?
 
@@ -3369,7 +3439,7 @@ point:
   three projections accept as `mapping`.
 
 - **`appropriationTargets[]` are the pack's too** — the names `appropriateResult` accepts, sorted.
-  `de` answers `["carryForward", "distribution"]`, `us` and `default` answer `["carryForward"]`,
+  `de` answers `["carryForward", "distribution", "legalReserve", "otherReserves", "statutoryReserve"]`, `us` and `default` answer `["carryForward"]`,
   and a pack that supports no appropriation answers `[]`. Without it a screen offering "carry
   forward / distribute" would have to find out by provoking `E_APPROPRIATION_UNSUPPORTED`, which
   is a poor way to build a menu.

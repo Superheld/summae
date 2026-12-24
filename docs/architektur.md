@@ -83,14 +83,14 @@ Each policy kind is a **socket** (the law-free mechanism in the core) fed by a
 - **Projection** — journal → view (never from stored balances), *for example*
   `trialBalance`, `balanceSheet`, `incomeStatement`, `cashBasisReport`/EÜR,
   `vatReturn`, `ecSalesList`/ZM, `openItems`, `assetRegister`, `assetSchedule`,
-  `provisionRegister`, `deferralRegister`, `inventoryValuation`,
+  `provisionRegister`, `deferralRegister`, `inventoryValuation`, `receivablesValuation`,
   `measurementConsistency`, `auditLog`, `costAllocationSheet`/BAB,
   `journalExport`/Z3, `gdpduExport`, `datevExport`. Mechanism in the core,
   **mapping** (plug) from the pack.
 - **Expansion** — intent → balanced postings, *for example* `expandTax`,
   `postVoucher`, `settle` with a difference (cash discount/§ 17), `runDepreciation`,
   the low-value-asset branch in `acquireAsset`, `disposeAsset`, `writeDownAsset` /
-  `writeUpAsset`, `valuateInventory`, the four provision operations,
+  `writeUpAsset`, `reclassifyAsset`, `valuateInventory`, `valuateReceivables`, the four provision operations,
   `recognizeDeferral` / `runDeferralRelease`, `adjustInputTax` (§ 15a),
   `appropriateResult`, `reverse` (general reversal), costing allocations. Socket in
   the core, **plug** (rule data) from the pack.

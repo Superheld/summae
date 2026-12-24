@@ -4,6 +4,7 @@ import type { Uuid } from './substrate/uuid.js';
 import type { Asset } from './policies/expansion/assets/asset.js';
 import type { CostingRun } from './policies/expansion/costing/costing-run.js';
 import type { InventoryValuation } from './policies/expansion/inventory/inventory-valuation.js';
+import type { ReceivablesValuation } from './policies/expansion/receivables/receivables-valuation.js';
 import type { Deferral } from './policies/expansion/deferrals/deferral.js';
 import type { Provision } from './policies/expansion/provisions/provision.js';
 import type { Partner } from './partner/partner.js';
@@ -230,6 +231,13 @@ export interface InventoryValuationRepository {
   add(valuation: InventoryValuation): void;
   /** sorted by fiscal year, then period, then version */
   all(): InventoryValuation[];
+}
+
+/** Valuations of receivables (F-CORE-059). Each is one act and never changes, so there is no `save`. */
+export interface ReceivablesValuationRepository {
+  add(valuation: ReceivablesValuation): void;
+  /** sorted by valuation date, then version */
+  all(): ReceivablesValuation[];
 }
 
 /**

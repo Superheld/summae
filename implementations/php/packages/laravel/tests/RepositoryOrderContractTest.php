@@ -11,6 +11,7 @@ use Summae\Core\Policies\Expansion\Costing\CostingRun;
 use Summae\Core\Policies\Expansion\Deferrals\Deferral;
 use Summae\Core\Policies\Expansion\Inventory\InventoryValuation;
 use Summae\Core\Policies\Expansion\Provisions\Provision;
+use Summae\Core\Policies\Expansion\Receivables\ReceivablesValuation;
 use Summae\Core\Records\OpenItem;
 use Summae\Core\Records\Voucher;
 use Summae\Core\Substrate\Account;
@@ -185,6 +186,11 @@ final class RepositoryOrderContractTest extends AdapterTestCase
             $tenant->inventoryValuations?->all() ?? [],
         );
 
+        $keys['receivablesValuations'] = array_map(
+            static fn (ReceivablesValuation $valuation): string => sprintf('%s-%03d', $valuation->valuationDate->iso, $valuation->version),
+            $tenant->receivablesValuations?->all() ?? [],
+        );
+
         // The one read that is not an `all()`: the open items of a single posting, whose order is
         // the line index the receivables arose from. Taken from the posting that produced the most
         // of them, so the assertion has something to compare.
@@ -266,6 +272,8 @@ final class RepositoryOrderContractTest extends AdapterTestCase
             ['number' => '1900', 'name' => 'Aktive RAP', 'type' => 'asset'],
             ['number' => '3600', 'name' => 'Rückstellungen', 'type' => 'liability', 'subtype' => 'provision'],
             ['number' => '4100', 'name' => 'Bestandsveränderungen', 'type' => 'revenue'],
+            ['number' => '1480', 'name' => 'Einzelwertberichtigungen', 'type' => 'asset'],
+            ['number' => '1490', 'name' => 'Pauschalwertberichtigung', 'type' => 'asset'],
             ['number' => '4830', 'name' => 'AfA', 'type' => 'expense'],
             ['number' => '4855', 'name' => 'GWG', 'type' => 'expense'],
             ['number' => '4900', 'name' => 'Erträge', 'type' => 'revenue'],
@@ -429,6 +437,19 @@ final class RepositoryOrderContractTest extends AdapterTestCase
                 'valuationDate' => '2026-12-31',
                 'categories' => [['account' => '1120', 'quantity' => $quantity, 'unitCost' => '12.50']],
             ]);
+        }
+
+        $tenant->receivables?->setRuleModule([
+            'receivables' => [
+                'specificAllowanceAccount' => '1480',
+                'generalAllowanceAccount' => '1490',
+                'expenseAccount' => '6000',
+                'incomeAccount' => '4900',
+            ],
+        ]);
+        // Not in the order of their days, and one day twice.
+        foreach (['2026-12-31', '2026-06-30', '2026-12-31'] as $valuationDate) {
+            $ops->execute('valuateReceivables', ['valuationDate' => $valuationDate, 'generalRate' => '1']);
         }
     }
 

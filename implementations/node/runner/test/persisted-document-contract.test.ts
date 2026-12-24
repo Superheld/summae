@@ -41,6 +41,7 @@ const DECLARED: Readonly<Record<string, readonly string[]>> = {
   provisions: ['provision'],
   deferrals: ['deferral'],
   inventory_valuations: ['inventoryValuation'],
+  receivables_valuations: ['receivablesValuation'],
   fiscal_years: ['fiscalYearPeriods'],
   tenants: ['tenantConfiguration'],
 };

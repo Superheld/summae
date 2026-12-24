@@ -24,7 +24,7 @@ use Summae\Core\Substrate\StringOrder;
  */
 final class PackResolver
 {
-    private const array MODULE_KINDS = ['accounts', 'tax', 'mapping', 'depreciation', 'policy', 'assetAccounts', 'productionCost', 'constraint', 'resultAppropriation', 'legalForms', 'inventory', 'provisions', 'deferrals', 'inputTaxAdjustment'];
+    private const array MODULE_KINDS = ['accounts', 'tax', 'mapping', 'depreciation', 'policy', 'assetAccounts', 'productionCost', 'constraint', 'resultAppropriation', 'legalForms', 'inventory', 'provisions', 'deferrals', 'inputTaxAdjustment', 'receivables'];
     private const array ASSET_ACCOUNT_KEYS = [
         'acquisitionCounterAccount',
         'depreciationExpenseAccount',
@@ -232,6 +232,7 @@ final class PackResolver
         /** @var array<mixed>|null $productionCost */
         $productionCost = null;
         $inventory = null;
+        $receivables = null;
         $provisions = null;
         $deferrals = null;
         $inputTaxAdjustment = null;
@@ -312,6 +313,9 @@ final class PackResolver
                     break;
                 case 'inventory':
                     $inventory = $data;
+                    break;
+                case 'receivables':
+                    $receivables = $data;
                     break;
                 case 'provisions':
                     $provisions = $data;
@@ -467,6 +471,32 @@ final class PackResolver
                 }
             }
         }
+        // I12: the four accounts of the `receivables` module exist and are what their names say, and the two
+        // allowances are kept apart, because each is compared with what its own account carries.
+        if ($receivables !== null) {
+            foreach ([
+                'specificAllowanceAccount' => ['asset'],
+                'generalAllowanceAccount' => ['asset'],
+                'expenseAccount' => ['expense'],
+                'incomeAccount' => ['revenue', 'expense'],
+            ] as $key => $types) {
+                $number = is_string($receivables[$key] ?? null) ? $receivables[$key] : null;
+                if ($number === null || !isset($accountNumbers[$number])) {
+                    throw new DomainError('E_PACK_UNRESOLVED_REF', sprintf('receivables.%s without account (I12)', $key));
+                }
+                if (!in_array($accountTypes[$number] ?? '', $types, true)) {
+                    throw new DomainError('E_PACK_INCOHERENT', sprintf(
+                        'receivables.%s: account %s must be of type %s (I12)',
+                        $key,
+                        $number,
+                        implode(' or ', $types),
+                    ));
+                }
+            }
+            if ($receivables['specificAllowanceAccount'] === $receivables['generalAllowanceAccount']) {
+                throw new DomainError('E_PACK_INCOHERENT', 'receivables: the two allowances need an account each (I12)');
+            }
+        }
         // I2: every mapping selector hits >= 1 account.
         $numbers = array_keys($accountNumbers);
         foreach ($mappings as $mapping) {
@@ -515,6 +545,8 @@ final class PackResolver
             'depreciation' => $depreciation,
             'productionCost' => $productionCost,
             'inventory' => $inventory,
+            // Absent, not null: the digest of packs that never had it stays what it was.
+            ...($receivables === null ? [] : ['receivables' => $receivables]),
             'provisions' => $provisions,
             'deferrals' => $deferrals,
             'inputTaxAdjustment' => $inputTaxAdjustment,
@@ -591,6 +623,8 @@ final class PackResolver
             // silent simply does not support `valuateInventory`, which is the right answer for a
             // jurisdiction-free one and for a service business alike.
             'inventory' => is_array($pack['inventory'] ?? null) ? $pack['inventory'] : null,
+            // How an allowance on receivables is booked. Without it `valuateReceivables` says so.
+            'receivables' => is_array($pack['receivables'] ?? null) ? $pack['receivables'] : null,
             // Which accounts hold provisions, what each books its expense and its release to, and
             // whether long-dated ones must be discounted. A pack that stays silent does not support
             // `recognizeProvision` — which is the right answer for a jurisdiction-free one.

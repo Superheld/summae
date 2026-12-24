@@ -2,15 +2,18 @@
   "formatVersion": "0.6",
   "id": "de-ergebnisverwendung",
   "kind": "resultAppropriation",
-  "version": "2026.1",
-  "name": "DE Ergebnisverwendung (Gewinnvortrag, Ausschüttung)",
+  "version": "2026.2",
+  "name": "DE Ergebnisverwendung (Gewinnvortrag, Ausschüttung, Gewinnrücklagen)",
   "contributes": ["resultAppropriation"],
   "dependsOn": [{ "kind": "accounts", "id": "de-konten" }],
   "data": {
     "allocationAccount": "2300",
     "targets": {
       "carryForward": { "account": "2100", "label": "Gewinnvortrag / Verlustvortrag" },
-      "distribution": { "account": "3500", "label": "Verbindlichkeit aus Gewinnverwendung" }
+      "distribution": { "account": "3500", "label": "Verbindlichkeit aus Gewinnverwendung" },
+      "legalReserve": { "account": "2520", "label": "Gesetzliche Rücklage" },
+      "statutoryReserve": { "account": "2530", "label": "Satzungsmäßige Rücklagen" },
+      "otherReserves": { "account": "2540", "label": "Andere Gewinnrücklagen" }
     }
   }
 }

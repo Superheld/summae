@@ -4,45 +4,56 @@ declare(strict_types=1);
 
 namespace Summae\Core;
 
-use Summae\Core\Policies\Expansion\Assets\AssetService;
-use Summae\Core\Policies\Expansion\ResultAppropriationService;
-use Summae\Core\Policies\Projection\EntityProfileService;
-use Summae\Core\Policies\Projection\LegalFormRegistry;
-use Summae\Core\Policies\Expansion\Costing\CostingService;
-use Summae\Core\InMemory\InMemoryAccountRepository;
-use Summae\Core\InMemory\InMemoryAssetRepository;
 use Summae\Core\Composition\AccountMemo;
 use Summae\Core\Composition\StateCheckpoint;
 use Summae\Core\Composition\TenantConfigStore;
 use Summae\Core\Composition\TenantRecord;
+use Summae\Core\InMemory\InMemoryAccountRepository;
+use Summae\Core\InMemory\InMemoryAssetRepository;
 use Summae\Core\InMemory\InMemoryAuditTrail;
+use Summae\Core\InMemory\InMemoryCostingRunRepository;
+use Summae\Core\InMemory\InMemoryDeferralRepository;
 use Summae\Core\InMemory\InMemoryFiscalYearRepository;
+use Summae\Core\InMemory\InMemoryInventoryValuationRepository;
 use Summae\Core\InMemory\InMemoryJournalRepository;
 use Summae\Core\InMemory\InMemoryOpenItemRepository;
-use Summae\Core\InMemory\InMemoryCostingRunRepository;
-use Summae\Core\InMemory\InMemoryInventoryValuationRepository;
-use Summae\Core\InMemory\InMemoryDeferralRepository;
-use Summae\Core\InMemory\InMemoryProvisionRepository;
 use Summae\Core\InMemory\InMemoryPartnerRepository;
+use Summae\Core\InMemory\InMemoryProvisionRepository;
+use Summae\Core\InMemory\InMemoryReceivablesValuationRepository;
 use Summae\Core\InMemory\InMemoryTenantRecordRepository;
 use Summae\Core\InMemory\InMemoryUnitOfWork;
 use Summae\Core\InMemory\InMemoryVoucherRepository;
+use Summae\Core\Ledger\AuditWriter;
+use Summae\Core\Ledger\FiscalCalendar;
+use Summae\Core\Ledger\Ledger;
+use Summae\Core\Partner\PartnerService;
 use Summae\Core\Policies\Constraint\AccountCombinationRegistry;
 use Summae\Core\Policies\Constraint\DimensionRegistry;
-use Summae\Core\Ledger\AuditWriter;
-use Summae\Core\Ledger\Ledger;
+use Summae\Core\Policies\Expansion\Assets\AssetService;
+use Summae\Core\Policies\Expansion\Costing\CostingService;
+use Summae\Core\Policies\Expansion\Deferrals\DeferralService;
+use Summae\Core\Policies\Expansion\Inventory\InventoryService;
+use Summae\Core\Policies\Expansion\Provisions\ProvisionService;
+use Summae\Core\Policies\Expansion\Receivables\ReceivablesService;
+use Summae\Core\Policies\Expansion\ResultAppropriationService;
+use Summae\Core\Policies\Expansion\Tax\InputTaxAdjustmentService;
+use Summae\Core\Policies\Expansion\Tax\TaxCodeRegistry;
+use Summae\Core\Policies\Expansion\Tax\TaxProfile;
+use Summae\Core\Policies\Expansion\Tax\TaxService;
+use Summae\Core\Policies\Projection\EntityProfileService;
+use Summae\Core\Policies\Projection\LegalFormRegistry;
 use Summae\Core\Policies\Projection\Mapping\MappingRegistry;
+use Summae\Core\Port\AssetRepository;
 use Summae\Core\Port\AuditTrail;
 use Summae\Core\Port\CostingRunRepository;
-use Summae\Core\Port\InventoryValuationRepository;
 use Summae\Core\Port\DeferralRepository;
-use Summae\Core\Port\ProvisionRepository;
 use Summae\Core\Port\FiscalYearRepository;
+use Summae\Core\Port\InventoryValuationRepository;
 use Summae\Core\Port\JournalRepository;
-use Summae\Core\Partner\PartnerService;
-use Summae\Core\Port\AssetRepository;
 use Summae\Core\Port\OpenItemRepository;
 use Summae\Core\Port\PartnerRepository;
+use Summae\Core\Port\ProvisionRepository;
+use Summae\Core\Port\ReceivablesValuationRepository;
 use Summae\Core\Port\UnitOfWork;
 use Summae\Core\Port\VoucherRepository;
 use Summae\Core\Substrate\Clock;
@@ -51,13 +62,6 @@ use Summae\Core\Substrate\IdGenerator;
 use Summae\Core\Substrate\SystemClock;
 use Summae\Core\Substrate\Uuid;
 use Summae\Core\Substrate\UuidV7IdGenerator;
-use Summae\Core\Policies\Expansion\Inventory\InventoryService;
-use Summae\Core\Policies\Expansion\Deferrals\DeferralService;
-use Summae\Core\Policies\Expansion\Provisions\ProvisionService;
-use Summae\Core\Policies\Expansion\Tax\TaxCodeRegistry;
-use Summae\Core\Policies\Expansion\Tax\TaxProfile;
-use Summae\Core\Policies\Expansion\Tax\InputTaxAdjustmentService;
-use Summae\Core\Policies\Expansion\Tax\TaxService;
 
 /**
  * Tenant: bookkeeping unit, top-most data boundary (glossary `tenant`).
@@ -141,6 +145,9 @@ final readonly class Tenant
          * never posted. Only the arithmetic and the posting live here.
          */
         public ?InputTaxAdjustmentService $inputTaxAdjustment = null,
+        /** Receivables (F-CORE-059), appended for the same reason as the rest. */
+        public ?ReceivablesValuationRepository $receivablesValuations = null,
+        public ?ReceivablesService $receivables = null,
     ) {
     }
 
@@ -252,6 +259,7 @@ final readonly class Tenant
         $partners = new InMemoryPartnerRepository($work);
         $costingRuns = new InMemoryCostingRunRepository($work);
         $inventoryValuations = new InMemoryInventoryValuationRepository($work);
+        $receivablesValuations = new InMemoryReceivablesValuationRepository($work);
         $provisions = new InMemoryProvisionRepository($work);
         $deferrals = new InMemoryDeferralRepository($work);
         $assets2 = new InMemoryAssetRepository($work);
@@ -308,7 +316,7 @@ final readonly class Tenant
         );
         $partnerService = new PartnerService($partners, $audit, $clock, $ids, $accounts, $vouchers, $openItems);
         $entityProfile = new EntityProfileService($legalForms, $auditWriter, $tenantId, $configStore);
-        $assetService = new AssetService($baseCurrency, $assets2, $fiscalYears, $vouchers, $ledger, $ids, [], $tenantId, $auditWriter);
+        $assetService = new AssetService($baseCurrency, $assets2, $fiscalYears, $vouchers, $accounts, $ledger, $ids, [], $tenantId, $auditWriter);
         $resultAppropriation = new ResultAppropriationService($baseCurrency, $accounts, $journal, $ledger, $auditWriter);
         $costing = new CostingService(
             $baseCurrency,
@@ -332,6 +340,19 @@ final readonly class Tenant
             $ids,
             [],
             $tenantId,
+            $auditWriter,
+        );
+
+        $receivables = new ReceivablesService(
+            $baseCurrency,
+            $accounts,
+            $journal,
+            $openItems,
+            $vouchers,
+            $receivablesValuations,
+            new FiscalCalendar($fiscalYears),
+            $ledger,
+            $ids,
             $auditWriter,
         );
 
@@ -404,6 +425,8 @@ final readonly class Tenant
             $deferrals,
             $deferralService,
             $inputTaxAdjustment,
+            $receivablesValuations,
+            $receivables,
         );
     }
 }

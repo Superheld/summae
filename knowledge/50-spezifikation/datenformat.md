@@ -332,10 +332,10 @@ ein Mapping, ein AfA-Satz, eine Policy) — nicht atomar.
 |---|---|---|
 | `formatVersion` | semver | `0.6`. |
 | `id` | String, eindeutig **je `kind`** | Adresse für `dependsOn` / Pack-Manifest-Referenzen. |
-| `kind` | Enum `accounts` \| `tax` \| `mapping` \| `depreciation` \| `policy` \| `assetAccounts` \| `productionCost` \| `constraint` \| `resultAppropriation` \| `legalForms` \| `inventory` \| `provisions` \| `deferrals` \| `inputTaxAdjustment` | Bestandteils-**Typ**; bestimmt Struktur von `data` und zulässige `contributes`. Deckt sich mit `modules/<kind>/`. Export-Adapter (DATEV/SAF-T) sind **kein** `kind` (dünner Code je Format). **Maßgeblich ist `testing/testsuite/schema/format.schema.json`** — diese Zeile ist die Erzählung dazu und war bis 2026-08-27 vier Sorten im Rückstand. **Am 2026-08-29 stand sie erneut vier Sorten im Rückstand** (`inventory`, `provisions`, `deferrals`, `inputTaxAdjustment`), dieselbe Zeile, dieselbe Zahl — der Gate-Test aus IMPL-037 prüfte Version, Abschnitte und `$defs`, aber nicht dieses Enum. Seither tut er es (Punkt 4 in § *Wer dieses Dokument gegen das Produkt hält*). |
+| `kind` | Enum `accounts` \| `tax` \| `mapping` \| `depreciation` \| `policy` \| `assetAccounts` \| `productionCost` \| `constraint` \| `resultAppropriation` \| `legalForms` \| `inventory` \| `provisions` \| `deferrals` \| `inputTaxAdjustment` \| `receivables` | Bestandteils-**Typ**; bestimmt Struktur von `data` und zulässige `contributes`. Deckt sich mit `modules/<kind>/`. Export-Adapter (DATEV/SAF-T) sind **kein** `kind` (dünner Code je Format). **Maßgeblich ist `testing/testsuite/schema/format.schema.json`** — diese Zeile ist die Erzählung dazu und war bis 2026-08-27 vier Sorten im Rückstand. **Am 2026-08-29 stand sie erneut vier Sorten im Rückstand** (`inventory`, `provisions`, `deferrals`, `inputTaxAdjustment`), dieselbe Zeile, dieselbe Zahl — der Gate-Test aus IMPL-037 prüfte Version, Abschnitte und `$defs`, aber nicht dieses Enum. Seither tut er es (Punkt 4 in § *Wer dieses Dokument gegen das Produkt hält*). |
 | `version` | String | Modul-Version, pinbar; Update = neue Version, nie still (erbt Profil-Pinning, v0.2). |
 | `name` | String | Menschenlesbar, nicht referenzwirksam. |
-| `contributes` | Array (Werte: `accounts` \| `taxCodes` \| `mappings` \| `assetAccounts` \| `policy` \| `depreciation` \| `productionCost` \| `constraint` \| `resultAppropriation` \| `legalForms` \| `inventory` \| `provisions` \| `deferrals` \| `inputTaxAdjustment`) | Welche `ResolvedPack`-Felder das Modul füllt — Basis der Integritätsprüfung. I. d. R. eine Sorte, passend zum `kind`. |
+| `contributes` | Array (Werte: `accounts` \| `taxCodes` \| `mappings` \| `assetAccounts` \| `policy` \| `depreciation` \| `productionCost` \| `constraint` \| `resultAppropriation` \| `legalForms` \| `inventory` \| `provisions` \| `deferrals` \| `inputTaxAdjustment` \| `receivables`) | Welche `ResolvedPack`-Felder das Modul füllt — Basis der Integritätsprüfung. I. d. R. eine Sorte, passend zum `kind`. |
 | `dependsOn` | Array `{kind, id, version?}` | Module, deren Beiträge dieses referenziert (Steuer→Konten). Auflösungsreihenfolge + Integritätsbasis. Fehlt `version`, gilt die im Pack-Manifest gewählte. |
 | `data` | Objekt, je `kind` | Die Regelmodul-Daten — **wortgleich** zu den heutigen Strukturen dieser Spec. |
 
@@ -343,7 +343,7 @@ ein Mapping, ein AfA-Satz, eine Policy) — nicht atomar.
 (`E_PACK_INCOHERENT`), nicht still ignorieren.
 
 **`kind` → Politiksorte (eindeutig).** Jedes Modul bedient *genau eine* Politiksorte, bestimmt durch `kind`:
-`tax`/`depreciation`/`assetAccounts`/`resultAppropriation`/`productionCost`/`inventory`/`provisions`/`deferrals`/`inputTaxAdjustment` → **Expansion** ·
+`tax`/`depreciation`/`assetAccounts`/`resultAppropriation`/`productionCost`/`inventory`/`provisions`/`deferrals`/`inputTaxAdjustment`/`receivables` → **Expansion** ·
 `mapping`/`legalForms` → **Projektion** · `accounts` → **Substrat** · `constraint` → **Constraint**
 (seit 2026-08-23, bislang genau ein Prädikat: `dimensionRules`) · `policy` → **Parameter (querliegend)**.
 
@@ -428,6 +428,9 @@ Struktur, nur in den Modul-Umschlag gelegt — keine erfundenen Felder):**
   (anteilige Berichtigung über einen Beobachtungszeitraum mit zwei Bagatellgrenzen) ist Kern; eine
   dem Pack unbekannte `assetKind` ist `E_PACK_INCOHERENT`, nie ein Default — fünf Jahre statt zehn
   halbieren jede Berichtigung.
+- `receivables` (seit 0.11) → `data` = `{specificAllowanceAccount, generalAllowanceAccount,
+  expenseAccount, incomeAccount}`. Die beiden Wertberichtigungskonten sind verschieden und vom Typ
+  `asset` (Resolver-Invariante I12). Die Sätze sind Eingabe je Vorgang, kein Pack-Datum.
 
 > **`dimensionRules` ist nicht Teil dieses v0.6-Schritts.** Eine `kind: dimensionRules`-
 > Modulform (mit Regel-Feldern wie `typeCode`/`required`/`allowedCodes`/`accounts`) ist
@@ -639,6 +642,16 @@ Schätzungsänderung.
 Steuer in den Meldezeitraum der stornierten Buchung gehört. Fehlt das Feld, gilt wie bisher das
 Datum der Stornobuchung. Gespeichert in der neuen Spalte `tax_period` von `summae_journal_entries`.
 
+**`assetState.transfers`** (optional): Umgliederungen auf ein anderes Anlagekonto (F-CORE-058), je mit
+`date`, `from`, `to`, `entryId` (`null`, wenn kein Buchwert mehr zu buchen war) und
+`depreciationsBefore`: so viele Abschreibungen lagen davor und stehen damit noch auf dem alten Konto.
+`asset.assetAccount` ist das heutige Konto. Fehlt das Feld, steht das Gut, wo es zugegangen ist.
+
+**`receivablesValuation`** ist eine neue Dokumentsorte: ein Akt des Bewertens von Forderungen
+(F-CORE-059), abgelegt in `summae_receivables_valuations`, je Stichtag mit fortlaufender `version`.
+`items` nennt jede an dem Tag offene Forderung, `rate` ist `null`, wo der allgemeine Satz galt. Der
+Modultyp dazu heißt `receivables`.
+
 **Migration.** Keine nötig; die Spalte legt der Schema-Installer an. Ein vor 0.11 gespeichertes Schema kann den `actor` noch tragen und
 validiert dann nicht gegen `tenantConfiguration`; er wird beim Lesen verworfen und mit dem nächsten
 Schreiben des Schemas nicht mehr abgelegt. Bewegungen, die als `remeasured` gespeichert sind, bleiben
@@ -706,6 +719,7 @@ Formen nur als `kind` auftauchen. Ein Leser, der vom Schema herkommt, fand sie d
 | `provision` | § v0.10 → persistierte Aggregate |
 | `deferral` | § v0.10 → persistierte Aggregate |
 | `inventoryValuation` | § v0.10 → persistierte Aggregate |
+| `receivablesValuation` | § v0.11 → persistierte Aggregate |
 | `fiscalYearPeriods` | § v0.11 → Perioden eines Geschäftsjahrs |
 | `tenantConfiguration` | § v0.11 → Einrichtung des Mandanten |
 

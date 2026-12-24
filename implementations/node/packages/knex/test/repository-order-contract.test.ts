@@ -7,6 +7,7 @@ import {
   FixedClock,
   type FiscalYear,
   type InventoryValuation,
+  type ReceivablesValuation,
   type JournalEntry,
   type OpenItem,
   type Partner,
@@ -100,6 +101,9 @@ function readEverything(t: Tenant): Record<string, string[]> {
         (valuation: InventoryValuation) =>
           `${pad(valuation.period.fiscalYear, 4)}-${pad(valuation.period.period, 2)}-${pad(valuation.version, 3)}`,
       ),
+    receivablesValuations: t.receivablesValuations
+      .all()
+      .map((valuation: ReceivablesValuation) => `${valuation.valuationDate.iso}-${pad(valuation.version, 3)}`),
     // The one read that is not an `all()`: the open items of a single posting, whose order is the
     // line index the receivables arose from. Taken from the posting that produced the most of them,
     // so the assertion has something to compare.
@@ -171,6 +175,8 @@ function writeBooks(t: Tenant): void {
     { number: '1900', name: 'Aktive RAP', type: 'asset' },
     { number: '3600', name: 'Rückstellungen', type: 'liability', subtype: 'provision' },
     { number: '4100', name: 'Bestandsveränderungen', type: 'revenue' },
+    { number: '1480', name: 'Einzelwertberichtigungen', type: 'asset' },
+    { number: '1490', name: 'Pauschalwertberichtigung', type: 'asset' },
     { number: '4830', name: 'AfA', type: 'expense' },
     { number: '4855', name: 'GWG', type: 'expense' },
     { number: '4900', name: 'Erträge', type: 'revenue' },
@@ -341,6 +347,19 @@ function writeCostingAndInventory(t: Tenant, ops: TenantOperations): void {
       valuationDate: '2026-12-31',
       categories: [{ account: '1120', quantity, unitCost: '12.50' }],
     });
+  }
+
+  t.receivables.setRuleModule({
+    receivables: {
+      specificAllowanceAccount: '1480',
+      generalAllowanceAccount: '1490',
+      expenseAccount: '6000',
+      incomeAccount: '4900',
+    },
+  });
+  // Not in the order of their days, and one day twice.
+  for (const valuationDate of ['2026-12-31', '2026-06-30', '2026-12-31']) {
+    ops.execute('valuateReceivables', { valuationDate, generalRate: '1' });
   }
 }
 

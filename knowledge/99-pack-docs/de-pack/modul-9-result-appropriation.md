@@ -1,7 +1,7 @@
 # Modul 9 — Ergebnisverwendung DE (`resultAppropriation`)
 
 ```
-kind: resultAppropriation · id: de-ergebnisverwendung · version: 2026.1 · formatVersion: 0.6
+kind: resultAppropriation · id: de-ergebnisverwendung · version: 2026.2 · formatVersion: 0.6
 contributes: ["resultAppropriation"] · dependsOn: [{kind: accounts, id: de-konten}]
 data = allocationAccount + targets{} (je Ziel ein Konto)
 ```
@@ -28,6 +28,14 @@ das, was die Bilanzposition mit `includesNetIncome` vom kumulierten Ergebnis abz
 |---|---|---|
 | `carryForward` | 2100 | Gewinnvortrag / Verlustvortrag |
 | `distribution` | 3500 | Verbindlichkeit aus Gewinnverwendung |
+| `legalReserve` | 2520 | Gesetzliche Rücklage |
+| `statutoryReserve` | 2530 | Satzungsmäßige Rücklagen |
+| `otherReserves` | 2540 | Andere Gewinnrücklagen |
+
+> **Wie viel in die gesetzliche Rücklage muss, prüft summae nicht.** Eine UG stellt ein Viertel des um einen
+> Verlustvortrag geminderten Jahresüberschusses ein (§ 5a Abs. 3 GmbHG), eine AG den zwanzigsten Teil, bis
+> ein Zehntel des Grundkapitals erreicht ist (§ 150 Abs. 2 AktG). Das ist Inhalt des Beschlusses, und den
+> fasst die Gesellschafterversammlung.
 
 > Ein Ziel, das hier nicht steht, ist `E_APPROPRIATION_UNSUPPORTED` — und der Fehler nennt die
 > angebotenen, damit ein Formular sie auflisten kann statt zu raten. `tenantConfiguration` meldet

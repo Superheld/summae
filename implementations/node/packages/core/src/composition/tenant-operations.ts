@@ -1,3 +1,4 @@
+import { FiscalCalendar } from '../ledger/fiscal-calendar.js';
 import { DomainError } from '../domain-error.js';
 import { CurrencyMismatch, InvalidValue } from '../substrate/errors.js';
 import { Money } from '../substrate/money.js';
@@ -148,10 +149,14 @@ export class TenantOperations {
         return this.tenant.assetService.writeDownAsset(input);
       case 'writeUpAsset':
         return this.tenant.assetService.writeUpAsset(input);
+      case 'reclassifyAsset':
+        return this.tenant.assetService.reclassifyAsset(input);
       case 'runDepreciation':
         return this.tenant.assetService.runDepreciation(input);
       case 'valuateInventory':
         return this.tenant.inventory.valuate(input);
+      case 'valuateReceivables':
+        return this.tenant.receivables.valuate(input);
       case 'recognizeProvision':
         return this.tenant.provisionService.recognize(input);
       case 'useProvision':
@@ -246,6 +251,7 @@ export class TenantOperations {
           tenant.assets,
           tenant.provisions,
           tenant.deferrals,
+          tenant.receivablesValuations,
         ).compute(params);
       case 'auditTrailIntegrity':
         return new AuditTrailIntegrityProjection(tenant.audit).run();
@@ -285,7 +291,9 @@ export class TenantOperations {
       case 'assetRegister':
         return new AssetRegisterProjection(tenant.assets).compute(params);
       case 'assetSchedule':
-        return new AssetScheduleProjection(tenant.baseCurrency, tenant.assets).compute(params);
+        return new AssetScheduleProjection(tenant.baseCurrency, tenant.assets, new FiscalCalendar(tenant.fiscalYears), (asset) =>
+          tenant.assetService.leavesAccountOn(asset),
+        ).compute(params);
       case 'costAllocationSheet':
         return tenant.costing.costAllocationSheet(params);
       case 'overheadRates':
@@ -294,6 +302,8 @@ export class TenantOperations {
         return tenant.costing.productionCost(params);
       case 'measurementConsistency':
         return new MeasurementConsistencyProjection(tenant.costingRuns).compute(params);
+      case 'receivablesValuation':
+        return tenant.receivables.valuationReport(params);
       case 'inventoryValuation':
         return tenant.inventory.valuationReport(params);
       case 'provisionRegister':

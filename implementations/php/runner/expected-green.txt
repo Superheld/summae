@@ -194,9 +194,7 @@ input-structure-contract
 xx-7-pack-declares-filing-periods
 xx-8-constraint-account-combination-current
 xx-9-tax-base-inclusive-current
-de-appropriate-result
 result-appropriation-guards
-de-profit-appropriation
 account-sheet-entry-reference
 default-pack-has-no-mappings
 unappropriated-result
@@ -247,3 +245,13 @@ de-vorsteuer-zeitpunkt
 registers-as-of
 missing-inputs-are-refused
 tax-codes-readable
+asset-reclassification
+asset-schedule-matches-the-accounts
+depreciation-at-the-edges-of-the-fiscal-years
+receivables-valuation
+de-forderungsbewertung
+de-eigenkapital
+de-appropriate-result-current
+de-profit-appropriation-current
+de-ausserplanmaessige-abschreibung
+resolver-receivables-accounts

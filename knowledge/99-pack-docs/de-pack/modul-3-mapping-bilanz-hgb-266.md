@@ -1,7 +1,7 @@
 # Modul 3 — Bilanz HGB §266 (`mapping`)
 
 ```
-kind: mapping · id: de-bilanz · version: 2026.5 · formatVersion: 0.6
+kind: mapping · id: de-bilanz · version: 2026.6 · formatVersion: 0.6
 contributes: ["mappings"] · dependsOn: [{kind: accounts, id: de-konten}]
 data.mapping = { id, kind: "balance-sheet", version, positions[] }
 ```
@@ -38,7 +38,11 @@ die Bilanz selbst ist berechnet (kein Abschlusszyklus). Schaltet SF-10 frei.
 
 | Pos | Label im Modul | Konten |
 |---|---|---|
-| P.A1 | Eigenkapital (Kapital und Rücklagen) | 2000–2299, 2400–2499 |
+| P.A1 | Gezeichnetes Kapital / Kapitalanteile | 2000–2099, 2200–2299, 2400–2499 |
+| P.A1a | abzüglich nicht eingeforderte ausstehende Einlagen | 2500–2509 |
+| P.A1b | Kapitalrücklage | 2510–2519 |
+| P.A1c | Gewinnrücklagen | 2520–2599 |
+| P.A1d | Gewinnvortrag / Verlustvortrag | 2100–2199 |
 | P.A2 | Jahresergebnis / nicht verwendete Ergebnisse | 2300 + `includesNetIncome` |
 | P.B | Rückstellungen | 3600–3699 |
 | P.C | Verbindlichkeiten | 3000–3599 |
@@ -47,6 +51,19 @@ die Bilanz selbst ist berechnet (kein Abschlusszyklus). Schaltet SF-10 frei.
 > **Aufwands-/Ertragskonten (4xxx–6xxx)** gehören nicht in die Bilanz — sie fließen über das
 > Jahresergebnis (`includesNetIncome`) ins EK ein. Daher in diesem Mapping **nicht** als
 > eigene Positionen, sondern durch die GuV (Modul 4) abgedeckt.
+
+## Eigenkapital nach Bestandteilen (seit 2026.6)
+
+§ 266 Abs. 3 A. und § 272 HGB. Bis 2026.5 standen Kapital, Rücklagen und Gewinnvortrag in einer Position; für
+ein Einzelunternehmen oder eine GbR reicht das, für eine GmbH nicht. Eine Position erscheint nur, wenn ihre
+Konten bebucht sind, ein Einzelunternehmen sieht also weiter eine Zeile und den Vortrag.
+
+**`P.A1` zeigt seither weniger:** der Gewinnvortrag ist herausgelöst. Wer den Schlüssel in einer eigenen
+Auswertung benutzt, zählt P.A1 bis P.A1d zusammen, um auf den alten Betrag zu kommen.
+
+**Nicht abgebildet:** übersteigen Verluste das Eigenkapital, gehört der Fehlbetrag als letzter Posten auf die
+Aktivseite (§ 268 Abs. 3 HGB). Die Projektion zeigt das Eigenkapital dann negativ auf der Passivseite; die
+Umstellung ist Sache der Darstellung. Eigene Anteile (§ 272 Abs. 1a) haben kein Konto.
 
 ## Offene Punkte
 

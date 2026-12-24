@@ -476,6 +476,22 @@ final class OperationParameters
             ],
             'actor' => [ 'type' => 'string' ],
         ],
+        'valuateReceivables' => [
+            'valuationDate' => [ 'type' => 'date', 'required' => true ],
+            'generalRate' => [ 'type' => 'string', 'required' => true ],
+            'items' => [
+                'type' => 'array',
+                'element' => [
+                    'type' => 'object',
+                    'fields' => [
+                        'openItemId' => [ 'type' => 'string', 'required' => true ],
+                        'rate' => [ 'type' => 'string', 'required' => true ],
+                        'reason' => [ 'type' => 'string', 'required' => true ],
+                    ],
+                ],
+            ],
+            'actor' => [ 'type' => 'string' ],
+        ],
         'recognizeProvision' => [
             'account' => [ 'type' => 'string', 'required' => true ],
             'reason' => [ 'type' => 'string', 'required' => true ],
@@ -557,6 +573,14 @@ final class OperationParameters
             'amount' => [ 'type' => 'money', 'required' => true ],
             'date' => [ 'type' => 'date', 'required' => true ],
             'reason' => [ 'type' => 'string', 'required' => true ],
+            'voucherId' => [ 'type' => 'string' ],
+            'actor' => [ 'type' => 'string' ],
+        ],
+        'reclassifyAsset' => [
+            'assetId' => [ 'type' => 'string', 'required' => true ],
+            'assetAccount' => [ 'type' => 'string', 'required' => true ],
+            'date' => [ 'type' => 'date', 'required' => true ],
+            'text' => [ 'type' => 'string' ],
             'voucherId' => [ 'type' => 'string' ],
             'actor' => [ 'type' => 'string' ],
         ],

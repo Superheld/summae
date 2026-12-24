@@ -2,7 +2,7 @@
 
 ```
 pack: de · version: 2026.18 · formatVersion: 0.9
-Datei: pack-library/de-pack/de.json · 14 Module · frühere Fassungen in versions/
+Datei: pack-library/de-pack/de.json · 19 Module · frühere Fassungen in versions/
 ```
 
 ## Zweck
@@ -24,17 +24,18 @@ Widerspruch: sie **addieren** sich, anders als `policy`, von dem es genau eines 
 
 | `kind` | `id` | Version |
 |---|---|---|
-| `accounts` | `de-konten` | 2026.9 |
+| `accounts` | `de-konten` | 2026.10 |
 | `tax` | `de-ust` | 2026.5 |
-| `mapping` | `de-bilanz` | 2026.5 |
-| `mapping` | `de-guv` | 2026.3 |
+| `mapping` | `de-bilanz` | 2026.6 |
+| `mapping` | `de-guv` | 2026.4 |
 | `mapping` | `de-euer` | 2026.8 |
 | `depreciation` | `de-afa` | 2026.7 |
-| `assetAccounts` | `de-assets` | 2026.2 |
+| `assetAccounts` | `de-assets` | 2026.3 |
 | `policy` | `de-policy` | 2026.1 |
-| `resultAppropriation` | `de-ergebnisverwendung` | 2026.1 |
+| `resultAppropriation` | `de-ergebnisverwendung` | 2026.2 |
 | `productionCost` | `de-herstellungskosten` | 2026.1 |
 | `inventory` | `de-vorraete` | 2026.1 |
+| `receivables` | `de-forderungen` | 2026.1 |
 | `provisions` | `de-rueckstellungen` | 2026.1 |
 | `deferrals` | `de-rechnungsabgrenzung` | 2026.1 |
 | `inputTaxAdjustment` | `de-vorsteuerberichtigung` | 2026.1 |
@@ -43,7 +44,7 @@ Widerspruch: sie **addieren** sich, anders als `policy`, von dem es genau eines 
 | `constraint` | `de-kleinunternehmer` | 2026.1 |
 | `constraint` | `de-kapitalgesellschaft` | 2026.1 |
 
-Was jedes Modul enthält, steht in seinem eigenen Dokument (`modul-1` … `modul-13`, Übersicht im
+Was jedes Modul enthält, steht in seinem eigenen Dokument (`modul-1` … `modul-19`, Übersicht im
 [README](README.md)).
 
 ## Steuerschlüssel

@@ -92,11 +92,12 @@
         },
         {
           "key": "E6a",
-          "label": "Erträge aus Zuschreibungen (bei der Einnahmen-Überschuss-Rechnung ohne Ansatz)",
+          "label": "Erträge aus Zuschreibungen und aus der Herabsetzung von Wertberichtigungen (bei der Einnahmen-Überschuss-Rechnung ohne Ansatz)",
           "accounts": [
             {
               "numbers": [
-                "4910"
+                "4910",
+                "4920"
               ]
             }
           ]

@@ -168,6 +168,9 @@ final class ProjectionParameters
             'status' => ['type' => 'string'],
             'asOf' => ['type' => 'date'],
         ],
+        'receivablesValuation' => [
+            'fiscalYear' => ['type' => 'integer'],
+        ],
         'inventoryValuation' => [
             'fiscalYear' => ['type' => 'integer'],
             'period' => ['type' => 'integer'],

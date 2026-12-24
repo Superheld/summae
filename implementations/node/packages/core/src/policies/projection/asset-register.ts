@@ -26,6 +26,7 @@ export class AssetRegisterProjection {
         row.status = 'active';
         row.disposedOn = null;
       }
+      row.assetAccount = asset.assetAccountAt(asOf).value;
       row.accumulatedDepreciation = asset.accumulatedDepreciationAt(asOf).toJSON();
       row.bookValue = asset.bookValueAt(asOf).toJSON();
       if (asset.route === 'capitalize') row.depreciationSchedule = asset.scheduleSummary();
