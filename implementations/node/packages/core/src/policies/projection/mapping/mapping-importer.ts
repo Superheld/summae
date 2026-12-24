@@ -1,4 +1,4 @@
-import { DomainError } from '../../../domain-error.js';
+import { DomainError, rejectedValue } from '../../../domain-error.js';
 import { UNASSIGNED } from './unassigned.js';
 import type { AuditWriter } from '../../../ledger/audit-writer.js';
 import type { Uuid } from '../../../substrate/uuid.js';
@@ -7,6 +7,8 @@ import { isBalanceCarrying } from '../../../substrate/types.js';
 import { leafMatches, Mapping } from './mapping.js';
 import type { MappingRegistry } from './mapping-registry.js';
 import type { TenantConfigStore } from '../../../composition/tenant-config-store.js';
+
+const KINDS: readonly string[] = ['balance-sheet', 'income-statement', 'cash-basis-categories'];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -32,6 +34,14 @@ export class MappingImporter {
   import(input: Record<string, unknown>): Record<string, unknown> {
     const data = isRecord(input.mapping) ? input.mapping : {};
     const mapping = Mapping.fromData(data);
+    // Nothing can be asked for under an empty name, and a kind nobody knows was checked against no
+    // account at all: no overlaps, no gaps, "imported" (IMPL-078).
+    if (mapping.id === '' || !KINDS.includes(mapping.kind)) {
+      throw new DomainError('E_INPUT_INVALID', `importMapping: a mapping requires "id" and "kind", one of ${KINDS.join(', ')}`, {
+        field: mapping.id === '' ? 'mapping.id' : 'mapping.kind',
+        kind: rejectedValue(data.kind),
+      });
+    }
     const gapWarnings: Array<{ account: string; assignedTo: string }> = [];
 
     for (const account of this.relevantAccounts(mapping.kind)) {

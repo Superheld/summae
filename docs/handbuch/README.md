@@ -440,6 +440,24 @@ default: current directory) it creates two files:
 | `summae.json` | tenant metadata (name, currency, `tenantId`) + rule-module data |
 | `summae.sqlite` | the posting data (database/SQLite) |
 
+**The CLI explains itself.** `summae list` names every operation and projection with one sentence each,
+and `summae describe <name>` returns one of them with all its fields and an example, as JSON like every
+other answer:
+
+```json
+// summae describe finalize
+{ "name": "finalize", "kind": "operation",
+  "summary": "Finalizes entries. After that they can only be reversed.",
+  "fields": [ { "name": "entryId", "type": "string", "required": false,
+                "description": "One entry. Give this or finalizeUntil." }, … ],
+  "example": { "finalizeUntil": "2026-12-31" } }
+```
+
+A field inside another is named by its path (`voucher.voucherDate`, `lines[].account`). A value that
+starts with `$` in an example stands for an id that an earlier call returned. In Node the same answers
+come from `listApi()` and `describeApi(name)`, in PHP from `ApiDescription::list()` and
+`ApiDescription::describe($name)`.
+
 ### Node: in-memory or Knex adapter
 
 **In-memory** needs no configuration — the only things you control are the
@@ -3263,7 +3281,7 @@ hand-written inventory never catches.
 ### tenantConfiguration — what this tenant is set up as
 
 No parameters: a tenant has exactly one configuration, so there is nothing to select. Output:
-`taxProfile`, `dimensionTypes[]`, `dimensionValues[]`, `dimensionRules[]`,
+`taxProfile`, `taxCodes[]`, `dimensionTypes[]`, `dimensionValues[]`, `dimensionRules[]`,
 `accountCombinationRules[]`, `accountUsageRules[]`, `allocationScheme`
 (raw, exactly as `setAllocationScheme` accepts it, or `null`), `mappings[]`
 (`{id, kind, version}` each), `appropriationTargets[]`, `entityProfile`, `legalForms[]` and
@@ -3284,6 +3302,8 @@ with a cost-centre field could learn the accepted values only by posting and rea
 **It reports what is in force, not what is stored**, and the two places those differ are the
 point:
 
+- **`taxCodes[]` are the pack's**: the names `postVoucher` and `expandTax` accept as `taxCode`, sorted,
+  each with its versions (`validFrom`, `validTo`, `rate`, `mechanism`, `taxBase`).
 - **`dimensionRules[]` are the pack's** — which accounts may not be posted without which
   dimension. They stand in no record at all (they come back from the pack on every open), and you
   cannot derive them from the pack file without reimplementing the resolver. This is how a form
@@ -3318,6 +3338,8 @@ no copy of it on purpose: two answers to "which rules is this tenant on" is one 
 ```json
 // params {}
 { "taxProfile": { "taxationMethod": "accrual", "vatPeriod": "quarterly", "smallBusiness": [] },
+  "taxCodes": [ { "code": "USt19", "versions": [ { "validFrom": "2024-01-01", "validTo": null,
+                  "rate": "19.00", "mechanism": "standard", "taxBase": "net" } ] } ],
   "dimensionTypes":  [ { "code": "costCenter" } ],
   "dimensionValues": [ { "typeCode": "costCenter", "code": "FERT" },
                        { "typeCode": "costCenter", "code": "VERW" } ],

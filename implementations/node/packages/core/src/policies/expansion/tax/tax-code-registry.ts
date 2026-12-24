@@ -3,6 +3,7 @@ import { isTaxBaseKind, type TaxBaseKind } from './tax-bases.js';
 import { CalendarDate } from '../../../substrate/calendar-date.js';
 import { TaxCode } from './tax-code.js';
 import { TaxCodeVersion } from './tax-code-version.js';
+import { compareStrings } from '../../../substrate/string-order.js';
 import { TaxPoints, type TaxPointKind } from './tax-points.js';
 
 function asString(value: unknown): string | null {
@@ -75,6 +76,22 @@ export class TaxCodeRegistry {
 
   datevBuFor(code: string): string | null {
     return this.codes.get(code)?.datevBu ?? null;
+  }
+
+  /** The codes a caller may use, sorted, with the rate each one stands for and since when. */
+  summaries(): Array<Record<string, unknown>> {
+    return [...this.codes.values()]
+      .sort((a, b) => compareStrings(a.code, b.code))
+      .map(({ code, versions }) => ({
+        code,
+        versions: versions.map((version) => ({
+          validFrom: version.validFrom.iso,
+          validTo: version.validTo?.iso ?? null,
+          rate: version.rate,
+          mechanism: version.mechanism,
+          taxBase: version.taxBase,
+        })),
+      }));
   }
 
   get(code: string): TaxCode {

@@ -6,6 +6,7 @@ namespace Summae\Core\Policies\Projection;
 
 use Summae\Core\Policies\Constraint\AccountCombinationRegistry;
 use Summae\Core\Policies\Constraint\DimensionRegistry;
+use Summae\Core\Policies\Expansion\Tax\TaxCodeRegistry;
 use Summae\Core\Policies\Projection\Mapping\MappingRegistry;
 
 /**
@@ -77,6 +78,8 @@ final readonly class TenantConfigurationProjection
         private array $sizeClasses,
         /** The constraint socket's second plug (F-CORE-042) — appended for the same reason it is last on Tenant. */
         private ?AccountCombinationRegistry $combinations = null,
+        /** The names `postVoucher` and `expandTax` accept as `taxCode`: the pack's answer, like the rules above. */
+        private ?TaxCodeRegistry $taxCodes = null,
     ) {
     }
 
@@ -93,6 +96,7 @@ final readonly class TenantConfigurationProjection
 
         return [
             'taxProfile' => $this->taxProfile,
+            'taxCodes' => ($this->taxCodes ?? TaxCodeRegistry::empty())->summaries(),
             'dimensionTypes' => $masterData['types'],
             'dimensionValues' => $masterData['values'],
             'dimensionRules' => $this->dimensions->rulesData(),

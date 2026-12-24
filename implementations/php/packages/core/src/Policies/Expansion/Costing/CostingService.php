@@ -134,6 +134,7 @@ final class CostingService
         $previousStepCount = count($this->schemeSteps);
         $previousRateCount = count($this->rateDefinitions);
         $scheme = self::schemeOf($input);
+        self::assertStepsAreNamed($scheme);
         $result = $this->applyAllocationScheme($scheme);
 
         if ($this->audit !== null && $this->tenantId !== null) {
@@ -216,6 +217,32 @@ final class CostingService
     public function allocationScheme(): ?array
     {
         return $this->pendingScheme ?? $this->schemeData;
+    }
+
+    /**
+     * A receiver without a cost centre was skipped, and its share went to the others (IMPL-078). Checked
+     * when a scheme is set, not when a stored one is read: books that carry one have to keep opening.
+     *
+     * @param array<string, mixed> $scheme
+     */
+    private static function assertStepsAreNamed(array $scheme): void
+    {
+        $named = static fn (mixed $value, string $key): bool => is_array($value) && is_string($value[$key] ?? null) && $value[$key] !== '';
+
+        foreach (is_array($scheme['steps'] ?? null) ? $scheme['steps'] : [] as $step) {
+            $receivers = is_array($step) && is_array($step['receivers'] ?? null) ? $step['receivers'] : [];
+            $complete = $named($step, 'sender');
+            foreach ($receivers as $receiver) {
+                $complete = $complete && $named($receiver, 'code');
+            }
+            if (!$complete) {
+                throw new DomainError(
+                    'E_INPUT_INVALID',
+                    'setAllocationScheme: a step requires "sender" and a "code" for every receiver',
+                    ['field' => 'steps'],
+                );
+            }
+        }
     }
 
     /**

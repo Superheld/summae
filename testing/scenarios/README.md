@@ -24,6 +24,10 @@ here, not in `docs/`, because they are tests.
 **Coverage rule:** every shipped pack must have a walkthrough scenario. A guard test fails
 otherwise — a pack without one is an untested offer.
 
+**`every-call.json` is the exception to "one per configuration".** It calls every operation and every
+projection once. `summae describe` shows the first step of each name as its example, so an example that
+stops working turns this scenario red.
+
 ## What these cover that the conformance fixtures cannot
 
 `testing/testsuite/` drives the **core** directly with a fixed clock. These drive the **binary** a

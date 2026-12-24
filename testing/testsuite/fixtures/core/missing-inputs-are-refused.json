@@ -1,0 +1,145 @@
+{
+  "fixture": "missing-inputs-are-refused",
+  "description": "F-CORE-015, F-KLR-003: three calls that lacked something necessary answered as if they had done their work. Depreciation without a year reported `alreadyRun`; a mapping without an id or of an unknown kind was `imported`, with no gap warning because it was checked against no account; an allocation step whose receiver names no cost centre was `valid`, and that receiver's share went to the others.",
+  "covers": [
+    "F-CORE-015",
+    "F-KLR-003"
+  ],
+  "setup": {},
+  "steps": [
+    {
+      "op": "createTenant",
+      "input": {
+        "name": "Fixture GmbH",
+        "baseCurrency": "EUR",
+        "pack": "de",
+        "firstFiscalYear": 2026
+      },
+      "expect": {
+        "result": {
+          "id": "$T1",
+          "pack": {
+            "id": "de"
+          }
+        }
+      }
+    },
+    {
+      "comment": "Not \"nothing due\": nobody has said for when.",
+      "op": "runDepreciation",
+      "input": {
+        "tenant": "$T1"
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID"
+      }
+    },
+    {
+      "comment": "No id: no report could ever name it.",
+      "op": "importMapping",
+      "input": {
+        "tenant": "$T1",
+        "mapping": {
+          "kind": "income-statement",
+          "version": "1",
+          "positions": [
+            {
+              "key": "1",
+              "label": "Revenue",
+              "accounts": [
+                {
+                  "from": "4000",
+                  "to": "4999"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID"
+      }
+    },
+    {
+      "comment": "The kind is `income-statement`.",
+      "op": "importMapping",
+      "input": {
+        "tenant": "$T1",
+        "mapping": {
+          "id": "own-pl",
+          "kind": "incomeStatement",
+          "version": "1",
+          "positions": [
+            {
+              "key": "1",
+              "label": "Revenue",
+              "accounts": [
+                {
+                  "from": "4000",
+                  "to": "4999"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID"
+      }
+    },
+    {
+      "comment": "Three quarters of the costs would have gone to PROD without a word.",
+      "op": "setAllocationScheme",
+      "input": {
+        "tenant": "$T1",
+        "steps": [
+          {
+            "sender": "ADMIN",
+            "receivers": [
+              {
+                "code": "PROD",
+                "share": "1"
+              },
+              {
+                "share": "3"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID"
+      }
+    },
+    {
+      "comment": "Nobody to take the costs from.",
+      "op": "setAllocationScheme",
+      "input": {
+        "tenant": "$T1",
+        "steps": [
+          {
+            "receivers": [
+              {
+                "code": "PROD"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID"
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "tenantConfiguration",
+      "params": {
+        "tenant": "$T1"
+      },
+      "expect": {
+        "allocationScheme": null
+      }
+    }
+  ]
+}

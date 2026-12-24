@@ -147,6 +147,7 @@ engines, one truth.
 | a fixed bug | `testing/scenarios/regression/` (§ 3) — plus a unit test if it has a natural unit |
 | a new shipped pack | `testing/scenarios/walkthrough/` (§ 3), or the guard test fails |
 | a projection parameter (new, renamed, retyped) | `testsuite/schema/api-parameters.json` in the knowledge base, then both parameter tables (§ 1) |
+| a new operation or projection | additionally a step in `scenarios/walkthrough/every-call.json` and a text in `testsuite/schema/api-descriptions.json`, which `summae describe` prints |
 | persistence or serialisation | the cross test (§ 4) |
 
 ## Definition of Green

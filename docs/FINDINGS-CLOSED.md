@@ -56,7 +56,7 @@ status, so scanning the list no longer suggests open work that is long done. Res
 keep their original text under the resolution note: why a decision was made is worth more than
 a short file.
 
-**Highest number issued: `IMPL-077`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
+**Highest number issued: `IMPL-078`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
 reused, so this table lists open findings too — as one line with a pointer, never with their text,
 which stays in `FINDINGS-OPEN.md` until the finding is closed.
 
@@ -143,6 +143,7 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-075 a tenant taxed on payment deducted input tax on payment | ✅ **RESOLVED 2026-12-24** — the cash method held back input tax and reverse charge too, and `supplierTaxationMethod` was recorded but decided nothing. Tax codes carry a `taxPoint` now; fixtures `vat-return-tax-point-cash`, `vat-return-tax-point-accrual`, `de-vorsteuer-zeitpunkt` |
 | IMPL-076 100,000 entries were too many | ✅ **RESOLVED 2026-12-24** — over a database, PHP ran out of memory on every report and took up to 139 s without a limit; Node took up to 32 s. The journal is read in portions, an account is fetched once per call, `settle` no longer loads every open item; guarded by `ReadingInPortionsTest`/`reading-in-portions.test.ts` |
 | IMPL-077 registers mixed two days | ✅ **RESOLVED 2026-12-24** — `provisionRegister` with `asOf` cut the movements and reported today's carrying amount, status and total; `assetRegister` said `disposed` about an asset sold later. Every field is as of the day now. Fixture `registers-as-of` |
+| IMPL-078 a missing input reported as done | ✅ **RESOLVED 2026-12-24** — `runDepreciation` without a year, `importMapping` without id or with an unknown kind, an allocation receiver without a cost centre. Refused now. Fixture `missing-inputs-are-refused` |
 | IMPL-047 two persisted stores are columnar and undeclared | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
 | IMPL-048 the adapters agree on row order and stored bytes by coincidence | ✅ **RESOLVED 2026-08-30** — the order of a repository read is a contract now, stated on the ports in both languages and established in application code after hydration, never by `ORDER BY`. Nine Node reads ordered by `rowid`; three PHP reads ordered by nothing; `open_items.all()` and `assets.all()` were sorted in **neither** language's application code and agreed only because UUIDv7 is time-ordered. `RepositoryOrderContractTest` / `repository-order-contract.test.ts` make the store adversarial — every `summae_*` table emptied and re-inserted backwards, so SQLite's scan order is the exact opposite of the documented one — and thirteen reads plus the audit chain have to come back unchanged. The document columns are pinned to `text` (MySQL's native `JSON` is binary and reorders keys), guarded by recording the schema builder itself, since SQLite maps both spellings to the same column and cannot answer the question. **Pinning the type found a live Postgres defect the memo had not predicted:** the audit filter reads into the payload with `->>`, which needs a json value, so nine fixtures crashed on Postgres the moment the column stopped being one — `AuditSql` casts per row now, in the predicate, where it is visible |
 | IMPL-049 a posting is several statements and no transaction | ✅ **RESOLVED 2026-12-24** — and it did not need the crash the entry assumed: any *refused* `postVoucher` left its voucher in the books, and the corrected retry then read as a duplicate. A `UnitOfWork` port, required by `Tenant`, and `Tenant.atomically` around every dispatched operation; undo log in memory, transaction in the adapters. Proven by breaking all state-changing operations at every id they draw |
@@ -3334,3 +3335,21 @@ later, and today's remainder of the additional allowance.
 
 **Why no test said so.** The fixture that pinned `asOf` checked the movements only, and the comment beside it
 reads "both were still open on that day". The expectation left out the two fields that disagreed with it.
+
+## IMPL-078 — three calls reported success although something necessary was missing
+
+**Found and closed 2026-12-24**, by leaving out every field of every example once and comparing the answer
+with what the description claims about the field.
+
+- `runDepreciation` without `fiscalYear` read the year as 0, found nothing due and answered
+  `alreadyRun: true, nothingDue: true`. A script with a typo in its data never depreciated anything and was
+  told every time that it had.
+- `importMapping` without an `id` stored a mapping under the empty name. With a `kind` it did not know it
+  checked the mapping against no account at all, so there were neither overlaps nor gap warnings.
+- `setAllocationScheme` skipped a receiver without `code`. Its share went to the remaining receivers.
+
+The parameter contract declares `required` and deliberately does not enforce it: the operation has the
+better error code. That holds only where the operation does refuse, and nothing had checked that it does.
+
+A stored allocation scheme that has such a receiver is still read as before. The check runs when a scheme is
+set, because books have to keep opening.

@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Summae\Cli;
 
+use Summae\Cli\Command\DescribeCommand;
 use Summae\Cli\Command\InitCommand;
+use Summae\Cli\Command\ListCommand;
 use Summae\Cli\Command\OpCommand;
 use Summae\Cli\Command\PackCommand;
 use Summae\Cli\Command\ReportCommand;
 use Summae\Core\DomainError;
 use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Command\ListCommand as SymfonyListCommand;
 use Symfony\Component\Console\Exception\ExceptionInterface as ConsoleException;
 use Symfony\Component\Console\Exception\LogicException as ConsoleLogicException;
 use Symfony\Component\Console\Input\InputInterface;
@@ -76,6 +79,12 @@ final class Cli
         $application->add(new OpCommand());
         $application->add(new ReportCommand());
         $application->add(new PackCommand());
+        // `list` answers in JSON like every other command. Symfony's own, a table for people, stays what
+        // `summae` without a command prints.
+        $application->add((new SymfonyListCommand())->setName('overview')->setHidden());
+        $application->setDefaultCommand('overview');
+        $application->add(new ListCommand());
+        $application->add(new DescribeCommand());
         $application->setCatchExceptions(false);
         $application->setAutoExit(false);
 

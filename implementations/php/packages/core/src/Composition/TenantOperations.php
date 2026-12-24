@@ -263,6 +263,7 @@ final readonly class TenantOperations
                 $tenant->legalForms->offered(),
                 $tenant->legalForms->offeredSizeClasses(),
                 $tenant->ledger->combinationRegistry(),
+                $tenant->tax->registry(),
             ))->compute($params),
             'cashJournal' => (new CashJournalProjection($tenant->baseCurrency, $tenant->accounts, $tenant->journal))->compute($params),
             'assetRegister' => (new AssetRegisterProjection($tenant->assets))->compute($params),

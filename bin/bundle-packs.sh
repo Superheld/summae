@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Puts the shipped packs into a PHP CLI package directory.
+# Puts the shipped packs and the descriptions behind `summae describe` into a PHP CLI package directory.
 #
 # Usage: bin/bundle-packs.sh <package-dir>
 #
@@ -14,3 +14,4 @@ rm -rf "$target"
 cp -R "$root/pack-library" "$target"
 # Notes to whoever builds packs in this repository; nothing an installed CLI reads.
 rm -f "$target/CLAUDE.md"
+cp "$root/testing/testsuite/schema/api-descriptions.json" "$1/api-descriptions.json"

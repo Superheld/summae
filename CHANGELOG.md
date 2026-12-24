@@ -12,6 +12,14 @@ versioning per SemVer (0.x: minor may break).
 
 ## Unreleased
 
+### The CLI explains itself
+
+- **`summae list` and `summae describe <name>`** in both CLIs: what every operation and report does, its
+  fields with type and meaning, and an example. The examples are steps of a test scenario that calls
+  everything once.
+- **`tenantConfiguration` lists the tax codes** with their rates and since when they hold.
+- PHP: `summae list` used to print Symfony's overview for people. `summae` without a command still does.
+
 ### The CLI enforces the pack's account rules (IMPL-064)
 
 **CLI workspaces up to 0.19.0 do not apply the pack's rules about accounts.** `--pack de` accepted a
@@ -94,6 +102,11 @@ the complete exports, which still need memory for their whole result.
 
 ### Fixed
 
+- **Three calls that lacked something necessary answered as if they had worked** (IMPL-078), and are
+  `E_INPUT_INVALID` now: `runDepreciation` without `fiscalYear` said `alreadyRun`; `importMapping` without
+  an `id` or with an unknown `kind` said `imported` and warned of no gaps; `setAllocationScheme` skipped a
+  receiver without `code`, and its share went to the others. **If you import mappings, check their `kind`:**
+  it is `balance-sheet`, `income-statement` or `cash-basis-categories`.
 - **`provisionRegister` with `asOf` reported today's carrying amount, status and total** (IMPL-077), and with
   `status: "open"` it left out provisions that were open on that day. **If you reconciled a balance sheet
   against it for a past date, compare again.** `assetRegister` with `asOf` no longer says `disposed` about an

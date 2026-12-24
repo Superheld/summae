@@ -12,6 +12,8 @@ summae init   --name "Example Ltd" --currency EUR --rules rules.json --dir ./acc
 summae op     postVoucher --dir ./accounting --input @voucher.json
 summae report trialBalance --dir ./accounting --params '{"fiscalYear":2026,"throughPeriod":12}'
 summae pack upgrade         --dir ./accounting   # move the books to the newest pack version
+summae list                                      # every operation and report
+summae describe postVoucher                      # its fields and an example
 ```
 
 `--input` / `--params` accept JSON directly or `@file.json`.

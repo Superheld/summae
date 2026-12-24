@@ -11,6 +11,8 @@ summae init --name "Example Ltd" --rules rules.json    # summae.json + summae.sq
 summae op postVoucher --input @voucher.json             # write operation (or --input '{…}')
 summae report trialBalance --params '{"fiscalYear":2026}'
 summae pack upgrade                                    # move the books to the newest pack version
+summae list                                            # every operation and report
+summae describe postVoucher                            # its fields and an example
 ```
 
 `summae.json` carries tenant meta + pack data (app layer); `summae.sqlite`

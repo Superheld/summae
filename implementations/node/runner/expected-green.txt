@@ -245,3 +245,5 @@ vat-return-tax-point-cash
 vat-return-tax-point-accrual
 de-vorsteuer-zeitpunkt
 registers-as-of
+missing-inputs-are-refused
+tax-codes-readable

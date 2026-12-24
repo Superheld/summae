@@ -1,0 +1,707 @@
+{
+  "$comment": "What every operation and every report does, in one sentence, with its fields and an example. `summae list` and `summae describe` print it, and the MCP server hands it to a model. `fields` at the top holds what a field means wherever it occurs; an operation overrides it under its own `fields`. Names, types and which fields at the top level are required are NOT here, they come from api-parameters.json. `required` lists the fields further down without which the call is refused; the contract says nothing about those, the operation does. An `example` is a step of testing/scenarios/walkthrough/every-call.json, word for word, so it has been run. A value that starts with $ stands for an id an earlier call returned. Guarded by ApiDescriptionsTest / api-descriptions.test.ts.",
+  "fields": {
+    "actor": "Who does this. Goes into the change history. Default: \"system\".",
+    "fiscalYear": "The fiscal year.",
+    "entryDate": "The posting date. It decides the fiscal year and the period, which must be open.",
+    "text": "The text of the entry.",
+    "voucherId": "The document behind the entry, as returned by createVoucher. Nothing is posted without one.",
+    "entryId": "The entry.",
+    "partnerId": "The partner, as returned by createPartner.",
+    "runId": "The costing run, as returned by runCosting.",
+    "assetId": "The asset, as returned by acquireAsset.",
+    "provisionId": "The provision, as returned by recognizeProvision.",
+    "dimensions": "What the line is assigned to besides its account, for example a cost centre.",
+    "dimensions[].type": "The dimension type, for example \"costCenter\".",
+    "dimensions[].code": "The value, as declared with defineDimensionValue.",
+    "lines[].account": "The account number.",
+    "lines[].side": "\"debit\" or \"credit\".",
+    "lines[].money": "The amount of the line, positive.",
+    "lines[].openItem": "Without effect. Whether a line opens a receivable or a payable follows from its account.",
+    "lines[].taxTag": "What puts the line into the VAT return. postVoucher writes it for you; set it yourself only to reproduce an existing posting.",
+    "lines[].taxTag.code": "The tax code.",
+    "lines[].taxTag.appliedVersion": "The validFrom date of the tax code version that was applied.",
+    "lines[].taxTag.reportingKey": "The line of the VAT return the amount is reported under.",
+    "lines[].taxTag.baseMoney": "The base the tax was computed on. Negative for a reduction.",
+    "netLines": "The net amounts, one per account. Tax and gross total are added.",
+    "netLines[].account": "The revenue or expense account. Not needed where the whole amount is tax.",
+    "netLines[].money": "The net amount.",
+    "netLines[].taxCode": "The tax code of this line, if it differs from the others.",
+    "netLines[].dimensions": "What the line is assigned to, for example a cost centre. Goes onto the net line, never onto the tax.",
+    "taxCode": "The tax code for the net lines that name none of their own. tenantConfiguration lists the codes.",
+    "direction": "\"output\" for what you sell (default), \"input\" for what you buy.",
+    "reduction": "true books the mirror image: a discount, credit note or price reduction after the invoice. Same tax code and direction as the invoice, net amount of the reduction.",
+    "voucher": "The document.",
+    "voucher.voucherNumber": "The number on the document. An invoice sent out needs one.",
+    "voucher.voucherDate": "The date on the document.",
+    "voucher.serviceDate": "The date of supply, if it differs. It decides which version of a tax code applies.",
+    "voucher.servicePeriod": "For a service over a period: { \"from\", \"to\" }.",
+    "voucher.economicYear": "The year a recurring payment belongs to, if paid within ten days of the turn of the year. Used by cashBasisReport.",
+    "voucher.due": "When payment is due. Goes onto the open item.",
+    "voucher.recurring": "true for a recurring payment such as rent. Together with economicYear and due it can move the payment into the year it belongs to.",
+    "voucher.partnerId": "The customer or supplier, as returned by createPartner.",
+    "voucher.kind": "What the document is, in your words. Kept, not interpreted.",
+    "voucher.issuer": "Who issued it. Kept, not interpreted.",
+    "voucher.supplierTaxationMethod": "How the supplier is taxed: \"accrual\" or \"cash\". In Germany it decides, for invoices issued from 2028, when their input tax may be deducted.",
+    "number": "The account number.",
+    "vatId": "The VAT identification number. An EC sales list needs it.",
+    "paymentTermsDays": "Days until payment is due.",
+    "accountNumbers": "The accounts of this partner. They must exist.",
+    "address": "The address, in whatever fields you use. Kept, not interpreted.",
+    "period": "The period, 1 to 12 in a calendar year.",
+    "throughPeriod": "Up to and including this period. Default: the whole year.",
+    "fromPeriod": "From this period on. Default: the first.",
+    "year": "The calendar year.",
+    "asOf": "As things stood on this day. Default: everything posted.",
+    "offset": "How many to skip. Default: 0.",
+    "limit": "How many to return at most. Default: all.",
+    "validFrom": "Postings are accepted from this day on. Default: no limit.",
+    "validTo": "Postings are accepted up to this day. Default: no limit."
+  },
+  "required": [
+    "lines[].account",
+    "lines[].side",
+    "lines[].money",
+    "netLines[].money",
+    "voucher.voucherDate",
+    "allocations[].openItemId",
+    "allocations[].money",
+    "rows[].number",
+    "rows[].name",
+    "rows[].type",
+    "appropriations[].target",
+    "appropriations[].money",
+    "smallBusiness.validFrom",
+    "categories[].account",
+    "categories[].quantity",
+    "steps[].sender",
+    "steps[].receivers[].code",
+    "rates[].costCenter",
+    "productionCost.components[].id"
+  ],
+  "operations": {
+    "post": {
+      "summary": "Posts an entry whose lines you give in full. For an ordinary invoice postVoucher is shorter.",
+      "fields": {
+        "lines": "At least two lines. Debit and credit must be equal."
+      },
+      "example": {"voucherId": "$statement", "entryDate": "2026-03-05", "text": "Payment AR-001", "lines": [{"account": "1200", "side": "debit", "money": {"amount": "59500.00", "currency": "EUR"}}, {"account": "1400", "side": "credit", "money": {"amount": "59500.00", "currency": "EUR"}}]}
+    },
+    "postVoucher": {
+      "summary": "Creates the document, works out the tax and posts, in one step. The usual way to book an invoice.",
+      "fields": {
+        "lines": "Complete lines instead of netLines, for an entry without tax calculation.",
+        "counterAccount": "The account for the gross amount: receivables, payables or the bank. Required with netLines.",
+        "entryDate": "The posting date. Default: the date of the document."
+      },
+      "example": {"voucher": {"voucherNumber": "AR-001", "voucherDate": "2026-02-10", "partnerId": "$customer", "due": "2026-03-10"}, "text": "Machine, order 4711", "taxCode": "USt19", "direction": "output", "netLines": [{"account": "4000", "money": {"amount": "50000.00", "currency": "EUR"}}], "counterAccount": "1400"}
+    },
+    "createVoucher": {
+      "summary": "Creates a document without posting anything. post and reverse refer to it.",
+      "example": {"voucher": {"voucherNumber": "BK-001", "voucherDate": "2026-03-05"}}
+    },
+    "correct": {
+      "summary": "Changes text or lines of an entry that is not finalized yet. The change history keeps the old version.",
+      "fields": {
+        "text": "The new text. Give this or lines.",
+        "lines": "The new lines, all of them. Give this or text. Refused if the entry has opened or settled an open item."
+      },
+      "example": {"entryId": "$payment", "text": "Payment AR-001, Alpen Handel"}
+    },
+    "finalize": {
+      "summary": "Finalizes entries. After that they can only be reversed.",
+      "fields": {
+        "entryId": "One entry. Give this or finalizeUntil.",
+        "finalizeUntil": "All entries up to and including this posting date."
+      },
+      "example": {"finalizeUntil": "2026-12-31"}
+    },
+    "reverse": {
+      "summary": "Undoes an entry by a counter-entry. Reversing a payment opens again what it had settled.",
+      "fields": {
+        "entryId": "The entry to undo.",
+        "text": "Default: \"Reversal\" and the number of the entry.",
+        "voucherId": "A document of its own for the reversal. Default: the one of the original.",
+        "taxPeriod": "\"reversal\" (default) if something changed later, for example goods came back. \"original\" if the entry was never right; the correction then counts in the VAT return of the original."
+      },
+      "example": {"entryId": "$wrong", "entryDate": "2026-03-02", "text": "Reversal AR-002, wrong customer", "taxPeriod": "original"}
+    },
+    "settle": {
+      "summary": "Settles open items with a payment that is already posted. Partial amounts are possible.",
+      "fields": {
+        "entryId": "The entry of the payment.",
+        "allocations": "Which items the payment settles, and with how much.",
+        "allocations[].openItemId": "The open item, from openItems or from the entry that opened it.",
+        "allocations[].money": "The amount settled, including a difference.",
+        "allocations[].difference": "What was not paid but is settled all the same.",
+        "allocations[].difference.money": "The difference.",
+        "allocations[].difference.kind": "\"discount\", \"bad_debt\" or \"minor\"."
+      },
+      "example": {"entryId": "$payment", "allocations": [{"openItemId": "$receivable", "money": {"amount": "59500.00", "currency": "EUR"}}]}
+    },
+    "createAccount": {
+      "summary": "Creates an account.",
+      "fields": {
+        "name": "The name of the account.",
+        "type": "\"asset\", \"liability\", \"equity\", \"revenue\" or \"expense\".",
+        "subtype": "What the account is for, where that matters: \"bank\", \"cash\", \"ar\" (receivables), \"ap\" (payables), \"tax_in\", \"tax_out\" and others. An unknown one is refused with the list.",
+        "status": "\"active\" (default) or \"locked\"."
+      },
+      "example": {"number": "6035", "name": "Coworking", "type": "expense"}
+    },
+    "lockAccount": {
+      "summary": "Locks an account. New postings to it are refused, the old ones stay.",
+      "example": {"number": "6037"}
+    },
+    "unlockAccount": {
+      "summary": "Opens a locked account again.",
+      "example": {"number": "6037"}
+    },
+    "importChartOfAccounts": {
+      "summary": "Creates many accounts at once. One wrong row, and none is created.",
+      "fields": {
+        "rows": "The accounts.",
+        "rows[].number": "The account number.",
+        "rows[].name": "The name.",
+        "rows[].type": "As in createAccount.",
+        "rows[].subtype": "As in createAccount.",
+        "rows[].status": "\"active\" (default) or \"locked\".",
+        "rows[].validFrom": "Postings are accepted from this day on.",
+        "rows[].validTo": "Postings are accepted up to this day.",
+        "format": "Without effect."
+      },
+      "example": {"rows": [{"number": "6036", "name": "Storage unit", "type": "expense"}, {"number": "6037", "name": "Parking", "type": "expense"}]}
+    },
+    "defineDimensionType": {
+      "summary": "Declares an axis for posting lines, for example cost centres or projects.",
+      "fields": {
+        "code": "Its name. Cost accounting reads \"costCenter\"."
+      },
+      "example": {"code": "costCenter"}
+    },
+    "defineDimensionValue": {
+      "summary": "Declares a value on such an axis, for example one cost centre.",
+      "fields": {
+        "type": "The dimension type, declared before.",
+        "code": "The value."
+      },
+      "example": {"type": "costCenter", "code": "ADMIN"}
+    },
+    "createFiscalYear": {
+      "summary": "Creates a fiscal year with monthly periods.",
+      "fields": {
+        "year": "The number of the year.",
+        "start": "The first day.",
+        "end": "The last day."
+      },
+      "example": {"year": 2027, "start": "2027-01-01", "end": "2027-12-31"}
+    },
+    "closePeriod": {
+      "summary": "Closes a period. Nothing can be posted into it any more. Periods close in order.",
+      "example": {"fiscalYear": 2026, "period": "$period"}
+    },
+    "reopenPeriod": {
+      "summary": "Opens a closed period again, as long as the year is open.",
+      "example": {"fiscalYear": 2026, "period": 12}
+    },
+    "closeFiscalYear": {
+      "summary": "Closes the year. All its periods must be closed and all entries finalized. Posts nothing.",
+      "example": {"fiscalYear": 2026}
+    },
+    "appropriateResult": {
+      "summary": "Posts what was decided about the result of a year: carried forward, distributed.",
+      "fields": {
+        "fiscalYear": "The year whose result it is.",
+        "entryDate": "The date of the resolution, usually in the following year.",
+        "voucherId": "The document of the resolution.",
+        "text": "Default: \"Appropriation of the result\" and the year.",
+        "appropriations": "Where the result goes.",
+        "appropriations[].target": "What the pack offers, for example \"carryForward\" or \"distribution\".",
+        "appropriations[].money": "The amount, always positive, also for a loss."
+      },
+      "example": {"fiscalYear": 2026, "entryDate": "2027-05-20", "voucherId": "$resolution", "appropriations": [{"target": "carryForward", "money": {"amount": "20000.00", "currency": "EUR"}}]}
+    },
+    "expandTax": {
+      "summary": "Works out tax lines and gross total for net amounts. Posts nothing.",
+      "fields": {
+        "date": "The date of the document.",
+        "serviceDate": "The date of supply, if it differs. It decides which version of a tax code applies."
+      },
+      "example": {"date": "2026-02-10", "taxCode": "USt19", "direction": "output", "netLines": [{"account": "4000", "money": {"amount": "1000.00", "currency": "EUR"}}]}
+    },
+    "setEntityProfile": {
+      "summary": "Says what the company is. Decides whether a resolution on the result is due, and until when.",
+      "fields": {
+        "legalForm": "A legal form of the pack. tenantConfiguration lists them.",
+        "sizeClass": "A size class of the pack, for example \"small\". Not worked out from the books."
+      },
+      "example": {"legalForm": "gmbh", "sizeClass": "small"}
+    },
+    "setTaxProfile": {
+      "summary": "Says from when the company is, or is no longer, a small business without VAT.",
+      "fields": {
+        "smallBusiness": "The change.",
+        "smallBusiness.validFrom": "From this day.",
+        "smallBusiness.value": "true for a small business. Default: false.",
+        "reason": "Without effect."
+      },
+      "example": {"smallBusiness": {"validFrom": "2026-01-01", "value": false}}
+    },
+    "importMapping": {
+      "summary": "Imports your own layout for a balance sheet, income statement or cash-basis statement.",
+      "fields": {
+        "mapping": "The layout: id, kind (\"balance-sheet\", \"income-statement\" or \"cash-basis-categories\") and positions with the accounts that belong to them."
+      },
+      "example": {"mapping": {"id": "short-pl", "kind": "income-statement", "positions": [{"key": "1", "label": "Revenue", "type": "revenue", "accounts": [{"from": "4000", "to": "4999"}]}, {"key": "2", "label": "Expenses", "type": "expense", "accounts": [{"from": "5000", "to": "6999"}]}]}}
+    },
+    "createPartner": {
+      "summary": "Creates a customer or supplier.",
+      "fields": {
+        "name": "The name.",
+        "kind": "\"customer\", \"supplier\" or \"both\" (default)."
+      },
+      "example": {"name": "Alpen Handel GmbH", "kind": "customer", "vatId": "ATU12345678", "paymentTermsDays": 30}
+    },
+    "deactivatePartner": {
+      "summary": "Marks a partner as no longer used. Refuses nothing: open items can still be settled.",
+      "example": {"partnerId": "$typo"}
+    },
+    "reactivatePartner": {
+      "summary": "Marks a partner as used again.",
+      "example": {"partnerId": "$typo"}
+    },
+    "updatePartner": {
+      "summary": "Changes a customer or supplier. What you leave out stays; null clears vatId and paymentTermsDays.",
+      "fields": {
+        "name": "The name.",
+        "kind": "\"customer\", \"supplier\" or \"both\".",
+        "accountNumbers": "The accounts of this partner. Replaces the whole list.",
+        "address": "The address. Replaces the old one as a whole."
+      },
+      "example": {"partnerId": "$customer", "paymentTermsDays": 14}
+    },
+    "erasePartner": {
+      "summary": "Deletes a partner and its personal data. Refused if any document or open item names it.",
+      "example": {"partnerId": "$typo"}
+    },
+    "acquireAsset": {
+      "summary": "Records an asset and posts its purchase. Decides between depreciation, immediate expense and pool.",
+      "fields": {
+        "name": "What it is.",
+        "assetClass": "The class, for example \"it-hardware\". It decides the useful life. Required, unless you give usefulLifeMonths.",
+        "assetAccount": "The asset account.",
+        "acquisitionCost": "What it cost, net.",
+        "acquiredOn": "The day of the purchase.",
+        "gwgChoice": "\"auto\" (default, by the thresholds of the pack), \"capitalize\", \"immediate_expense\" or \"pool\".",
+        "usefulLifeMonths": "The useful life in months, if it differs from the one of the class.",
+        "depreciationMethod": "\"straight_line\" (default), \"declining_balance\" or \"units_of_production\".",
+        "dimensions": "What the asset is assigned to, for example a cost centre. Every entry about it inherits this.",
+        "specialDepreciation": "true to use the additional allowance the pack offers. Only possible here.",
+        "totalUnits": "With units_of_production: the output expected in total, for example kilometres."
+      },
+      "example": {"name": "Laptop", "assetClass": "it-hardware", "assetAccount": "0100", "acquisitionCost": {"amount": "3600.00", "currency": "EUR"}, "acquiredOn": "2026-01-10", "voucherId": "$assetInvoice"}
+    },
+    "disposeAsset": {
+      "summary": "Records the sale or scrapping of an asset. Posts what is still to be depreciated, and gain or loss.",
+      "fields": {
+        "disposedOn": "The day it left.",
+        "proceeds": "What was paid for it, net. Default: nothing.",
+        "proceedsAccount": "The account for a gain. Default: the one of the pack.",
+        "bankAccount": "Where the money arrived. Default: the counter account of the pack.",
+        "voucherId": "The document. Default: one is created."
+      },
+      "example": {"assetId": "$laptop", "disposedOn": "2027-02-15", "proceeds": {"amount": "1500.00", "currency": "EUR"}}
+    },
+    "runDepreciation": {
+      "summary": "Posts the depreciation that is due for a year or a period. Running it twice posts nothing twice.",
+      "fields": {
+        "period": "One period. Default: the whole year."
+      },
+      "example": {"fiscalYear": 2026}
+    },
+    "valuateInventory": {
+      "summary": "Values the counted stock and posts the difference to the books.",
+      "fields": {
+        "period": "The period the entry belongs to.",
+        "valuationDate": "The day of the count.",
+        "runId": "A released costing run, to take the production cost from.",
+        "producedQuantity": "With runId: how many units its production cost is for.",
+        "categories": "The stock, by account.",
+        "categories[].account": "A stock account of the pack.",
+        "categories[].quantity": "What was counted, as a decimal string.",
+        "categories[].unitCost": "Cost per unit, as a decimal string. Not needed with runId.",
+        "categories[].marketValue": "What a unit would bring today. The lower of the two is used."
+      },
+      "example": {"fiscalYear": 2026, "period": 12, "valuationDate": "2026-12-31", "categories": [{"account": "1130", "quantity": "150", "unitCost": "12.00", "marketValue": "11.50"}]}
+    },
+    "recognizeProvision": {
+      "summary": "Sets an amount aside for an obligation whose amount or date is uncertain.",
+      "fields": {
+        "account": "The provision account.",
+        "reason": "What it is for.",
+        "amount": "What it is expected to cost, not discounted.",
+        "recognizedOn": "The day.",
+        "dueDate": "When it will probably be due.",
+        "discountRate": "The interest rate in percent, as a decimal string. Required if the pack discounts and the due date is far enough away."
+      },
+      "example": {"account": "3600", "reason": "Warranty, order 4711", "amount": {"amount": "5000.00", "currency": "EUR"}, "recognizedOn": "2026-12-31", "dueDate": "2027-06-30"}
+    },
+    "useProvision": {
+      "summary": "The obligation came true: posts the payment against the provision. What it cost beyond that is expense.",
+      "fields": {
+        "amount": "What it cost.",
+        "settlementAccount": "Where the money came from, or the payable.",
+        "date": "The day."
+      },
+      "example": {"provisionId": "$provision", "amount": {"amount": "2000.00", "currency": "EUR"}, "settlementAccount": "1200", "date": "2027-03-15"}
+    },
+    "releaseProvision": {
+      "summary": "The reason is gone: takes the provision back into income.",
+      "fields": {
+        "amount": "How much. Default: all of it.",
+        "date": "The day."
+      },
+      "example": {"provisionId": "$provision", "date": "2027-05-31"}
+    },
+    "remeasureProvision": {
+      "summary": "The estimate has changed: adjusts the provision to it.",
+      "fields": {
+        "amount": "The new estimate, not discounted.",
+        "date": "The day.",
+        "discountRate": "The interest rate in percent, as a decimal string."
+      },
+      "example": {"provisionId": "$provision", "amount": {"amount": "2500.00", "currency": "EUR"}, "date": "2027-04-30"}
+    },
+    "adjustInputTax": {
+      "summary": "Corrects input tax deducted earlier because an asset is now used differently.",
+      "fields": {
+        "originalInputTax": "The input tax of the purchase, in full.",
+        "originalSharePercent": "The share used for business at first, in percent.",
+        "currentSharePercent": "The share used for business this year.",
+        "assetKind": "What it is, in the words of the pack: \"movable\" or \"immovable\" in Germany.",
+        "reason": "Why the use changed.",
+        "date": "The posting date, usually the end of the year."
+      },
+      "example": {"originalInputTax": {"amount": "7600.00", "currency": "EUR"}, "originalSharePercent": "100.00", "currentSharePercent": "60.00", "assetKind": "movable", "reason": "Van, 40 % private use", "date": "2026-12-31"}
+    },
+    "recognizeDeferral": {
+      "summary": "Moves an amount into the periods it belongs to, for example insurance paid in advance.",
+      "fields": {
+        "kind": "\"prepaidExpense\" for something you paid in advance, \"deferredIncome\" for something you were paid in advance.",
+        "reason": "What it is.",
+        "counterAccount": "The expense or revenue account it was posted to.",
+        "amount": "The part that belongs to later periods.",
+        "recognizedOn": "The day, usually the end of the year.",
+        "firstFiscalYear": "The year of the first instalment.",
+        "firstPeriod": "The period of the first instalment.",
+        "periods": "Over how many periods."
+      },
+      "example": {"kind": "prepaidExpense", "reason": "Insurance 2027", "counterAccount": "6080", "amount": {"amount": "1200.00", "currency": "EUR"}, "recognizedOn": "2026-12-31", "firstFiscalYear": 2027, "firstPeriod": 1, "periods": 12}
+    },
+    "runDeferralRelease": {
+      "summary": "Posts the instalments of all deferrals for a period. Running it twice posts nothing twice.",
+      "example": {"fiscalYear": 2027, "period": 1}
+    },
+    "reportAssetUsage": {
+      "summary": "Depreciates an asset by what it has produced since the last report.",
+      "fields": {
+        "fiscalYear": "The year the depreciation belongs to.",
+        "units": "The output since the last report.",
+        "voucherId": "The document. Default: one is created."
+      },
+      "example": {"assetId": "$van", "fiscalYear": 2026, "units": 20000}
+    },
+    "bookSpecialDepreciation": {
+      "summary": "Posts a part of the additional allowance chosen when the asset was acquired.",
+      "fields": {
+        "fiscalYear": "The year the depreciation belongs to.",
+        "amount": "How much. Not more than what is left of the allowance.",
+        "voucherId": "The document. Default: one is created."
+      },
+      "example": {"assetId": "$press", "fiscalYear": 2026, "amount": {"amount": "2000.00", "currency": "EUR"}}
+    },
+    "writeDownAsset": {
+      "summary": "Writes an asset down because its value has dropped for good. The rest is spread over the remaining months.",
+      "fields": {
+        "amount": "By how much.",
+        "date": "The day.",
+        "reason": "Why. Goes into the entry and the change history.",
+        "voucherId": "The document. Default: one is created."
+      },
+      "example": {"assetId": "$press", "amount": {"amount": "3000.00", "currency": "EUR"}, "date": "2026-06-30", "reason": "Damage, expert opinion of 2026-06-28"}
+    },
+    "writeUpAsset": {
+      "summary": "Takes back an earlier write-down when its reason is gone.",
+      "fields": {
+        "amount": "By how much. Never more than was written down, and never above the value without it.",
+        "date": "The day.",
+        "reason": "Why. Goes into the entry and the change history.",
+        "voucherId": "The document. Default: one is created."
+      },
+      "example": {"assetId": "$press", "amount": {"amount": "1000.00", "currency": "EUR"}, "date": "2026-09-30", "reason": "Repaired"}
+    },
+    "setAllocationScheme": {
+      "summary": "Says how costs move from one cost centre to others, and what overhead rates to work out.",
+      "fields": {
+        "method": "\"step_ladder\" (default) or \"simultaneous\", if cost centres serve each other.",
+        "steps": "The steps, in this order.",
+        "steps[].sender": "The cost centre that passes its costs on.",
+        "steps[].receivers": "Who gets them.",
+        "steps[].receivers[].code": "A cost centre.",
+        "steps[].receivers[].share": "Its share, as a decimal string. Default: \"1\".",
+        "rates": "Overhead rates to work out in every run.",
+        "rates[].costCenter": "The cost centre the rate is for.",
+        "rates[].label": "Its name in the report. Default: the cost centre.",
+        "rates[].base": "What the overhead is divided by.",
+        "rates[].base.accounts": "Accounts whose costs count.",
+        "rates[].base.costCenters": "Cost centres whose costs count.",
+        "productionCost": "What counts into the production cost of stock.",
+        "productionCost.include": "The optional components you decide to include, by id.",
+        "productionCost.components": "The components.",
+        "productionCost.components[].id": "A component of the pack, for example \"materialDirect\".",
+        "productionCost.components[].base": "Where its costs come from.",
+        "productionCost.components[].base.accounts": "Accounts whose costs count.",
+        "productionCost.components[].base.costCenters": "Cost centres whose costs count."
+      },
+      "example": {"method": "step_ladder", "steps": [{"sender": "ADMIN", "receivers": [{"code": "PROD", "share": "1"}]}], "rates": [{"costCenter": "PROD", "label": "Production overhead", "base": {"accounts": ["5000"]}}], "productionCost": {"components": [{"id": "materialDirect", "base": {"accounts": ["5000"]}}]}}
+    },
+    "runCosting": {
+      "summary": "Collects the costs of a period by cost centre and allocates them. Posts nothing.",
+      "example": {"fiscalYear": 2026, "period": 1}
+    },
+    "releaseCosting": {
+      "summary": "Approves a costing run. valuateInventory accepts only an approved one.",
+      "example": {"runId": "$run"}
+    },
+    "allocate": {
+      "summary": "Splits an amount without losing a cent. Posts nothing.",
+      "fields": {
+        "total": "The amount.",
+        "weights": "The weights, as numbers or decimal strings."
+      },
+      "example": {"total": {"amount": "100.00", "currency": "EUR"}, "weights": ["1", "1", "1"]}
+    }
+  },
+  "projections": {
+    "trialBalance": {
+      "summary": "Opening balance, debit, credit and balance of every account.",
+      "fields": {
+        "includeZeroBalances": "true to include accounts without postings."
+      },
+      "example": {"fiscalYear": 2026, "throughPeriod": 12}
+    },
+    "accountSheet": {
+      "summary": "One account, line by line, with a running balance.",
+      "fields": {
+        "account": "The account number."
+      },
+      "example": {"account": "1200", "fiscalYear": 2026}
+    },
+    "balanceSheet": {
+      "summary": "The balance sheet.",
+      "fields": {
+        "mapping": "The layout, for example \"de-bilanz\".",
+        "fiscalYear": "The fiscal year. Give this or asOf.",
+        "asOf": "The balance-sheet date. Give this or fiscalYear.",
+        "incomeMapping": "Without effect."
+      },
+      "example": {"mapping": "de-bilanz", "fiscalYear": 2026}
+    },
+    "incomeStatement": {
+      "summary": "The income statement.",
+      "fields": {
+        "mapping": "The layout, for example \"de-guv\"."
+      },
+      "example": {"mapping": "de-guv", "fiscalYear": 2026}
+    },
+    "cashBasisReport": {
+      "summary": "Income and expenses by payment date, for businesses without a balance sheet.",
+      "fields": {
+        "mapping": "The layout, for example \"de-euer\". Default: by account.",
+        "asOf": "Only what was posted up to this day."
+      },
+      "example": {"year": 2026, "mapping": "de-euer"}
+    },
+    "vatReturn": {
+      "summary": "The VAT return: base and tax by reporting key. Warns about tax that is posted without a tax code.",
+      "fields": {
+        "quarter": "The quarter, 1 to 4. Give this or month. Neither means the whole year.",
+        "month": "The month, 1 to 12.",
+        "asOf": "The figures as they were on this day, for example when the return was filed."
+      },
+      "example": {"year": 2026, "quarter": 1}
+    },
+    "ecSalesList": {
+      "summary": "Supplies to businesses in other EU countries, by VAT identification number.",
+      "fields": {
+        "quarter": "The quarter, 1 to 4. Default: the whole year."
+      },
+      "example": {"year": 2026, "quarter": 1}
+    },
+    "openItems": {
+      "summary": "Receivables and payables that are not paid in full.",
+      "fields": {
+        "kind": "\"receivable\" or \"payable\". Default: both.",
+        "partnerId": "Only this partner."
+      },
+      "example": {"kind": "receivable"}
+    },
+    "assetRegister": {
+      "summary": "All assets with cost, depreciation and book value.",
+      "example": {"asOf": "2026-12-31"}
+    },
+    "auditLog": {
+      "summary": "The change history: who changed what, and when.",
+      "fields": {
+        "from": "From this day on.",
+        "to": "Up to and including this day.",
+        "objectType": "Only this kind of object, for example \"partner\" or \"journalEntry\".",
+        "objectId": "Only this object.",
+        "actor": "Only this person.",
+        "action": "Only this action, for example \"created\"."
+      },
+      "example": {"objectType": "partner", "limit": 20}
+    },
+    "unfinalizedEntries": {
+      "summary": "Entries that are not finalized, oldest first.",
+      "fields": {
+        "asOf": "Count the age from this day. Default: today.",
+        "olderThanDays": "Only entries older than this. Default: 0.",
+        "fiscalYear": "Only this year."
+      },
+      "example": {"asOf": "2027-06-30", "olderThanDays": 30}
+    },
+    "personalDataDescription": {
+      "summary": "Which fields can hold personal data, and how many do.",
+      "example": {}
+    },
+    "systemDescription": {
+      "summary": "How this system keeps the books. Material for the procedural documentation an audit asks for.",
+      "example": {}
+    },
+    "auditTrailIntegrity": {
+      "summary": "Checks that nobody has changed the change history afterwards.",
+      "example": {}
+    },
+    "duplicateVouchers": {
+      "summary": "Documents that were probably entered twice.",
+      "example": {}
+    },
+    "gdpduExport": {
+      "summary": "The data set a German tax audit asks for: tables and the index.xml that describes them.",
+      "fields": {
+        "fiscalYear": "Only this year. Default: everything.",
+        "mediaName": "The name of the data carrier in index.xml. Default: \"Disk1\"."
+      },
+      "example": {"fiscalYear": 2026}
+    },
+    "accounts": {
+      "summary": "The chart of accounts.",
+      "example": {}
+    },
+    "journal": {
+      "summary": "The entries of a year in order, with lines and author.",
+      "fields": {
+        "fromDate": "From this posting date on.",
+        "toDate": "Up to and including this posting date."
+      },
+      "example": {"fiscalYear": 2026, "offset": 0, "limit": 50}
+    },
+    "fiscalYears": {
+      "summary": "The fiscal years, their periods, and what is closed.",
+      "fields": {
+        "fiscalYear": "Only this year."
+      },
+      "example": {}
+    },
+    "unappropriatedResult": {
+      "summary": "The result nobody has decided on yet, and whether a resolution is due.",
+      "fields": {
+        "fiscalYear": "Only this year in the breakdown by year."
+      },
+      "example": {"fiscalYear": 2026}
+    },
+    "cashJournal": {
+      "summary": "The cash book: every movement with the balance after it, and days on which it was negative.",
+      "example": {"fiscalYear": 2026}
+    },
+    "journalExport": {
+      "summary": "The complete books, machine-readable, with checksums.",
+      "fields": {
+        "fiscalYear": "Only this year. Default: everything.",
+        "format": "\"gobd-z3\", the only one."
+      },
+      "example": {"fiscalYear": 2026}
+    },
+    "datevExport": {
+      "summary": "Entries, accounts or partners in the form DATEV imports.",
+      "fields": {
+        "kind": "\"entries\" (default), \"accounts\" or \"partners\"."
+      },
+      "example": {"kind": "entries", "fiscalYear": 2026}
+    },
+    "auditDataExport": {
+      "summary": "General ledger and trial balance in the AICPA format for US audits.",
+      "example": {"fiscalYear": 2026}
+    },
+    "costAllocationSheet": {
+      "summary": "The costs of a run by cost centre, before and after allocation.",
+      "fields": {
+        "fiscalYear": "The year of the run. Refused if it is another.",
+        "period": "The period of the run. Refused if it is another."
+      },
+      "example": {"runId": "$run"}
+    },
+    "costingRuns": {
+      "summary": "The costing runs there are.",
+      "fields": {
+        "fiscalYear": "Only this year.",
+        "period": "Only this period."
+      },
+      "example": {"fiscalYear": 2026}
+    },
+    "overheadRates": {
+      "summary": "The overhead rates of a run.",
+      "example": {"runId": "$run"}
+    },
+    "productionCost": {
+      "summary": "The production cost of a run, by component, and which components count.",
+      "example": {"runId": "$run"}
+    },
+    "assetSchedule": {
+      "summary": "What happened to the assets in a year: additions, disposals, depreciation, book values.",
+      "example": {"fiscalYear": 2026}
+    },
+    "deferralRegister": {
+      "summary": "All deferrals, how much is released and what is left.",
+      "fields": {
+        "kind": "\"prepaidExpense\" or \"deferredIncome\". Default: both.",
+        "status": "\"open\" or \"settled\". Default: both."
+      },
+      "example": {"status": "open"}
+    },
+    "provisionRegister": {
+      "summary": "All provisions and what happened to them.",
+      "fields": {
+        "status": "\"open\" or \"settled\". Default: both."
+      },
+      "example": {"status": "open", "asOf": "2026-12-31"}
+    },
+    "inventoryValuation": {
+      "summary": "How the stock was valued, and out of what.",
+      "fields": {
+        "fiscalYear": "Only this year.",
+        "period": "Only this period."
+      },
+      "example": {"fiscalYear": 2026}
+    },
+    "measurementConsistency": {
+      "summary": "Whether the way of measuring production cost has changed between years.",
+      "example": {}
+    },
+    "tenantConfiguration": {
+      "summary": "What is configured: tax profile, tax codes, dimensions, cost allocation, imported layouts, rules in force.",
+      "example": {}
+    }
+  }
+}
