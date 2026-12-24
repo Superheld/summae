@@ -36,7 +36,7 @@ Buchung** — kein eigener Buchungsstil. Ordnet Konten den EÜR-Zeilen zu und st
 | E4 | Unentgeltliche Wertabgaben | 4050 · `includeNonCash` |
 | E5 | Betriebseinnahmen als Kleinunternehmer (§ 19 UStG) | 4040 |
 | E6 | Erträge aus Anlagenabgang | 4900 |
-| E6a | Erträge aus Zuschreibungen (bei der Einnahmen-Überschuss-Rechnung ohne Ansatz) | 4910 |
+| E6a | Erträge aus Zuschreibungen und aus der Herabsetzung von Wertberichtigungen (bei der Einnahmen-Überschuss-Rechnung ohne Ansatz) | 4910, 4920 |
 | E7 | Bestandsveränderungen (bei der Einnahmen-Überschuss-Rechnung ohne Ansatz) | 4100–4199 |
 | E7a | Andere aktivierte Eigenleistungen (bei der EÜR ohne Ansatz) | 4200–4299 |
 | E8 | Sonstige Zinsen und ähnliche Erträge | 4700–4799 |

@@ -1,0 +1,167 @@
+{
+  "fixture": "de-forderungsbewertung",
+  "description": "The shipped de pack carries receivables at the lower expected value (§ 253 Abs. 4 HGB): a doubtful one with its own rate, all others with a general one, both on the net amount, because § 17 UStG lets the VAT go only when the receivable is uncollectible. The allowances sit on 1480 and 1490 inside `A.II`, so the balance sheet shows the receivables reduced, and the expense is sonstiger betrieblicher Aufwand.",
+  "covers": [
+    "F-CORE-059"
+  ],
+  "setup": {},
+  "steps": [
+    {
+      "op": "createTenant",
+      "input": {
+        "name": "Forderungs GmbH",
+        "baseCurrency": "EUR",
+        "pack": "de",
+        "firstFiscalYear": 2026
+      },
+      "expect": {
+        "result": {
+          "id": "$T1",
+          "pack": {
+            "id": "de"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "RE-1",
+          "voucherDate": "2026-11-02"
+        },
+        "entryDate": "2026-11-02",
+        "text": "Rechnung an zweifelhaften Kunden",
+        "taxCode": "USt19",
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "4000",
+            "money": {
+              "amount": "10000.00",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "counterAccount": "1400"
+      },
+      "expect": {
+        "result": {
+          "openItemsCreated": [
+            {
+              "id": "$A",
+              "money": {
+                "amount": "11900.00",
+                "currency": "EUR"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "RE-2",
+          "voucherDate": "2026-12-10"
+        },
+        "entryDate": "2026-12-10",
+        "text": "Rechnung",
+        "taxCode": "USt19",
+        "direction": "output",
+        "netLines": [
+          {
+            "account": "4000",
+            "money": {
+              "amount": "20000.00",
+              "currency": "EUR"
+            }
+          }
+        ],
+        "counterAccount": "1400"
+      },
+      "expect": {
+        "result": {
+          "openItemsCreated": [
+            {
+              "id": "$B"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "valuateReceivables",
+      "input": {
+        "tenant": "$T1",
+        "valuationDate": "2026-12-31",
+        "generalRate": "1",
+        "items": [
+          {
+            "openItemId": "$A",
+            "rate": "60",
+            "reason": "Insolvenzantrag vom 2026-12-01"
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "generalBase": "20000.00",
+          "specific": {
+            "account": "1480",
+            "closing": "6000.00"
+          },
+          "general": {
+            "account": "1490",
+            "closing": "200.00"
+          },
+          "allowanceTotal": "6200.00"
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "balanceSheet",
+      "params": {
+        "tenant": "$T1",
+        "fiscalYear": 2026,
+        "mapping": "de-bilanz"
+      },
+      "expect": {
+        "assets": [
+          {
+            "key": "A.II",
+            "amount": "29500.00"
+          }
+        ],
+        "assetsTotal": "29500.00",
+        "liabilitiesAndEquityTotal": "29500.00",
+        "gapWarnings": []
+      }
+    },
+    {
+      "name": "incomeStatement",
+      "params": {
+        "tenant": "$T1",
+        "fiscalYear": 2026,
+        "mapping": "de-guv"
+      },
+      "expect": {
+        "positions": [
+          {
+            "key": "1",
+            "amount": "30000.00"
+          },
+          {
+            "key": "6",
+            "amount": "-6200.00"
+          }
+        ]
+      }
+    }
+  ]
+}

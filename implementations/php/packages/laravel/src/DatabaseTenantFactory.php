@@ -6,46 +6,49 @@ namespace Summae\Laravel;
 
 use Illuminate\Database\ConnectionInterface;
 use Summae\Core\Composition\AccountMemo;
-use Summae\Core\Policies\Expansion\Assets\AssetService;
-use Summae\Core\Policies\Expansion\ResultAppropriationService;
-use Summae\Core\Policies\Projection\EntityProfileService;
-use Summae\Core\Policies\Projection\LegalFormRegistry;
-use Summae\Core\Policies\Expansion\Costing\CostingService;
-use Summae\Core\Policies\Expansion\Inventory\InventoryService;
-use Summae\Core\Policies\Expansion\Deferrals\DeferralService;
-use Summae\Core\Policies\Expansion\Tax\InputTaxAdjustmentService;
-use Summae\Core\Policies\Expansion\Provisions\ProvisionService;
-use Summae\Core\Policies\Constraint\AccountCombinationRegistry;
-use Summae\Core\Policies\Constraint\DimensionRegistry;
-use Summae\Core\Ledger\AuditWriter;
-use Summae\Core\Ledger\Ledger;
 use Summae\Core\Composition\RuleBundle;
 use Summae\Core\Composition\TenantConfigStore;
 use Summae\Core\Composition\TenantRecord;
+use Summae\Core\Ledger\AuditWriter;
+use Summae\Core\Ledger\FiscalCalendar;
+use Summae\Core\Ledger\Ledger;
+use Summae\Core\Partner\PartnerService;
+use Summae\Core\Policies\Constraint\AccountCombinationRegistry;
+use Summae\Core\Policies\Constraint\DimensionRegistry;
+use Summae\Core\Policies\Expansion\Assets\AssetService;
+use Summae\Core\Policies\Expansion\Costing\CostingService;
+use Summae\Core\Policies\Expansion\Deferrals\DeferralService;
+use Summae\Core\Policies\Expansion\Inventory\InventoryService;
+use Summae\Core\Policies\Expansion\Provisions\ProvisionService;
+use Summae\Core\Policies\Expansion\Receivables\ReceivablesService;
+use Summae\Core\Policies\Expansion\ResultAppropriationService;
+use Summae\Core\Policies\Expansion\Tax\InputTaxAdjustmentService;
+use Summae\Core\Policies\Expansion\Tax\TaxCodeRegistry;
+use Summae\Core\Policies\Expansion\Tax\TaxProfile;
+use Summae\Core\Policies\Expansion\Tax\TaxService;
+use Summae\Core\Policies\Projection\EntityProfileService;
+use Summae\Core\Policies\Projection\LegalFormRegistry;
 use Summae\Core\Policies\Projection\Mapping\Mapping;
 use Summae\Core\Policies\Projection\Mapping\MappingRegistry;
-use Summae\Core\Partner\PartnerService;
 use Summae\Core\Substrate\Clock;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\IdGenerator;
 use Summae\Core\Substrate\SystemClock;
 use Summae\Core\Substrate\Uuid;
 use Summae\Core\Substrate\UuidV7IdGenerator;
-use Summae\Core\Policies\Expansion\Tax\TaxCodeRegistry;
-use Summae\Core\Policies\Expansion\Tax\TaxProfile;
-use Summae\Core\Policies\Expansion\Tax\TaxService;
 use Summae\Core\Tenant;
 use Summae\Laravel\Repository\DatabaseAccountRepository;
 use Summae\Laravel\Repository\DatabaseAssetRepository;
 use Summae\Laravel\Repository\DatabaseAuditTrail;
+use Summae\Laravel\Repository\DatabaseCostingRunRepository;
+use Summae\Laravel\Repository\DatabaseDeferralRepository;
 use Summae\Laravel\Repository\DatabaseFiscalYearRepository;
+use Summae\Laravel\Repository\DatabaseInventoryValuationRepository;
 use Summae\Laravel\Repository\DatabaseJournalRepository;
 use Summae\Laravel\Repository\DatabaseOpenItemRepository;
-use Summae\Laravel\Repository\DatabaseCostingRunRepository;
-use Summae\Laravel\Repository\DatabaseInventoryValuationRepository;
-use Summae\Laravel\Repository\DatabaseDeferralRepository;
-use Summae\Laravel\Repository\DatabaseProvisionRepository;
 use Summae\Laravel\Repository\DatabasePartnerRepository;
+use Summae\Laravel\Repository\DatabaseProvisionRepository;
+use Summae\Laravel\Repository\DatabaseReceivablesValuationRepository;
 use Summae\Laravel\Repository\DatabaseTenantRecordRepository;
 use Summae\Laravel\Repository\DatabaseVoucherRepository;
 
@@ -193,6 +196,7 @@ final readonly class DatabaseTenantFactory
         $partners = new DatabasePartnerRepository($this->connection, $tenantId);
         $costingRuns = new DatabaseCostingRunRepository($this->connection, $tenantId, $baseCurrency);
         $inventoryValuations = new DatabaseInventoryValuationRepository($this->connection, $tenantId, $baseCurrency);
+        $receivablesValuations = new DatabaseReceivablesValuationRepository($this->connection, $tenantId, $baseCurrency);
         $provisions = new DatabaseProvisionRepository($this->connection, $tenantId, $baseCurrency);
         $deferrals = new DatabaseDeferralRepository($this->connection, $tenantId, $baseCurrency);
         $assets = new DatabaseAssetRepository($this->connection, $tenantId, $baseCurrency);
@@ -266,6 +270,19 @@ final readonly class DatabaseTenantFactory
             $ids,
             [],
             $tenantId,
+            $auditWriter,
+        );
+
+        $receivables = new ReceivablesService(
+            $baseCurrency,
+            $accounts,
+            $journal,
+            $openItems,
+            $vouchers,
+            $receivablesValuations,
+            new FiscalCalendar($fiscalYears),
+            $ledger,
+            $ids,
             $auditWriter,
         );
 
@@ -348,6 +365,8 @@ final readonly class DatabaseTenantFactory
             $deferrals,
             $deferralService,
             $inputTaxAdjustment,
+            $receivablesValuations,
+            $receivables,
         );
         $rules?->applyTo($tenant);
 

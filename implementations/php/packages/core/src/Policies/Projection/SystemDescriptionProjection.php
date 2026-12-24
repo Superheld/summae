@@ -50,11 +50,11 @@ final readonly class SystemDescriptionProjection
         'closeFiscalYear', 'closePeriod', 'correct', 'createAccount', 'createFiscalYear', 'createPartner',
         'createVoucher', 'deactivatePartner', 'defineDimensionType', 'defineDimensionValue', 'disposeAsset',
         'erasePartner', 'expandTax', 'finalize', 'importChartOfAccounts', 'importMapping', 'lockAccount',
-        'post', 'postVoucher', 'reactivatePartner', 'reclassifyAsset', 'recognizeDeferral', 'recognizeProvision',
-        'releaseCosting', 'releaseProvision', 'remeasureProvision', 'reopenPeriod', 'reportAssetUsage',
-        'reverse', 'runCosting', 'runDeferralRelease', 'runDepreciation', 'setAllocationScheme',
-        'setEntityProfile', 'setTaxProfile', 'settle', 'unlockAccount', 'updatePartner', 'useProvision',
-        'valuateInventory', 'writeDownAsset', 'writeUpAsset',
+        'post', 'postVoucher', 'reactivatePartner', 'reclassifyAsset', 'recognizeDeferral',
+        'recognizeProvision', 'releaseCosting', 'releaseProvision', 'remeasureProvision', 'reopenPeriod',
+        'reportAssetUsage', 'reverse', 'runCosting', 'runDeferralRelease', 'runDepreciation',
+        'setAllocationScheme', 'setEntityProfile', 'setTaxProfile', 'settle', 'unlockAccount', 'updatePartner',
+        'useProvision', 'valuateInventory', 'valuateReceivables', 'writeDownAsset', 'writeUpAsset',
     ];
 
     /** @var list<string> */
@@ -64,8 +64,8 @@ final readonly class SystemDescriptionProjection
         'costingRuns', 'datevExport', 'deferralRegister', 'duplicateVouchers', 'ecSalesList', 'fiscalYears',
         'gdpduExport', 'incomeStatement', 'inventoryValuation', 'journal', 'journalExport',
         'measurementConsistency', 'openItems', 'overheadRates', 'personalDataDescription', 'productionCost',
-        'provisionRegister', 'systemDescription', 'tenantConfiguration', 'trialBalance',
-        'unappropriatedResult', 'unfinalizedEntries', 'vatReturn',
+        'provisionRegister', 'receivablesValuation', 'systemDescription', 'tenantConfiguration',
+        'trialBalance', 'unappropriatedResult', 'unfinalizedEntries', 'vatReturn',
     ];
 
     /**
@@ -162,6 +162,7 @@ final readonly class SystemDescriptionProjection
         ['objectType' => 'dimensionValue', 'actions' => ['created']],
         ['objectType' => 'depreciationRun', 'actions' => ['completed']],
         ['objectType' => 'inventoryValuation', 'actions' => ['valued']],
+        ['objectType' => 'receivablesValuation', 'actions' => ['valued']],
         ['objectType' => 'provision', 'actions' => ['recognized', 'used', 'released', 'remeasured', 'reopened']],
         ['objectType' => 'deferral', 'actions' => ['recognized']],
         ['objectType' => 'deferralRelease', 'actions' => ['completed']],

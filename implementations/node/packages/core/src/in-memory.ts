@@ -5,6 +5,7 @@ import type {
   AuditTrail,
   CostingRunRepository,
   InventoryValuationRepository,
+  ReceivablesValuationRepository,
   DeferralRepository,
   ProvisionRepository,
   FiscalYearRepository,
@@ -21,6 +22,7 @@ import { applyAuditCriteria } from './records/audit-filter.js';
 import type { Asset } from './policies/expansion/assets/asset.js';
 import type { CostingRun } from './policies/expansion/costing/costing-run.js';
 import type { InventoryValuation } from './policies/expansion/inventory/inventory-valuation.js';
+import type { ReceivablesValuation } from './policies/expansion/receivables/receivables-valuation.js';
 import type { Deferral } from './policies/expansion/deferrals/deferral.js';
 import type { Provision } from './policies/expansion/provisions/provision.js';
 import type { Partner } from './partner/partner.js';
@@ -419,6 +421,21 @@ export class InMemoryInventoryValuationRepository implements InventoryValuationR
       const byPeriod = a.period.period - b.period.period;
       return byPeriod !== 0 ? byPeriod : a.version - b.version;
     });
+  }
+}
+
+export class InMemoryReceivablesValuationRepository implements ReceivablesValuationRepository {
+  private readonly items: ReceivablesValuation[] = [];
+
+  constructor(private readonly work: InMemoryUnitOfWork = new InMemoryUnitOfWork()) {}
+
+  add(valuation: ReceivablesValuation): void {
+    this.items.push(valuation);
+    this.work.note(() => this.items.pop());
+  }
+
+  all(): ReceivablesValuation[] {
+    return [...this.items].sort((a, b) => a.valuationDate.compareTo(b.valuationDate) || a.version - b.version);
   }
 }
 

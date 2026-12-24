@@ -110,6 +110,15 @@ trait OperationRecipes
             ],
         ]);
 
+        $tenant->receivables?->setRuleModule([
+            'receivables' => [
+                'specificAllowanceAccount' => '1480',
+                'generalAllowanceAccount' => '1490',
+                'expenseAccount' => '4930',
+                'incomeAccount' => '8400',
+            ],
+        ]);
+
         return $tenant;
     }
 
@@ -200,6 +209,7 @@ trait OperationRecipes
         yield 'bookSpecialDepreciation' => ['bookSpecialDepreciation', 'asset', 'specialDepreciationBooked'];
         yield 'reportAssetUsage' => ['reportAssetUsage', 'asset', 'usageReported'];
         yield 'valuateInventory' => ['valuateInventory', 'inventoryValuation', 'valued'];
+        yield 'valuateReceivables' => ['valuateReceivables', 'receivablesValuation', 'valued'];
         yield 'recognizeProvision' => ['recognizeProvision', 'provision', 'recognized'];
         yield 'useProvision' => ['useProvision', 'provision', 'used'];
         yield 'releaseProvision' => ['releaseProvision', 'provision', 'released'];
@@ -699,6 +709,11 @@ trait OperationRecipes
                         ['account' => '1140', 'quantity' => '100', 'unitCost' => '12.50'],
                     ],
                 ]);
+
+                return;
+            case 'valuateReceivables':
+                $this->seed($ops);
+                $ops->execute('valuateReceivables', ['valuationDate' => '2026-12-31', 'generalRate' => '1']);
 
                 return;
             case 'runCosting':

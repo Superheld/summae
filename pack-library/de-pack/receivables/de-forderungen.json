@@ -1,0 +1,15 @@
+{
+  "formatVersion": "0.11",
+  "id": "de-forderungen",
+  "kind": "receivables",
+  "version": "2026.1",
+  "name": "DE Wertberichtigung auf Forderungen (§ 253 Abs. 4 HGB)",
+  "contributes": ["receivables"],
+  "dependsOn": [{ "kind": "accounts", "id": "de-konten" }],
+  "data": {
+    "specificAllowanceAccount": "1480",
+    "generalAllowanceAccount": "1490",
+    "expenseAccount": "6710",
+    "incomeAccount": "4920"
+  }
+}

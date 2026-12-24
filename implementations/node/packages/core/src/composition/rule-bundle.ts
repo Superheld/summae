@@ -87,6 +87,7 @@ export class RuleBundle {
     tenant.resultAppropriation.setRuleModule(this.modules);
     tenant.legalForms.setRuleModule(this.modules);
     tenant.inventory.setRuleModule(this.modules);
+    tenant.receivables.setRuleModule(this.modules);
     tenant.provisionService.setRuleModule(this.modules);
     tenant.deferralService.setRuleModule(this.modules);
     tenant.inputTaxAdjustment.setRuleModule(this.modules);

@@ -1,0 +1,265 @@
+{
+  "fixture": "de-eigenkapital",
+  "description": "A GmbH's equity by its components (§ 266 Abs. 3 A., § 272 HGB): subscribed capital with the part not called in deducted openly, capital reserve, revenue reserves, profit carried forward and the result of the year. The resolution on the result can move a part into the reserves. A sole trader's or a partnership's capital and private account stay in the first position.",
+  "covers": [
+    "F-CORE-024",
+    "F-PACK-001"
+  ],
+  "setup": {},
+  "steps": [
+    {
+      "op": "createTenant",
+      "input": {
+        "name": "Eigenkapital GmbH",
+        "baseCurrency": "EUR",
+        "pack": "de",
+        "firstFiscalYear": 2026
+      },
+      "expect": {
+        "result": {
+          "id": "$T1",
+          "pack": {
+            "id": "de"
+          }
+        }
+      }
+    },
+    {
+      "op": "createFiscalYear",
+      "input": {
+        "tenant": "$T1",
+        "year": 2027,
+        "start": "2027-01-01",
+        "end": "2027-12-31"
+      },
+      "expect": {
+        "result": {
+          "year": 2027
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "GR-1",
+          "voucherDate": "2026-01-02"
+        },
+        "entryDate": "2026-01-02",
+        "text": "Gründung: Stammkapital zur Hälfte eingezahlt, Aufgeld",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "17500.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "2500",
+            "side": "debit",
+            "money": {
+              "amount": "12500.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "2000",
+            "side": "credit",
+            "money": {
+              "amount": "25000.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "2510",
+            "side": "credit",
+            "money": {
+              "amount": "5000.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$G"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "ER-1",
+          "voucherDate": "2026-06-01"
+        },
+        "entryDate": "2026-06-01",
+        "text": "Erlös",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "20000.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "4000",
+            "side": "credit",
+            "money": {
+              "amount": "20000.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "id": "$U"
+          }
+        }
+      }
+    },
+    {
+      "op": "createVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "GV-2026",
+          "voucherDate": "2027-05-10",
+          "kind": "internal"
+        }
+      },
+      "expect": {
+        "result": {
+          "id": "$V"
+        }
+      }
+    },
+    {
+      "op": "appropriateResult",
+      "input": {
+        "tenant": "$T1",
+        "fiscalYear": 2026,
+        "entryDate": "2027-05-10",
+        "voucherId": "$V",
+        "appropriations": [
+          {
+            "target": "otherReserves",
+            "money": {
+              "amount": "6000.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "target": "legalReserve",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "target": "distribution",
+            "money": {
+              "amount": "8000.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "target": "carryForward",
+            "money": {
+              "amount": "5000.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "remaining": "0.00"
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "balanceSheet",
+      "params": {
+        "tenant": "$T1",
+        "asOf": "2026-12-31",
+        "mapping": "de-bilanz"
+      },
+      "expect": {
+        "liabilitiesAndEquity": [
+          {
+            "key": "P.A1",
+            "amount": "25000.00"
+          },
+          {
+            "key": "P.A1a",
+            "amount": "-12500.00"
+          },
+          {
+            "key": "P.A1b",
+            "amount": "5000.00"
+          },
+          {
+            "key": "P.A2",
+            "amount": "20000.00"
+          }
+        ],
+        "liabilitiesAndEquityTotal": "37500.00"
+      }
+    },
+    {
+      "name": "balanceSheet",
+      "params": {
+        "tenant": "$T1",
+        "asOf": "2027-12-31",
+        "mapping": "de-bilanz"
+      },
+      "expect": {
+        "assetsTotal": "37500.00",
+        "liabilitiesAndEquity": [
+          {
+            "key": "P.A1",
+            "amount": "25000.00"
+          },
+          {
+            "key": "P.A1a",
+            "amount": "-12500.00"
+          },
+          {
+            "key": "P.A1b",
+            "amount": "5000.00"
+          },
+          {
+            "key": "P.A1c",
+            "amount": "7000.00"
+          },
+          {
+            "key": "P.A1d",
+            "amount": "5000.00"
+          },
+          {
+            "key": "P.A2",
+            "amount": "0.00"
+          },
+          {
+            "key": "P.C",
+            "amount": "8000.00"
+          }
+        ],
+        "liabilitiesAndEquityTotal": "37500.00"
+      }
+    }
+  ]
+}

@@ -45,6 +45,7 @@ the guard test over this document fails if one of them stops existing.
 | `asset` | `name` | what the operator called the asset | free text, and in practice often a person: *„Firmenwagen Herr M."*. **Not in `journalExport`** — see the note below |
 | `provision` | `reason` | why the provision was formed | free text, and by its nature often about a **named party**: a dispute, a warranty claim, a severance. Not in `journalExport` |
 | `deferral` | `reason` | what was deferred | free text. Not in `journalExport` |
+| `receivablesValuation` | `items` | how each open receivable was assessed, with a `reason` | free text **about a customer's ability to pay**, tied to the customer through the open item. Not in `journalExport` |
 
 **Two things this list is not.** It is not a claim that summae *needs* all of it — `name` is the
 only required field in the list. And it is not exhaustive about *content*: three of these fields are
@@ -53,9 +54,9 @@ free text, so what actually lands in them is decided by the application, not by 
 **And a third, found on 2026-08-29: this table used to stop at the exchange format, and nothing said
 so.** Every row resolved to a record in
 [`format.schema.json`](../testing/testsuite/schema/format.schema.json) — which is what makes the guard
-test possible, and was also a boundary the inventory had silently inherited. summae persists five
-aggregate kinds that `journalExport` does **not** carry, and three of them hold operator free text.
-The last three rows above are those, and they are in the table rather than in a footnote because an
+test possible, and was also a boundary the inventory had silently inherited. summae persists
+aggregate kinds that `journalExport` does **not** carry, and four of them hold operator free text.
+The last four rows above are those, and they are in the table rather than in a footnote because an
 Art. 30 record is assembled from this list: **the fields exist whether or not the list mentions
 them.** What had to happen first was the format itself — the aggregates were declared in format 0.10
 (IMPL-046), so a row for `provision.reason` now resolves the way `partner.name` always did, and the

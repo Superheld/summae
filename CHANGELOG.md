@@ -44,6 +44,19 @@ versioning per SemVer (0.x: minor may break).
 - **`reclassifyAsset`** moves the book value and lets the depreciation run on. `assetSchedule` shows it under
   `transfers` and the new `depreciationOnTransfers`.
 
+### Balance sheet: receivables, equity, write-downs
+
+- **`valuateReceivables`** writes open receivables down to what will probably come in: single ones with a rate
+  and a reason, all others with a general rate, both on the net amount. It books the difference to what the
+  allowance accounts carry. The report is `receivablesValuation`. Needs a pack with the new module kind
+  `receivables`; `de` has it.
+- **Pack `de` shows equity by its components**, and `appropriateResult` can move profit into the reserves
+  (`legalReserve`, `statutoryReserve`, `otherReserves`). **After `summae pack upgrade`, position `P.A1` no
+  longer contains the profit carried forward**, which is `P.A1d` now.
+- **Pack `de` books unscheduled write-downs on `6590`**, with line `5a` of the income statement. Until now they
+  were part of the ordinary depreciation (`6500`, line `5`).
+- PHP with Laravel: run the migrations, there is a new table. The CLIs and Node add it themselves.
+
 ### Assets when the fiscal year is not the calendar year (IMPL-082)
 
 **Check your depreciation if your fiscal year does not start in January.** A run made before the next fiscal

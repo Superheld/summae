@@ -128,6 +128,8 @@ final readonly class TenantOperations
             'runDepreciation' => $tenant->assetService->runDepreciation($input),
             'valuateInventory' => $tenant->inventory?->valuate($input)
                 ?? throw new DomainError('E_NOT_IMPLEMENTED', 'Operation "valuateInventory" is not defined'),
+            'valuateReceivables' => $tenant->receivables?->valuate($input)
+                ?? throw new DomainError('E_NOT_IMPLEMENTED', 'Operation "valuateReceivables" is not defined'),
             'recognizeProvision' => $tenant->provisionService?->recognize($input)
                 ?? throw new DomainError('E_NOT_IMPLEMENTED', 'Operation "recognizeProvision" is not defined'),
             'useProvision' => $tenant->provisionService?->use($input)
@@ -228,6 +230,7 @@ final readonly class TenantOperations
                 $tenant->assets,
                 $tenant->provisions,
                 $tenant->deferrals,
+                $tenant->receivablesValuations,
             ))->compute($params),
             'auditTrailIntegrity' => (new AuditTrailIntegrityProjection($tenant->audit))->run(),
             'duplicateVouchers' => (new DuplicateVouchersProjection(
@@ -282,6 +285,8 @@ final readonly class TenantOperations
             'measurementConsistency' => (new MeasurementConsistencyProjection($tenant->costingRuns))->compute($params),
             'inventoryValuation' => $tenant->inventory?->valuationReport($params)
                 ?? throw new DomainError('E_NOT_IMPLEMENTED', 'Projection "inventoryValuation" is not defined'),
+            'receivablesValuation' => $tenant->receivables?->valuationReport($params)
+                ?? throw new DomainError('E_NOT_IMPLEMENTED', 'Projection "receivablesValuation" is not defined'),
             'provisionRegister' => $tenant->provisionService?->register($params)
                 ?? throw new DomainError('E_NOT_IMPLEMENTED', 'Projection "provisionRegister" is not defined'),
             'deferralRegister' => $tenant->deferralService?->register($params)

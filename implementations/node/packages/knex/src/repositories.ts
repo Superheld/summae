@@ -16,8 +16,12 @@ import {
   CostingRun,
   type CostingRunRepository,
   InventoryValuation,
+  ReceivablesValuation,
+  type AllowanceRow,
+  type ValuedReceivable,
   type InventoryCategoryRow,
   type InventoryValuationRepository,
+  type ReceivablesValuationRepository,
   Provision,
   type ProvisionMovement,
   type ProvisionRepository,
@@ -660,6 +664,55 @@ export class DatabaseInventoryValuationRepository implements InventoryValuationR
 
   private table() {
     return this.db.table(`${TABLE_PREFIX}inventory_valuations`);
+  }
+}
+
+/** Valuations of receivables, payload as JSON, one row per act (F-CORE-059). */
+export class DatabaseReceivablesValuationRepository implements ReceivablesValuationRepository {
+  constructor(
+    private readonly db: SyncDb,
+    private readonly tenantId: Uuid,
+    private readonly currency: Currency,
+  ) {}
+
+  add(valuation: ReceivablesValuation): void {
+    this.db.run(
+      this.table().insert({
+        id: valuation.id.value,
+        tenant_id: this.tenantId.value,
+        valuation_date: valuation.valuationDate.iso,
+        version: valuation.version,
+        payload: H.encode(valuation.toJSON()),
+      }),
+    );
+  }
+
+  all(): ReceivablesValuation[] {
+    return this.db
+      .all(this.table().where('tenant_id', this.tenantId.value))
+      .map((row) => this.hydrate(row))
+      .sort((a, b) => a.valuationDate.compareTo(b.valuationDate) || a.version - b.version);
+  }
+
+  private hydrate(row: Row): ReceivablesValuation {
+    const data = H.decode(row.payload);
+
+    return new ReceivablesValuation(
+      Uuid.fromString(str(row, 'id')),
+      CalendarDate.of(String(data.valuationDate)),
+      Number(row.version),
+      data.items as ValuedReceivable[],
+      String(data.generalRate),
+      H.money(H.isRecord(data.generalBase) ? data.generalBase : {}, this.currency),
+      data.specific as AllowanceRow,
+      data.general as AllowanceRow,
+      H.money(H.isRecord(data.change) ? data.change : {}, this.currency),
+      typeof data.entryId === 'string' ? Uuid.fromString(data.entryId) : null,
+    );
+  }
+
+  private table() {
+    return this.db.table(`${TABLE_PREFIX}receivables_valuations`);
   }
 }
 

@@ -334,6 +334,18 @@
       },
       "example": {"fiscalYear": 2026, "period": 12, "valuationDate": "2026-12-31", "categories": [{"account": "1130", "quantity": "150", "unitCost": "12.00", "marketValue": "11.50"}]}
     },
+    "valuateReceivables": {
+      "summary": "Values the open receivables and posts the change of the allowance. The receivables stay open in full.",
+      "fields": {
+        "valuationDate": "The day, usually the end of the fiscal year.",
+        "generalRate": "Expected loss on all receivables not listed, in per cent of the net amount. \"0\" for none.",
+        "items": "Receivables assessed one by one. The general rate does not apply to them.",
+        "items[].openItemId": "A receivable open on that day.",
+        "items[].rate": "Its expected loss, in per cent of the net amount. \"0\" if it is sound.",
+        "items[].reason": "Why. Is kept with the valuation."
+      },
+      "example": {"valuationDate": "2026-12-31", "generalRate": "1", "items": [{"openItemId": "$doubtful", "rate": "50", "reason": "Insolvency filed on 2026-12-01"}]}
+    },
     "recognizeProvision": {
       "summary": "Sets an amount aside for an obligation whose amount or date is uncertain.",
       "fields": {
@@ -702,6 +714,13 @@
       "fields": {
         "fiscalYear": "Only this year.",
         "period": "Only this period."
+      },
+      "example": {"fiscalYear": 2026}
+    },
+    "receivablesValuation": {
+      "summary": "How the receivables were valued: every one with its rate, and what was posted.",
+      "fields": {
+        "fiscalYear": "Only this year."
       },
       "example": {"fiscalYear": 2026}
     },

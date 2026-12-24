@@ -1,0 +1,330 @@
+{
+  "fixture": "resolver-receivables-accounts",
+  "description": "The accounts of the `receivables` module (invariant I12): they exist, they are of the right type, and the two allowances have an account each. Otherwise the pack does not resolve.",
+  "covers": [
+    "F-PACK-RESOLVE"
+  ],
+  "setup": {
+    "modules": [
+      {
+        "formatVersion": "0.6",
+        "kind": "accounts",
+        "id": "coa",
+        "version": "1.0",
+        "name": "coa",
+        "contributes": [
+          "accounts"
+        ],
+        "dependsOn": [],
+        "data": {
+          "accounts": [
+            {
+              "number": "1400",
+              "name": "Receivables",
+              "type": "asset",
+              "subtype": "ar"
+            },
+            {
+              "number": "1480",
+              "name": "Specific allowance",
+              "type": "asset"
+            },
+            {
+              "number": "1490",
+              "name": "General allowance",
+              "type": "asset"
+            },
+            {
+              "number": "4920",
+              "name": "Release",
+              "type": "revenue"
+            },
+            {
+              "number": "6710",
+              "name": "Addition",
+              "type": "expense"
+            }
+          ]
+        }
+      },
+      {
+        "formatVersion": "0.6",
+        "kind": "policy",
+        "id": "pol-eur",
+        "version": "1.0",
+        "name": "EUR-Policy",
+        "contributes": [
+          "policy"
+        ],
+        "dependsOn": [],
+        "data": {
+          "packPolicy": {
+            "roundingMode": "halfUpAwayFromZero",
+            "taxRoundingGranularity": "perVoucher",
+            "currencyScale": 2
+          }
+        }
+      },
+      {
+        "formatVersion": "0.11",
+        "kind": "receivables",
+        "id": "rec-shared",
+        "version": "1.0",
+        "name": "rec-shared",
+        "contributes": [
+          "receivables"
+        ],
+        "dependsOn": [
+          {
+            "kind": "accounts",
+            "id": "coa"
+          }
+        ],
+        "data": {
+          "specificAllowanceAccount": "1480",
+          "generalAllowanceAccount": "1480",
+          "expenseAccount": "6710",
+          "incomeAccount": "4920"
+        }
+      },
+      {
+        "formatVersion": "0.11",
+        "kind": "receivables",
+        "id": "rec-missing",
+        "version": "1.0",
+        "name": "rec-missing",
+        "contributes": [
+          "receivables"
+        ],
+        "dependsOn": [
+          {
+            "kind": "accounts",
+            "id": "coa"
+          }
+        ],
+        "data": {
+          "specificAllowanceAccount": "1480",
+          "generalAllowanceAccount": "1499",
+          "expenseAccount": "6710",
+          "incomeAccount": "4920"
+        }
+      },
+      {
+        "formatVersion": "0.11",
+        "kind": "receivables",
+        "id": "rec-wrong-type",
+        "version": "1.0",
+        "name": "rec-wrong-type",
+        "contributes": [
+          "receivables"
+        ],
+        "dependsOn": [
+          {
+            "kind": "accounts",
+            "id": "coa"
+          }
+        ],
+        "data": {
+          "specificAllowanceAccount": "1480",
+          "generalAllowanceAccount": "1490",
+          "expenseAccount": "4920",
+          "incomeAccount": "4920"
+        }
+      },
+      {
+        "formatVersion": "0.11",
+        "kind": "receivables",
+        "id": "rec-ok",
+        "version": "1.0",
+        "name": "rec-ok",
+        "contributes": [
+          "receivables"
+        ],
+        "dependsOn": [
+          {
+            "kind": "accounts",
+            "id": "coa"
+          }
+        ],
+        "data": {
+          "specificAllowanceAccount": "1480",
+          "generalAllowanceAccount": "1490",
+          "expenseAccount": "6710",
+          "incomeAccount": "4920"
+        }
+      }
+    ],
+    "manifests": [
+      {
+        "formatVersion": "0.6",
+        "id": "pk-shared",
+        "name": "pk-shared",
+        "version": "1.0",
+        "modules": [
+          {
+            "kind": "accounts",
+            "id": "coa",
+            "version": "1.0"
+          },
+          {
+            "kind": "policy",
+            "id": "pol-eur",
+            "version": "1.0"
+          },
+          {
+            "kind": "receivables",
+            "id": "rec-shared",
+            "version": "1.0"
+          }
+        ],
+        "overrides": [],
+        "packPolicy": {
+          "roundingMode": "halfUpAwayFromZero",
+          "taxRoundingGranularity": "perVoucher",
+          "currencyScale": 2
+        }
+      },
+      {
+        "formatVersion": "0.6",
+        "id": "pk-missing",
+        "name": "pk-missing",
+        "version": "1.0",
+        "modules": [
+          {
+            "kind": "accounts",
+            "id": "coa",
+            "version": "1.0"
+          },
+          {
+            "kind": "policy",
+            "id": "pol-eur",
+            "version": "1.0"
+          },
+          {
+            "kind": "receivables",
+            "id": "rec-missing",
+            "version": "1.0"
+          }
+        ],
+        "overrides": [],
+        "packPolicy": {
+          "roundingMode": "halfUpAwayFromZero",
+          "taxRoundingGranularity": "perVoucher",
+          "currencyScale": 2
+        }
+      },
+      {
+        "formatVersion": "0.6",
+        "id": "pk-wrong-type",
+        "name": "pk-wrong-type",
+        "version": "1.0",
+        "modules": [
+          {
+            "kind": "accounts",
+            "id": "coa",
+            "version": "1.0"
+          },
+          {
+            "kind": "policy",
+            "id": "pol-eur",
+            "version": "1.0"
+          },
+          {
+            "kind": "receivables",
+            "id": "rec-wrong-type",
+            "version": "1.0"
+          }
+        ],
+        "overrides": [],
+        "packPolicy": {
+          "roundingMode": "halfUpAwayFromZero",
+          "taxRoundingGranularity": "perVoucher",
+          "currencyScale": 2
+        }
+      },
+      {
+        "formatVersion": "0.6",
+        "id": "pk-ok",
+        "name": "pk-ok",
+        "version": "1.0",
+        "modules": [
+          {
+            "kind": "accounts",
+            "id": "coa",
+            "version": "1.0"
+          },
+          {
+            "kind": "policy",
+            "id": "pol-eur",
+            "version": "1.0"
+          },
+          {
+            "kind": "receivables",
+            "id": "rec-ok",
+            "version": "1.0"
+          }
+        ],
+        "overrides": [],
+        "packPolicy": {
+          "roundingMode": "halfUpAwayFromZero",
+          "taxRoundingGranularity": "perVoucher",
+          "currencyScale": 2
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "op": "resolvePack",
+      "input": {
+        "manifest": {
+          "id": "pk-shared",
+          "version": "1.0"
+        }
+      },
+      "expect": {
+        "comment": "Each allowance is compared with what its own account carries. On one account, both would be booked again and again.",
+        "error": "E_PACK_INCOHERENT"
+      }
+    },
+    {
+      "op": "resolvePack",
+      "input": {
+        "manifest": {
+          "id": "pk-missing",
+          "version": "1.0"
+        }
+      },
+      "expect": {
+        "comment": "Account 1499 does not exist.",
+        "error": "E_PACK_UNRESOLVED_REF"
+      }
+    },
+    {
+      "op": "resolvePack",
+      "input": {
+        "manifest": {
+          "id": "pk-wrong-type",
+          "version": "1.0"
+        }
+      },
+      "expect": {
+        "comment": "An addition is an expense, and 4920 is a revenue account.",
+        "error": "E_PACK_INCOHERENT"
+      }
+    },
+    {
+      "op": "resolvePack",
+      "input": {
+        "manifest": {
+          "id": "pk-ok",
+          "version": "1.0"
+        }
+      },
+      "expect": {
+        "result": {}
+      }
+    }
+  ],
+  "projections": []
+}

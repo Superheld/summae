@@ -23,7 +23,7 @@ import { compareStrings } from '../substrate/string-order.js';
  * precedence over coherence/integrity (4/5).
  */
 
-const MODULE_KINDS = ['accounts', 'tax', 'mapping', 'depreciation', 'policy', 'assetAccounts', 'productionCost', 'constraint', 'resultAppropriation', 'legalForms', 'inventory', 'provisions', 'deferrals', 'inputTaxAdjustment'] as const;
+const MODULE_KINDS = ['accounts', 'tax', 'mapping', 'depreciation', 'policy', 'assetAccounts', 'productionCost', 'constraint', 'resultAppropriation', 'legalForms', 'inventory', 'provisions', 'deferrals', 'inputTaxAdjustment', 'receivables'] as const;
 const ASSET_ACCOUNT_KEYS = [
   'acquisitionCounterAccount',
   'depreciationExpenseAccount',
@@ -74,6 +74,8 @@ export interface ResolvedPack {
   depreciation: Record<string, unknown> | null;
   productionCost: Record<string, unknown> | null;
   inventory: Record<string, unknown> | null;
+  /** Absent, not null, in a bundle without one: the digest of packs that never had it stays what it was. */
+  receivables?: Record<string, unknown>;
   provisions: Record<string, unknown> | null;
   deferrals: Record<string, unknown> | null;
   inputTaxAdjustment: Record<string, unknown> | null;
@@ -242,6 +244,7 @@ export function resolvePack(manifest: PackManifest, moduleSource: PackModule[]):
   let depreciation: Record<string, unknown> | null = null;
   let productionCost: Record<string, unknown> | null = null;
   let inventory: Record<string, unknown> | null = null;
+  let receivables: Record<string, unknown> | null = null;
   let provisions: Record<string, unknown> | null = null;
   let deferrals: Record<string, unknown> | null = null;
   let inputTaxAdjustment: Record<string, unknown> | null = null;
@@ -306,6 +309,9 @@ export function resolvePack(manifest: PackManifest, moduleSource: PackModule[]):
         break;
       case 'inventory':
         inventory = m.data;
+        break;
+      case 'receivables':
+        receivables = m.data;
         break;
       case 'provisions':
         provisions = m.data;
@@ -449,6 +455,29 @@ export function resolvePack(manifest: PackManifest, moduleSource: PackModule[]):
       }
     }
   }
+  // I12: the four accounts of the `receivables` module exist and are what their names say, and the two
+  // allowances are kept apart, because each is compared with what its own account carries.
+  if (receivables !== null) {
+    const allowances = [asString(receivables.specificAllowanceAccount), asString(receivables.generalAllowanceAccount)];
+    const wanted = [
+      ['specificAllowanceAccount', ['asset']],
+      ['generalAllowanceAccount', ['asset']],
+      ['expenseAccount', ['expense']],
+      ['incomeAccount', ['revenue', 'expense']],
+    ] as const;
+    for (const [key, types] of wanted) {
+      const number = asString(receivables[key]);
+      if (number === null || !accountNumbers.has(number)) {
+        throw new DomainError('E_PACK_UNRESOLVED_REF', `receivables.${key} without account (I12)`);
+      }
+      if (!(types as readonly string[]).includes(accountTypes.get(number) ?? '')) {
+        throw new DomainError('E_PACK_INCOHERENT', `receivables.${key}: account ${number} must be of type ${types.join(' or ')} (I12)`);
+      }
+    }
+    if (allowances[0] === allowances[1]) {
+      throw new DomainError('E_PACK_INCOHERENT', 'receivables: the two allowances need an account each (I12)');
+    }
+  }
   // I2: every mapping selector hits >= 1 account; fires only on a fully empty selector.
   for (const mapping of mappings) {
     checkMappingSelectors(mapping, accountNumbers);
@@ -491,6 +520,7 @@ export function resolvePack(manifest: PackManifest, moduleSource: PackModule[]):
     depreciation,
     productionCost,
     inventory,
+    ...(receivables === null ? {} : { receivables }),
     provisions,
     deferrals,
     inputTaxAdjustment,
@@ -531,6 +561,8 @@ export function ruleModulesFromResolved(pack: ResolvedPack): Record<string, unkn
     // simply does not support `valuateInventory`, which is the right answer for a jurisdiction-free
     // one and for a service business alike.
     inventory: isRecord(pack.inventory) ? pack.inventory : null,
+    // How an allowance on receivables is booked. Without it `valuateReceivables` says so.
+    receivables: isRecord(pack.receivables) ? pack.receivables : null,
     // Which accounts hold provisions, what each books its expense and its release to, and whether
     // long-dated ones must be discounted. A pack that stays silent does not support
     // `recognizeProvision` — which is the right answer for a jurisdiction-free one.

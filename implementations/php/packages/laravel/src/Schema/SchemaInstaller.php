@@ -165,6 +165,15 @@ final class SchemaInstaller
             $table->unique(['tenant_id', 'fiscal_year', 'period', 'version']);
         });
 
+        self::ensure($schema, 'receivables_valuations', static function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->uuid('tenant_id')->index();
+            $table->date('valuation_date');
+            $table->integer('version');
+            $table->text('payload');
+            $table->unique(['tenant_id', 'valuation_date', 'version']);
+        });
+
         self::ensure($schema, 'provisions', static function (Blueprint $table): void {
             // Account and status are columns rather than payload fields because they are what a
             // provision is FOUND by — the open ones on a balance-sheet date, and the account they
@@ -227,7 +236,7 @@ final class SchemaInstaller
     {
         foreach ([
             'accounts', 'fiscal_years', 'vouchers', 'journal_entries',
-            'open_items', 'partners', 'assets', 'costing_runs', 'inventory_valuations', 'provisions', 'deferrals',
+            'open_items', 'partners', 'assets', 'costing_runs', 'inventory_valuations', 'receivables_valuations', 'provisions', 'deferrals',
             'audit_log', 'tenants',
         ] as $table) {
             $schema->dropIfExists(self::PREFIX . $table);

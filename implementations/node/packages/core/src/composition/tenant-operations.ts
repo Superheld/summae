@@ -155,6 +155,8 @@ export class TenantOperations {
         return this.tenant.assetService.runDepreciation(input);
       case 'valuateInventory':
         return this.tenant.inventory.valuate(input);
+      case 'valuateReceivables':
+        return this.tenant.receivables.valuate(input);
       case 'recognizeProvision':
         return this.tenant.provisionService.recognize(input);
       case 'useProvision':
@@ -249,6 +251,7 @@ export class TenantOperations {
           tenant.assets,
           tenant.provisions,
           tenant.deferrals,
+          tenant.receivablesValuations,
         ).compute(params);
       case 'auditTrailIntegrity':
         return new AuditTrailIntegrityProjection(tenant.audit).run();
@@ -299,6 +302,8 @@ export class TenantOperations {
         return tenant.costing.productionCost(params);
       case 'measurementConsistency':
         return new MeasurementConsistencyProjection(tenant.costingRuns).compute(params);
+      case 'receivablesValuation':
+        return tenant.receivables.valuationReport(params);
       case 'inventoryValuation':
         return tenant.inventory.valuationReport(params);
       case 'provisionRegister':

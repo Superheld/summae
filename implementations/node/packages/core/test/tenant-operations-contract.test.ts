@@ -28,7 +28,7 @@ const OPERATIONS = [
   'createAccount', 'createFiscalYear', 'createPartner', 'updatePartner', 'acquireAsset',
   'disposeAsset', 'runDepreciation', 'allocate', 'setAllocationScheme', 'runCosting',
   'releaseCosting', 'lockAccount', 'unlockAccount', 'importChartOfAccounts', 'importMapping',
-  'writeDownAsset', 'writeUpAsset', 'reclassifyAsset', 'bookSpecialDepreciation', 'reportAssetUsage', 'valuateInventory',
+  'writeDownAsset', 'writeUpAsset', 'reclassifyAsset', 'bookSpecialDepreciation', 'reportAssetUsage', 'valuateInventory', 'valuateReceivables',
   'recognizeProvision', 'useProvision', 'releaseProvision', 'remeasureProvision',
   'recognizeDeferral', 'runDeferralRelease', 'adjustInputTax',
   'defineDimensionType', 'defineDimensionValue', 'deactivatePartner', 'reactivatePartner',
@@ -40,7 +40,7 @@ const PROJECTIONS = [
   'costAllocationSheet', 'ecSalesList', 'incomeStatement', 'balanceSheet', 'vatReturn',
   'cashJournal',
   'cashBasisReport', 'journalExport', 'datevExport', 'auditDataExport', 'systemDescription',
-  'overheadRates', 'productionCost', 'measurementConsistency', 'inventoryValuation', 'provisionRegister', 'deferralRegister', 'accounts', 'fiscalYears', 'journal', 'costingRuns',
+  'overheadRates', 'productionCost', 'measurementConsistency', 'inventoryValuation', 'receivablesValuation', 'provisionRegister', 'deferralRegister', 'accounts', 'fiscalYears', 'journal', 'costingRuns',
   'tenantConfiguration', 'unappropriatedResult',
   'personalDataDescription',
 ] as const;

@@ -108,6 +108,18 @@
       "supersededBy": "parameter-contract-boundaries-current",
       "on": "2026-12-24",
       "reason": "Pinned `formatVersion: \"0.10\"` in passing, in the one step that only had to show that `journalExport` without a fiscal year still answers. The same weld journal-export-z3, parameter-effect and system-description were retired for: the data format could not move without a fixture about parameters going red. It moved to 0.11 (two stored documents declared). The successor is the same file with the manifest's `baseCurrency` in that place; the number itself is held by `format-version.test.ts` / `FormatVersionTest` against the schema's own `$id`."
+    },
+    {
+      "fixture": "de-profit-appropriation",
+      "supersededBy": "de-profit-appropriation-current",
+      "on": "2026-12-24",
+      "reason": "Pinned that the shipped `de` balance sheet shows the profit carried forward under the key `P.A1`, together with the subscribed capital. How a pack lays out a statement is product data, and this kept the German one from showing equity by its components (§ 272 HGB). The successor books the same resolution and pins what was meant: the amount leaves the result position and stays in equity."
+    },
+    {
+      "fixture": "de-appropriate-result",
+      "supersededBy": "de-appropriate-result-current",
+      "on": "2026-12-24",
+      "reason": "The same key `P.A1`, and the complete list of targets the shipped `de` pack offers, so the pack could not gain the reserves. The successor drives the same steps with the same accounts and amounts."
     }
   ]
 }

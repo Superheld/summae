@@ -1,0 +1,205 @@
+{
+  "fixture": "de-appropriate-result-current",
+  "description": "F-CORE-024/SF-25 as a named operation on the shipped de pack, successor of de-appropriate-result: the caller names targets, the pack supplies the accounts, and what is distributed becomes a liability while the rest stays in equity. Which targets the German pack offers and under which key its balance sheet shows the profit carried forward are the pack's own business and are not pinned.",
+  "covers": [
+    "F-CORE-024",
+    "SF-25"
+  ],
+  "setup": {},
+  "steps": [
+    {
+      "op": "createTenant",
+      "input": {
+        "name": "Beschluss GmbH",
+        "baseCurrency": "EUR",
+        "pack": "de",
+        "firstFiscalYear": 2026
+      },
+      "expect": {
+        "result": {
+          "id": "$T1",
+          "pack": {
+            "id": "de"
+          }
+        }
+      }
+    },
+    {
+      "op": "postVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "AR-001",
+          "voucherDate": "2026-03-01"
+        },
+        "entryDate": "2026-03-01",
+        "text": "Erlös 2026",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "4040",
+            "side": "credit",
+            "money": {
+              "amount": "1000.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "entry": {
+            "sequenceNumber": 1
+          }
+        }
+      }
+    },
+    {
+      "op": "createFiscalYear",
+      "input": {
+        "tenant": "$T1",
+        "year": 2027,
+        "start": "2027-01-01",
+        "end": "2027-12-31"
+      },
+      "expect": {
+        "result": {
+          "year": 2027
+        }
+      }
+    },
+    {
+      "op": "createVoucher",
+      "input": {
+        "tenant": "$T1",
+        "voucher": {
+          "voucherNumber": "BESCHLUSS-2027-1",
+          "voucherDate": "2027-05-20",
+          "kind": "internal"
+        }
+      },
+      "expect": {
+        "result": {
+          "id": "$V1"
+        }
+      }
+    },
+    {
+      "comment": "Part of the profit distributed, the rest carried — two targets in one resolution, and the pack knows both accounts.",
+      "op": "appropriateResult",
+      "input": {
+        "tenant": "$T1",
+        "fiscalYear": 2026,
+        "entryDate": "2027-05-20",
+        "voucherId": "$V1",
+        "appropriations": [
+          {
+            "target": "distribution",
+            "money": {
+              "amount": "400.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "target": "carryForward",
+            "money": {
+              "amount": "600.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "fiscalYear": 2026,
+          "appropriated": [
+            {
+              "target": "distribution",
+              "account": "3500",
+              "money": {
+                "amount": "400.00",
+                "currency": "EUR"
+              }
+            },
+            {
+              "target": "carryForward",
+              "account": "2100",
+              "money": {
+                "amount": "600.00",
+                "currency": "EUR"
+              }
+            }
+          ],
+          "remaining": "0.00",
+          "entry": {
+            "periodRef": {
+              "fiscalYear": 2027,
+              "period": 5
+            },
+            "lines": [
+              {
+                "account": "2300",
+                "side": "debit",
+                "money": {
+                  "amount": "1000.00",
+                  "currency": "EUR"
+                }
+              },
+              {
+                "account": "3500",
+                "side": "credit",
+                "money": {
+                  "amount": "400.00",
+                  "currency": "EUR"
+                }
+              },
+              {
+                "account": "2100",
+                "side": "credit",
+                "money": {
+                  "amount": "600.00",
+                  "currency": "EUR"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "comment": "The point of the whole thing: 2027 reports its own result, which is zero, and the profit sits in equity.",
+      "name": "balanceSheet",
+      "params": {
+        "tenant": "$T1",
+        "fiscalYear": 2027,
+        "mapping": "de-bilanz"
+      },
+      "expect": {
+        "liabilitiesAndEquity": [
+          {
+            "amount": "600.00"
+          },
+          {
+            "key": "P.A2",
+            "amount": "0.00"
+          },
+          {
+            "key": "P.C",
+            "amount": "400.00"
+          }
+        ],
+        "assetsTotal": "1000.00",
+        "liabilitiesAndEquityTotal": "1000.00"
+      }
+    }
+  ]
+}

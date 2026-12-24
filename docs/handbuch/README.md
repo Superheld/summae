@@ -549,6 +549,7 @@ want to serve, you create one module:
 | depreciation (expansion) | `depreciation` + `assetAccounts` | depreciation tables resp. the 5 asset contra-accounts |
 | rounding/scale (parameters) | `policy` | `packPolicy` (`roundingMode/taxRoundingGranularity/currencyScale`) |
 | stock valuation (expansion) | `inventory` | `categories[]` (`account`, `changeAccount`, `label?`) — which accounts hold stock and where each one's change is booked |
+| allowance on receivables (expansion) | `receivables` | `specificAllowanceAccount`, `generalAllowanceAccount` (two different asset accounts), `expenseAccount`, `incomeAccount`. The rates are not pack data |
 | provisions (expansion) | `provisions` | `accounts[]` (`account`, `expenseAccount`, `releaseAccount`) + `discounting` (`fromMonths`, `basis`) — the discount **rate** is deliberately not pack data |
 
 `formatVersion` names the **data format the file was authored against**, not the pack's own
@@ -1356,7 +1357,8 @@ carry-forward on the `de` pack means `2300 an 2100`.
 | `actor` | string | no | who recorded it |
 
 Which targets exist is the pack's answer, not the core's: `de` offers
-`carryForward` (2100) and `distribution` (3500), `us` and `default` offer
+`carryForward` (2100), `distribution` (3500) and the reserves `legalReserve` (2520), `statutoryReserve`
+(2530) and `otherReserves` (2540), `us` and `default` offer
 `carryForward` only — a jurisdiction that closes its books straight into retained
 earnings has no second target to offer. Ask a tenant what it accepts before you
 build a form: the shipped packs are listed in §5, and an unoffered target is
@@ -2121,6 +2123,40 @@ Errors: `E_INVENTORY_ACCOUNT_INVALID`, `E_COSTING_RUN_NOT_RELEASED`, `E_COSTING_
 account), `E_INPUT_INVALID` (no categories at all — a valuation of nothing is not a valuation of
 zero; a negative quantity; a missing unit value with no run to derive one from).
 
+#### valuateReceivables
+
+Write open receivables down to what you expect to receive, and book the change. `valuationDate` (yes),
+`generalRate` (yes), `items[]` (no), `actor` (no). Output: `{ valuationId, valuationDate, version, items[],
+generalRate, generalBase, specific, general, allowanceTotal, change, entryId }`.
+
+| key | meaning |
+|---|---|
+| `generalRate` | the loss you expect on all receivables you do not list, in per cent, as a decimal string. `"0"` for none |
+| `items[].openItemId` | a receivable open on that day, from `openItems` |
+| `items[].rate` | the loss you expect on this one, in per cent. `"0"` means you looked at it and it is sound |
+| `items[].reason` | why. Kept with the valuation, because an assessment nobody can follow is worth nothing in an audit |
+
+```json
+{ "valuationDate": "2026-12-31", "generalRate": "1",
+  "items": [ { "openItemId": "…", "rate": "60", "reason": "Insolvency filed on 2026-12-01" } ] }
+```
+
+- **Each receivable is in one of the two.** What you list is not in the general allowance, whatever its rate.
+- **Rates apply to the net amount.** The VAT on an unpaid invoice is taken back when the invoice turns out
+  to be uncollectible, not before. summae finds the tax in the entry the receivable came from. A receivable
+  from your opening balances has no tax lines and counts in full.
+- **The receivable stays open in full.** It is still owed. The allowance sits on accounts of its own, inside the
+  same balance-sheet position.
+- **Only the difference is booked**, against what the allowance accounts carry on that day. Valuing a day twice
+  books nothing the second time, and a corrected rate books the correction. Do not post to these accounts by
+  hand; the next valuation would take it back.
+- **When it is decided**, book the payment, or the loss with `6700` and the VAT correction, and settle the
+  item. The next valuation releases its allowance.
+
+The accounts come from your pack; one without a `receivables` module answers `E_PACK_INCOHERENT`. The rates
+never do: how much will be lost is your assessment. For German tax purposes only a lasting impairment counts
+(§ 6 Abs. 1 Nr. 2 EStG), so the tax balance sheet can differ.
+
 #### setAllocationScheme
 
 Allocation scheme. `method` (no, default `"step_ladder"`), `steps[]` (`sender` yes,
@@ -2879,6 +2915,18 @@ that is an answer, not a gap.
 Every version is reported, oldest first. A re-valuation is a correction somebody made, and the
 version it corrected is part of the story.
 
+### receivablesValuation — how the receivables were valued
+
+`fiscalYear` (no). Output: `valuations[]`, each with the same fields as the answer of `valuateReceivables`.
+
+`items[]` has every receivable that was open on the day: `openItemId`, `remaining`, `net`, and `rate`,
+`allowance` and `reason` where it was assessed on its own. These three are `null` where the general rate
+applied; `generalBase` is the sum of their net amounts. `specific` and `general` each have the `account`, what
+it carried before (`opening`), what it carries now (`closing`) and the `change`. `entryId` is `null` where nothing
+had to be booked.
+
+A day valued again has several versions. The newest one is what the books show.
+
 ### measurementConsistency — did the way you measure change?
 
 No parameters. Output: `runs[]` (each `{runId, fiscalYear, period, version, included[],
@@ -3391,7 +3439,7 @@ point:
   three projections accept as `mapping`.
 
 - **`appropriationTargets[]` are the pack's too** — the names `appropriateResult` accepts, sorted.
-  `de` answers `["carryForward", "distribution"]`, `us` and `default` answer `["carryForward"]`,
+  `de` answers `["carryForward", "distribution", "legalReserve", "otherReserves", "statutoryReserve"]`, `us` and `default` answer `["carryForward"]`,
   and a pack that supports no appropriation answers `[]`. Without it a screen offering "carry
   forward / distribute" would have to find out by provoking `E_APPROPRIATION_UNSUPPORTED`, which
   is a poor way to build a menu.

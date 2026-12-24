@@ -93,6 +93,7 @@ export type {
   AssetRepository,
   CostingRunRepository,
   InventoryValuationRepository,
+  ReceivablesValuationRepository,
   DeferralRepository,
   ProvisionRepository,
   TenantRecordRepository,
@@ -126,6 +127,12 @@ export {
 } from './policies/expansion/inventory/inventory-valuation.js';
 export { InventoryService } from './policies/expansion/inventory/inventory-service.js';
 export {
+  ReceivablesValuation,
+  type AllowanceRow,
+  type ValuedReceivable,
+} from './policies/expansion/receivables/receivables-valuation.js';
+export { ReceivablesService } from './policies/expansion/receivables/receivables-service.js';
+export {
   parseProvisionStatus,
   Provision,
   type ProvisionMovement,
@@ -157,6 +164,7 @@ export {
   InMemoryPartnerRepository,
   InMemoryCostingRunRepository,
   InMemoryInventoryValuationRepository,
+  InMemoryReceivablesValuationRepository,
   InMemoryProvisionRepository,
   InMemoryDeferralRepository,
 } from './in-memory.js';

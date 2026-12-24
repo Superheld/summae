@@ -9,7 +9,7 @@
   "expect": {
     "initialized": true,
     "baseCurrency": "EUR",
-    "created.accounts": 65,
+    "created.accounts": 75,
     "created.fiscalYears": 1
   },
   "steps": [
