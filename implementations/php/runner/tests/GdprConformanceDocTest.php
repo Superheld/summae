@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Summae\Runner\Tests;
 
 use PHPUnit\Framework\TestCase;
+use Summae\Core\Policies\Projection\PersonalDataDescriptionProjection;
 use Summae\Runner\Subject\CoreSubject;
 
 /**
@@ -257,6 +258,30 @@ final class GdprConformanceDocTest extends TestCase
             $missing,
             'personalDataDescription reports these places where operator text sits and § 1 does not name them (IMPL-045)',
         );
+    }
+
+    public function testPersonalDataLooksIntoEveryPlaceTheDescriptionNames(): void
+    {
+        $subject = new CoreSubject();
+        $subject->setup(['tenant' => ['name' => 'Auskunft GmbH', 'baseCurrency' => 'EUR'], 'accounts' => [], 'fiscalYears' => []]);
+        /** @var array{fields: list<array{holder: string}>} $description */
+        $description = $subject->project('personalDataDescription', []);
+        /** @var array{counts: array<string, int>} $answer */
+        $answer = $subject->project('personalData', ['text' => 'nobody']);
+
+        self::assertSame([], array_values(array_diff(array_column($description['fields'], 'holder'), array_keys($answer['counts']))));
+    }
+
+    public function testTheDeclaredAddressKeysAreThoseOfTheFormat(): void
+    {
+        $partner = $this->schemaDefs()['partner'] ?? null;
+        self::assertIsArray($partner);
+        self::assertIsArray($partner['properties'] ?? null);
+        $address = $partner['properties']['address'] ?? null;
+        self::assertIsArray($address);
+        self::assertIsArray($address['properties'] ?? null);
+
+        self::assertSame(PersonalDataDescriptionProjection::DECLARED_ADDRESS_KEYS, array_keys($address['properties']));
     }
 
     public function testEveryStatusMarkerIsOneOfTheThreeDefinedOnes(): void

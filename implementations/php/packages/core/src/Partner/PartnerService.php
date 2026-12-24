@@ -5,17 +5,18 @@ declare(strict_types=1);
 namespace Summae\Core\Partner;
 
 use Summae\Core\DomainError;
-use Summae\Core\Records\AuditRecord;
-use Summae\Core\Port\AuditTrail;
 use Summae\Core\Port\AccountRepository;
-use Summae\Core\Substrate\AccountNumber;
+use Summae\Core\Port\AuditTrail;
 use Summae\Core\Port\OpenItemRepository;
 use Summae\Core\Port\PartnerRepository;
 use Summae\Core\Port\VoucherRepository;
+use Summae\Core\Records\AuditRecord;
+use Summae\Core\Substrate\AccountNumber;
 use Summae\Core\Substrate\Clock;
 use Summae\Core\Substrate\Exception\InvalidValue;
 use Summae\Core\Substrate\IdGenerator;
 use Summae\Core\Substrate\JsonNumber;
+use Summae\Core\Substrate\Text;
 use Summae\Core\Substrate\Uuid;
 
 /**
@@ -99,7 +100,7 @@ final readonly class PartnerService
     {
         $name = is_string($input['name'] ?? null) ? $input['name'] : null;
         $nameGiven = array_key_exists('name', $input);
-        if (($nameRequired || $nameGiven) && ($name === null || trim($name) === '')) {
+        if (($nameRequired || $nameGiven) && ($name === null || Text::trim($name) === '')) {
             throw new DomainError('E_INPUT_INVALID', 'createPartner: "name" must not be empty', [
                 'name' => $input['name'] ?? null,
             ]);

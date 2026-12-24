@@ -65,7 +65,7 @@ Löschung nie als stiller Durchlauf gelesen wird) · `balanceSheet` (Bilanz) ·
 `measurementConsistency` (Bewertungsstetigkeit, § 252 Abs. 1 Nr. 6: unter welcher Basis jeder
 freigegebene Lauf gerechnet wurde und wo sie wechselt — **meldet**, verweigert nicht, weil dieselbe
 Vorschrift die begründete Abweichung erlaubt) · `openItems` (OP-Liste) ·
-`overheadRates` (Kalkulationssätze) · `receivablesValuation` (wie die Forderungen bewertet wurden) · `personalDataDescription` (wo vom Betreiber gelieferter
+`overheadRates` (Kalkulationssätze) · `partners` (Geschäftspartner mit Stammdaten) · `personalData` (alles über eine Person, Art. 15 DSGVO) · `receivablesValuation` (wie die Forderungen bewertet wurden) · `personalDataDescription` (wo vom Betreiber gelieferter
 Freitext sitzt, inkl. der tatsächlich belegten `address`-Schlüssel — Art. 30 DSGVO) ·
 `productionCost` (Herstellungskosten) · `provisionRegister` (welche Rückstellungen bestehen, wofür,
 und was mit ihnen geschah — die Bewegungsliste, die ein saldiertes Konto nicht zeigen kann) ·

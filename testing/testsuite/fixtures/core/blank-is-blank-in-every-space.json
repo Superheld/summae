@@ -1,0 +1,53 @@
+{
+  "fixture": "blank-is-blank-in-every-space",
+  "description": "A text made of no-break spaces, as copied from a web page, is as blank as one made of ordinary ones, and they are cut off at both ends of a text that has something in it (IMPL-083).",
+  "covers": [
+    "F-CORE-013"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "Leerzeichen GmbH",
+      "baseCurrency": "EUR"
+    },
+    "accounts": [],
+    "fiscalYears": []
+  },
+  "steps": [
+    {
+      "op": "createPartner",
+      "input": {
+        "name": "  "
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID"
+      }
+    },
+    {
+      "op": "createPartner",
+      "input": {
+        "name": " Meier"
+      },
+      "expect": {
+        "result": {
+          "id": "$P1"
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "personalData",
+      "params": {
+        "text": " meier "
+      },
+      "expect": {
+        "subject": {
+          "text": "meier"
+        },
+        "counts": {
+          "partner": 1
+        }
+      }
+    }
+  ]
+}

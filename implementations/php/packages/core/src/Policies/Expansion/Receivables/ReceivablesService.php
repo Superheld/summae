@@ -27,6 +27,7 @@ use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\OpenItemKind;
 use Summae\Core\Substrate\Side;
+use Summae\Core\Substrate\Text;
 use Summae\Core\Substrate\Uuid;
 
 /**
@@ -222,7 +223,7 @@ final class ReceivablesService
             if (isset($assessments[$openItem->id->value])) {
                 throw new DomainError('E_INPUT_INVALID', sprintf('valuateReceivables: %s is given twice', $id), ['openItemId' => $id]);
             }
-            $reason = is_string($fields['reason'] ?? null) ? trim($fields['reason']) : '';
+            $reason = is_string($fields['reason'] ?? null) ? Text::trim($fields['reason']) : '';
             if ($reason === '') {
                 throw new DomainError('E_INPUT_INVALID', sprintf('valuateReceivables: items[%d] requires "reason"', $index), [
                     'field' => sprintf('items[%d].reason', $index),

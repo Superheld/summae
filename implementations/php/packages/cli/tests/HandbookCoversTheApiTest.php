@@ -89,14 +89,15 @@ final class HandbookCoversTheApiTest extends TestCase
             }
         }
 
-        foreach ($heads as $index => $start) {
-            if (preg_match('/\b' . preg_quote($name, '/') . '\b/', $lines[$start]) !== 1) {
-                continue;
+        // Its own section first: "partners" is also a word in the heading of a chapter.
+        foreach (['/^#{3,4} ' . $name . '\b/', '/\b' . $name . '\b/'] as $pattern) {
+            foreach ($heads as $index => $start) {
+                if (preg_match($pattern, $lines[$start]) === 1) {
+                    $end = $heads[$index + 1] ?? count($lines);
+
+                    return implode("\n", array_slice($lines, $start, $end - $start));
+                }
             }
-
-            $end = $heads[$index + 1] ?? count($lines);
-
-            return implode("\n", array_slice($lines, $start, $end - $start));
         }
 
         return '';

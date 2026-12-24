@@ -3349,10 +3349,38 @@ verified. Binding it to an authenticated identity is your application's job.
   "capabilities": { "operations": ["acquireAsset", "…"], "projections": ["accountSheet", "…"] } }
 ```
 
+### partners — the business partners
+
+`status` (no): `"active"` or `"inactive"`. Output: `partners[]` with the fields of `createPartner` plus `id`
+and `status`, sorted by name.
+
+### personalData — everything about one person
+
+For a request under Art. 15 GDPR. Name the person in at least one of three ways; several are joined.
+
+| Parameter | Finds |
+|---|---|
+| `partnerId` | the partner, the vouchers naming them, the entries of these vouchers and what reversed or paid them, open items and their valuations, assets bought from them, and every audit record about all of these |
+| `text` | every record with this text anywhere in it. Case does not matter, and part of a word is enough |
+| `actor` | the audit records of what this user did. The name must match exactly |
+
+Output: `subject` (what was asked), `counts` per kind of record, also where nothing was found, and
+`records[]`, each with its `holder` (the kind of record), `because` (which of the three found it) and the
+`record` as it is stored.
+
+- **Ask with `partnerId` and the name together.** A name in a posting text has no reference to the partner.
+- Try other spellings and the email address too. `Meier` does not find `Meyer`.
+- **Read it before you hand it over.** A record can name other people: a collective payment, a note about
+  a dispute. Who else may be seen is your decision (Art. 15(4)). The assessments of other customers in a
+  valuation of receivables are left out already.
+- Postings on an account kept for this person are found by their voucher or text only. If you keep one
+  account per customer, add its `accountSheet`.
+- It covers the books, not your application, your documents or your backups.
+
 ### personalDataDescription — where operator-supplied text can sit
 
 No parameters. Output: `formatVersion`, `fields[]` (`holder`, `field`, `freeText`, `required`,
-`present`, and `mirrors` where a field copies another), `addressKeys[]`, `counts`
+`present`, and `mirrors` where a field copies another), `addressKeys[]`, `undeclaredAddressKeys[]`, `counts`
 (`partners`, `vouchers`, `distinctActors`) and `classification`.
 
 **The counterpart to `systemDescription`, for people instead of events.** That projection answers
@@ -3387,7 +3415,7 @@ hold each other, in both languages, so neither can quietly stop describing the s
 (`line1`, `line2`, `postalCode`, `city`, `region`, `country` as ISO 3166-1 alpha-2) and does **not**
 forbid other keys — books written before that shape existed carry whatever they carry, and refusing
 them would make an export of lawful data invalid. So the declaration says what to *write*, and
-`addressKeys` says what is actually *there*. If it lists something you did not expect, that is an
+`addressKeys` says what is actually *there*. `undeclaredAddressKeys` are those the shape does not have. If it lists something, that is an
 application putting data into the ledger that nobody planned for — which is exactly the thing a
 hand-written inventory never catches.
 

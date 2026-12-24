@@ -21,6 +21,7 @@ use Summae\Core\Substrate\Exception\InvalidValue;
 use Summae\Core\Substrate\IdGenerator;
 use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
+use Summae\Core\Substrate\Text;
 use Summae\Core\Substrate\Uuid;
 
 /**
@@ -591,7 +592,7 @@ final class AssetService
         $asset = $this->requireAsset($input['assetId'] ?? null);
         $asset->assertActive();
 
-        $reason = is_string($input['reason'] ?? null) ? trim($input['reason']) : '';
+        $reason = is_string($input['reason'] ?? null) ? Text::trim($input['reason']) : '';
         if ($reason === '') {
             throw new DomainError(
                 'E_INPUT_INVALID',
@@ -688,7 +689,7 @@ final class AssetService
         $asset = $this->requireAsset($input['assetId'] ?? null);
         $asset->assertActive();
 
-        $reason = is_string($input['reason'] ?? null) ? trim($input['reason']) : '';
+        $reason = is_string($input['reason'] ?? null) ? Text::trim($input['reason']) : '';
         if ($reason === '') {
             throw new DomainError(
                 'E_INPUT_INVALID',

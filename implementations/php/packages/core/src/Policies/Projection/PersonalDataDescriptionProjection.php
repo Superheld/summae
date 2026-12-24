@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Summae\Core\Policies\Projection;
 
+use Summae\Core\Port\AccountRepository;
 use Summae\Core\Port\AssetRepository;
 use Summae\Core\Port\AuditTrail;
 use Summae\Core\Port\DeferralRepository;
@@ -44,6 +45,9 @@ use Summae\Core\Substrate\StringOrder;
  */
 final readonly class PersonalDataDescriptionProjection
 {
+    /** `partner.address` in format.schema.json; the test of docs/gdpr-conformance.md compares the two. */
+    public const array DECLARED_ADDRESS_KEYS = ['line1', 'line2', 'postalCode', 'city', 'region', 'country'];
+
     public function __construct(
         private PartnerRepository $partners,
         private VoucherRepository $vouchers,
@@ -55,6 +59,7 @@ final readonly class PersonalDataDescriptionProjection
         private ?ProvisionRepository $provisions = null,
         private ?DeferralRepository $deferrals = null,
         private ?ReceivablesValuationRepository $receivablesValuations = null,
+        private ?AccountRepository $accounts = null,
     ) {
     }
 
@@ -130,6 +135,7 @@ final readonly class PersonalDataDescriptionProjection
                 // its nature often about a named party: a dispute, a warranty claim, a severance.
                 ['holder' => 'asset', 'field' => 'name', 'freeText' => true, 'required' => true, 'present' => $this->assets === null ? null : count($this->assets->all())],
                 ['holder' => 'provision', 'field' => 'reason', 'freeText' => true, 'required' => true, 'present' => $this->provisions === null ? null : count($this->provisions->all())],
+                ['holder' => 'account', 'field' => 'name', 'freeText' => true, 'required' => true, 'present' => $this->accounts === null ? null : count($this->accounts->all())],
                 ['holder' => 'deferral', 'field' => 'reason', 'freeText' => true, 'required' => true, 'present' => $this->deferrals === null ? null : count($this->deferrals->all())],
                 ['holder' => 'receivablesValuation', 'field' => 'items', 'freeText' => true, 'required' => true, 'present' => $this->receivablesValuations === null ? null : count($this->receivablesValuations->all())],
             ],
@@ -137,6 +143,8 @@ final readonly class PersonalDataDescriptionProjection
             // shape and does not forbid others, so the only truthful answer to "what is in there" is
             // to look — which is exactly the question a hand-written inventory cannot answer.
             'addressKeys' => $keys,
+            // Those of them the format does not declare. Something put them there that nobody planned for.
+            'undeclaredAddressKeys' => array_values(array_diff($keys, self::DECLARED_ADDRESS_KEYS)),
             'counts' => [
                 'partners' => count($partners),
                 'vouchers' => count($vouchers),

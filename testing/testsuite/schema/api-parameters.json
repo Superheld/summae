@@ -786,6 +786,22 @@
       }
     },
     "personalDataDescription": {},
+    "personalData": {
+      "partnerId": {
+        "type": "string"
+      },
+      "text": {
+        "type": "string"
+      },
+      "actor": {
+        "type": "string"
+      }
+    },
+    "partners": {
+      "status": {
+        "type": "string"
+      }
+    },
     "systemDescription": {},
     "auditTrailIntegrity": {},
     "duplicateVouchers": {},

@@ -593,6 +593,22 @@
       },
       "example": {"asOf": "2027-06-30", "olderThanDays": 30}
     },
+    "personalData": {
+      "summary": "Everything the books hold about one person. Name them in one to three of the ways.",
+      "fields": {
+        "partnerId": "A business partner. Follows the references to vouchers, entries, payments and open items.",
+        "text": "A name or anything else that identifies them. Searches every text. Case does not matter.",
+        "actor": "The name under which they worked with the books."
+      },
+      "example": {"partnerId": "$customer", "text": "Example"}
+    },
+    "partners": {
+      "summary": "The business partners with their master data.",
+      "fields": {
+        "status": "\"active\" or \"inactive\"."
+      },
+      "example": {"status": "active"}
+    },
     "personalDataDescription": {
       "summary": "Which fields can hold personal data, and how many do.",
       "example": {}

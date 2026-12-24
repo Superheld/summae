@@ -52,11 +52,12 @@ export const API_OPERATIONS = [
 export const API_PROJECTIONS = [
   'accountSheet', 'accounts', 'assetRegister', 'assetSchedule', 'auditDataExport', 'auditLog',
   'auditTrailIntegrity', 'balanceSheet', 'cashBasisReport', 'cashJournal', 'costAllocationSheet',
-  'costingRuns', 'datevExport', 'deferralRegister', 'duplicateVouchers', 'ecSalesList', 'fiscalYears',
-  'gdpduExport', 'incomeStatement', 'inventoryValuation', 'journal', 'journalExport', 'measurementConsistency',
-  'openItems', 'overheadRates', 'personalDataDescription', 'productionCost', 'provisionRegister',
-  'receivablesValuation', 'systemDescription', 'tenantConfiguration', 'trialBalance', 'unappropriatedResult',
-  'unfinalizedEntries', 'vatReturn',
+  'costingRuns', 'datevExport', 'deferralRegister', 'duplicateVouchers', 'ecSalesList',
+  'fiscalYears', 'gdpduExport', 'incomeStatement', 'inventoryValuation', 'journal',
+  'journalExport', 'measurementConsistency', 'openItems', 'overheadRates', 'partners',
+  'personalData', 'personalDataDescription', 'productionCost', 'provisionRegister',
+  'receivablesValuation', 'systemDescription', 'tenantConfiguration', 'trialBalance',
+  'unappropriatedResult', 'unfinalizedEntries', 'vatReturn',
 ] as const;
 
 /**

@@ -22,6 +22,7 @@ use Summae\Core\Substrate\Exception\InvalidValue;
 use Summae\Core\Substrate\IdGenerator;
 use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
+use Summae\Core\Substrate\Text;
 use Summae\Core\Substrate\Uuid;
 
 /**
@@ -598,7 +599,7 @@ final class ProvisionService
 
     private function requireString(mixed $raw, string $field): string
     {
-        if (!is_string($raw) || trim($raw) === '') {
+        if (!is_string($raw) || Text::trim($raw) === '') {
             throw new DomainError('E_INPUT_INVALID', sprintf('%s is required', $field), ['field' => $field]);
         }
 

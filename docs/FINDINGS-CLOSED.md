@@ -56,7 +56,7 @@ status, so scanning the list no longer suggests open work that is long done. Res
 keep their original text under the resolution note: why a decision was made is worth more than
 a short file.
 
-**Highest number issued: `IMPL-082`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
+**Highest number issued: `IMPL-083`, `SPEC-022`, `SPEC-C01`** (2026-12-24). Numbers are never
 reused, so this table lists open findings too — as one line with a pointer, never with their text,
 which stays in `FINDINGS-OPEN.md` until the finding is closed.
 
@@ -148,6 +148,7 @@ which stays in `FINDINGS-OPEN.md` until the finding is closed.
 | IMPL-080 PHP CLI swallowed text that looks like markup | ✅ **RESOLVED 2026-12-24** — every answer went through Symfony's formatter, `journalExport` included, so its checksums did not match. `JsonLine` writes raw now, and a test looks for anybody who writes past it |
 | IMPL-081 answers differed between the implementations | ✅ **RESOLVED 2026-12-24** — empty maps as `[]` in PHP, `taxPeriod` missing from its `journal`, two orders in `systemDescription`. The cross-test compares every report now |
 | IMPL-082 assets with a deviating or short fiscal year | ✅ **RESOLVED 2026-12-24** — depreciation of unopened years filed under the calendar year, usage and special depreciation dated 31 December, a pool shortened with its year, and a movement schedule that did not match its accounts |
+| IMPL-083 blank text made of other spaces | ✅ **RESOLVED 2026-12-24** — PHP trimmed ASCII spaces, Node all of them; a name of no-break spaces was refused by one and stored by the other |
 | IMPL-047 two persisted stores are columnar and undeclared | ⚠️ **OPEN** — see [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md) |
 | IMPL-048 the adapters agree on row order and stored bytes by coincidence | ✅ **RESOLVED 2026-08-30** — the order of a repository read is a contract now, stated on the ports in both languages and established in application code after hydration, never by `ORDER BY`. Nine Node reads ordered by `rowid`; three PHP reads ordered by nothing; `open_items.all()` and `assets.all()` were sorted in **neither** language's application code and agreed only because UUIDv7 is time-ordered. `RepositoryOrderContractTest` / `repository-order-contract.test.ts` make the store adversarial — every `summae_*` table emptied and re-inserted backwards, so SQLite's scan order is the exact opposite of the documented one — and thirteen reads plus the audit chain have to come back unchanged. The document columns are pinned to `text` (MySQL's native `JSON` is binary and reorders keys), guarded by recording the schema builder itself, since SQLite maps both spellings to the same column and cannot answer the question. **Pinning the type found a live Postgres defect the memo had not predicted:** the audit filter reads into the payload with `->>`, which needs a json value, so nine fixtures crashed on Postgres the moment the column stopped being one — `AuditSql` casts per row now, in the predicate, where it is visible |
 | IMPL-049 a posting is several statements and no transaction | ✅ **RESOLVED 2026-12-24** — and it did not need the crash the entry assumed: any *refused* `postVoucher` left its voucher in the books, and the corrected retry then read as a duplicate. A `UnitOfWork` port, required by `Tenant`, and `Tenant.atomically` around every dispatched operation; undo log in memory, transaction in the adapters. Proven by breaking all state-changing operations at every id they draw |
@@ -3432,3 +3433,14 @@ second one checks the schedule against `trialBalance`.
 
 **Why no test said so.** Every asset fixture but one used calendar years, and that one had set up all the years
 its plan needed.
+
+## IMPL-083 — blank text made of other spaces
+
+**Found and closed 2026-12-24**, while building `personalData`.
+
+PHP's `trim` cuts six ASCII characters off a text, JavaScript's every space Unicode has. A partner name made of a
+no-break space (they come along when text is copied from a web page) was refused by Node and stored by PHP.
+The reason of a write-down was stored with them in PHP and without in Node.
+
+`Substrate\Text::trim` in PHP does what JavaScript does, and `TextTest` keeps the core from using the other
+one. Fixture `core/blank-is-blank-in-every-space`.

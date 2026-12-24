@@ -46,7 +46,7 @@ final class TenantOperationsContractTest extends TestCase
         'cashBasisReport', 'journalExport', 'datevExport', 'auditDataExport', 'systemDescription',
         'overheadRates', 'productionCost', 'measurementConsistency', 'inventoryValuation', 'receivablesValuation', 'provisionRegister', 'deferralRegister', 'accounts', 'fiscalYears', 'journal', 'costingRuns',
         'tenantConfiguration', 'unappropriatedResult',
-            'personalDataDescription',
+            'partners', 'personalData', 'personalDataDescription',
     ];
 
     private function freshOps(): TenantOperations

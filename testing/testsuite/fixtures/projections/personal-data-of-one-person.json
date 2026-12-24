@@ -1,0 +1,464 @@
+{
+  "fixture": "personal-data-of-one-person",
+  "description": "Everything about one person (Art. 15 GDPR), asked for in the three ways a person can be in the books: as a partner, as a name somebody typed, and as somebody who worked with them. As a partner, the references are followed, up to the payment that settled the invoice, though the bank statement names nobody. The other customer appears nowhere. As a name, upper and lower case do not matter, in letters beyond ASCII either.",
+  "covers": [
+    "F-CORE-060",
+    "F-CORE-041"
+  ],
+  "setup": {
+    "tenant": {
+      "name": "Auskunft GmbH",
+      "baseCurrency": "EUR"
+    },
+    "accounts": [
+      {
+        "number": "1200",
+        "name": "Bank",
+        "type": "asset",
+        "subtype": "bank"
+      },
+      {
+        "number": "1400",
+        "name": "Forderungen",
+        "type": "asset",
+        "subtype": "ar"
+      },
+      {
+        "number": "2010",
+        "name": "Kapital Gesellschafterin Ayşe Öztürk",
+        "type": "equity"
+      },
+      {
+        "number": "3500",
+        "name": "Verbindlichkeiten",
+        "type": "liability"
+      },
+      {
+        "number": "8400",
+        "name": "Erlöse",
+        "type": "revenue"
+      }
+    ],
+    "fiscalYears": [
+      {
+        "year": 2026,
+        "start": "2026-01-01",
+        "end": "2026-12-31"
+      }
+    ],
+    "vouchers": [
+      {
+        "id": "$B",
+        "voucherNumber": "BANK-1",
+        "voucherDate": "2026-04-01"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "op": "createPartner",
+      "input": {
+        "actor": "vertrieb",
+        "name": "Ayşe Öztürk",
+        "kind": "customer",
+        "address": {
+          "line1": "Lange Straße 1",
+          "city": "Köln",
+          "birthday": "1980-01-01"
+        }
+      },
+      "expect": {
+        "result": {
+          "id": "$P1"
+        }
+      }
+    },
+    {
+      "op": "createPartner",
+      "input": {
+        "actor": "vertrieb",
+        "name": "Bruno Adler",
+        "kind": "customer"
+      },
+      "expect": {
+        "result": {
+          "id": "$P2"
+        }
+      }
+    },
+    {
+      "op": "createVoucher",
+      "input": {
+        "actor": "buchhaltung",
+        "voucher": {
+          "voucherNumber": "AR-1",
+          "voucherDate": "2026-03-01",
+          "partnerId": "$P1"
+        }
+      },
+      "expect": {
+        "result": {
+          "id": "$V1"
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "actor": "buchhaltung",
+        "voucherId": "$V1",
+        "entryDate": "2026-03-01",
+        "text": "Beratung",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "500.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8400",
+            "side": "credit",
+            "money": {
+              "amount": "500.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E1",
+          "openItemsCreated": [
+            {
+              "id": "$O1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "op": "createVoucher",
+      "input": {
+        "actor": "buchhaltung",
+        "voucher": {
+          "voucherNumber": "AR-2",
+          "voucherDate": "2026-03-02",
+          "partnerId": "$P2"
+        }
+      },
+      "expect": {
+        "result": {
+          "id": "$V2"
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "actor": "buchhaltung",
+        "voucherId": "$V2",
+        "entryDate": "2026-03-02",
+        "text": "Beratung",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "700.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8400",
+            "side": "credit",
+            "money": {
+              "amount": "700.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E2"
+        }
+      }
+    },
+    {
+      "op": "createVoucher",
+      "input": {
+        "actor": "buchhaltung",
+        "voucher": {
+          "voucherNumber": "AR-3",
+          "voucherDate": "2026-03-03"
+        }
+      },
+      "expect": {
+        "result": {
+          "id": "$V3"
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "actor": "buchhaltung",
+        "voucherId": "$V3",
+        "entryDate": "2026-03-03",
+        "text": "Vortrag, vermittelt von AYŞE ÖZTÜRK",
+        "lines": [
+          {
+            "account": "1400",
+            "side": "debit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "8400",
+            "side": "credit",
+            "money": {
+              "amount": "100.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E3"
+        }
+      }
+    },
+    {
+      "op": "post",
+      "input": {
+        "actor": "bank",
+        "voucherId": "$B",
+        "entryDate": "2026-04-01",
+        "text": "Zahlungseingang",
+        "lines": [
+          {
+            "account": "1200",
+            "side": "debit",
+            "money": {
+              "amount": "500.00",
+              "currency": "EUR"
+            }
+          },
+          {
+            "account": "1400",
+            "side": "credit",
+            "money": {
+              "amount": "500.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {
+          "id": "$E4"
+        }
+      }
+    },
+    {
+      "op": "settle",
+      "input": {
+        "actor": "bank",
+        "entryId": "$E4",
+        "allocations": [
+          {
+            "openItemId": "$O1",
+            "money": {
+              "amount": "500.00",
+              "currency": "EUR"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "result": {}
+      }
+    },
+    {
+      "op": "deactivatePartner",
+      "input": {
+        "actor": "vertrieb",
+        "partnerId": "$P2"
+      },
+      "expect": {
+        "result": {
+          "status": "inactive"
+        }
+      }
+    }
+  ],
+  "projections": [
+    {
+      "name": "partners",
+      "params": {},
+      "expect": {
+        "partners": [
+          {
+            "id": "$P1",
+            "name": "Ayşe Öztürk",
+            "status": "active"
+          },
+          {
+            "id": "$P2",
+            "name": "Bruno Adler",
+            "status": "inactive"
+          }
+        ]
+      }
+    },
+    {
+      "name": "partners",
+      "params": {
+        "status": "inactive"
+      },
+      "expect": {
+        "partners": [
+          {
+            "id": "$P2"
+          }
+        ]
+      }
+    },
+    {
+      "name": "partners",
+      "params": {
+        "status": "gone"
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID"
+      }
+    },
+    {
+      "name": "personalData",
+      "params": {
+        "partnerId": "$P1"
+      },
+      "expect": {
+        "subject": {
+          "partnerId": "$P1",
+          "text": null,
+          "actor": null
+        },
+        "counts": {
+          "partner": 1,
+          "voucher": 1,
+          "openItem": 1,
+          "journalEntry": 2,
+          "asset": 0,
+          "provision": 0,
+          "deferral": 0,
+          "receivablesValuation": 0,
+          "account": 0
+        }
+      }
+    },
+    {
+      "name": "personalData",
+      "params": {
+        "text": "ayşe öztürk"
+      },
+      "expect": {
+        "counts": {
+          "partner": 1,
+          "voucher": 0,
+          "openItem": 0,
+          "journalEntry": 1,
+          "account": 1,
+          "auditRecord": 2
+        }
+      }
+    },
+    {
+      "name": "personalData",
+      "params": {
+        "actor": "vertrieb"
+      },
+      "expect": {
+        "counts": {
+          "partner": 0,
+          "journalEntry": 0,
+          "auditRecord": 3
+        },
+        "records": [
+          {
+            "holder": "auditRecord",
+            "because": [
+              "actor"
+            ],
+            "record": {
+              "actor": "vertrieb",
+              "action": "created",
+              "objectId": "$P1"
+            }
+          },
+          {
+            "because": [
+              "actor"
+            ],
+            "record": {
+              "objectId": "$P2"
+            }
+          },
+          {
+            "because": [
+              "actor"
+            ],
+            "record": {
+              "objectId": "$P2"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "personalData",
+      "params": {},
+      "expect": {
+        "error": "E_INPUT_INVALID"
+      }
+    },
+    {
+      "name": "personalData",
+      "params": {
+        "text": " "
+      },
+      "expect": {
+        "error": "E_INPUT_INVALID"
+      }
+    },
+    {
+      "name": "personalData",
+      "params": {
+        "partnerId": "nobody"
+      },
+      "expect": {
+        "error": "E_PARTNER_UNKNOWN"
+      }
+    },
+    {
+      "name": "personalDataDescription",
+      "params": {},
+      "expect": {
+        "addressKeys": [
+          "birthday",
+          "city",
+          "line1"
+        ],
+        "undeclaredAddressKeys": [
+          "birthday"
+        ]
+      }
+    }
+  ]
+}

@@ -45,7 +45,15 @@ export function questionsAbout(books: TenantOperations): Question[] {
     runId: list(ask('costingRuns').runs).map((run) => run.runId),
   };
 
+  const actors = [...new Set(list(ask('auditLog').records).map((record) => record.actor))];
+  // Its parameters are all optional, and it wants one of them.
+  const persons: Question[] = [
+    ...list(ask('partners').partners).slice(0, 5).map(({ id, name }): Question => ['personalData', { partnerId: id, text: name }]),
+    ...actors.slice(0, 3).map((actor): Question => ['personalData', { actor }]),
+  ];
+
   return Object.entries(PROJECTION_PARAMETERS).flatMap(([report, parameters]) => {
+    if (report === 'personalData') return persons;
     const required = Object.keys(parameters).filter((name) => parameters[name]?.required === true);
     const yearName = ['fiscalYear', 'year'].find((name) => name in parameters);
     const own = required.filter((name) => name !== yearName);
