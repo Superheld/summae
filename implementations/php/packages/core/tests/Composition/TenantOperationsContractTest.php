@@ -31,7 +31,7 @@ final class TenantOperationsContractTest extends TestCase
         'createAccount', 'createFiscalYear', 'createPartner', 'updatePartner', 'acquireAsset',
         'disposeAsset', 'runDepreciation', 'allocate', 'setAllocationScheme', 'runCosting',
         'releaseCosting', 'lockAccount', 'unlockAccount', 'importChartOfAccounts', 'importMapping',
-        'writeDownAsset', 'writeUpAsset', 'bookSpecialDepreciation', 'reportAssetUsage', 'valuateInventory',
+        'writeDownAsset', 'writeUpAsset', 'reclassifyAsset', 'bookSpecialDepreciation', 'reportAssetUsage', 'valuateInventory',
         'recognizeProvision', 'useProvision', 'releaseProvision', 'remeasureProvision',
         'recognizeDeferral', 'runDeferralRelease', 'adjustInputTax',
         'defineDimensionType', 'defineDimensionValue', 'deactivatePartner', 'reactivatePartner',

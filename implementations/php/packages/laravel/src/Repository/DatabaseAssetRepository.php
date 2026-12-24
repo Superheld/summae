@@ -9,9 +9,10 @@ use Summae\Core\Policies\Expansion\Assets\Asset;
 use Summae\Core\Policies\Expansion\Assets\AssetRoute;
 use Summae\Core\Port\AssetRepository;
 use Summae\Core\Substrate\AccountNumber;
+use Summae\Core\Substrate\CalendarDate;
+use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
-use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Uuid;
 use Summae\Laravel\Schema\SchemaInstaller;
 
@@ -113,6 +114,7 @@ final readonly class DatabaseAssetRepository implements AssetRepository
             'disposedOn' => $asset->jsonSerialize()['disposedOn'],
             'accumulated' => $asset->accumulatedDepreciationAt(null)->jsonSerialize(),
             'depreciations' => $asset->depreciationsForPersistence(),
+            'transfers' => $asset->transfersForPersistence(),
         ];
     }
 
@@ -188,7 +190,33 @@ final readonly class DatabaseAssetRepository implements AssetRepository
             JsonNumber::asInteger($data['totalUnits'] ?? null),
             JsonNumber::integerOr($data['reportedUnits'] ?? null, 0),
             $originalSchedule,
+            self::transfers($state['transfers'] ?? null),
         );
+    }
+
+    /**
+     * Absent before format 0.11: such an asset is where it was acquired.
+     *
+     * @return list<array{date: CalendarDate, from: AccountNumber, to: AccountNumber, entryId: ?Uuid, depreciationsBefore: int}>
+     */
+    private static function transfers(mixed $raw): array
+    {
+        $transfers = [];
+        foreach (is_array($raw) ? $raw : [] as $transfer) {
+            if (!is_array($transfer)) {
+                continue;
+            }
+
+            $transfers[] = [
+                'date' => Hydrator::date($transfer['date'] ?? null) ?? throw new \RuntimeException('transfer date missing'),
+                'from' => AccountNumber::of(is_string($transfer['from'] ?? null) ? $transfer['from'] : ''),
+                'to' => AccountNumber::of(is_string($transfer['to'] ?? null) ? $transfer['to'] : ''),
+                'entryId' => is_string($transfer['entryId'] ?? null) ? Uuid::fromString($transfer['entryId']) : null,
+                'depreciationsBefore' => JsonNumber::integerOr($transfer['depreciationsBefore'] ?? null, 0),
+            ];
+        }
+
+        return $transfers;
     }
 
     private function optionalMoney(mixed $raw): ?Money

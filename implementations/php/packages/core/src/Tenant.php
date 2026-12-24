@@ -308,7 +308,7 @@ final readonly class Tenant
         );
         $partnerService = new PartnerService($partners, $audit, $clock, $ids, $accounts, $vouchers, $openItems);
         $entityProfile = new EntityProfileService($legalForms, $auditWriter, $tenantId, $configStore);
-        $assetService = new AssetService($baseCurrency, $assets2, $fiscalYears, $vouchers, $ledger, $ids, [], $tenantId, $auditWriter);
+        $assetService = new AssetService($baseCurrency, $assets2, $fiscalYears, $vouchers, $accounts, $ledger, $ids, [], $tenantId, $auditWriter);
         $resultAppropriation = new ResultAppropriationService($baseCurrency, $accounts, $journal, $ledger, $auditWriter);
         $costing = new CostingService(
             $baseCurrency,

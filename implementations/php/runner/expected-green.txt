@@ -247,3 +247,6 @@ de-vorsteuer-zeitpunkt
 registers-as-of
 missing-inputs-are-refused
 tax-codes-readable
+asset-reclassification
+asset-schedule-matches-the-accounts
+depreciation-at-the-edges-of-the-fiscal-years

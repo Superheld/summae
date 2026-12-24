@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Summae\Core\Policies\Projection;
 
+use Summae\Core\Ledger\FiscalCalendar;
 use Summae\Core\Policies\Expansion\Assets\Asset;
+use Summae\Core\Policies\Expansion\Assets\AssetRoute;
 use Summae\Core\Port\AssetRepository;
+use Summae\Core\Substrate\AccountNumber;
 use Summae\Core\Substrate\CalendarDate;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Money;
@@ -27,23 +30,29 @@ use Summae\Core\Substrate\StringOrder;
  * per-asset rows because that is where a figure is checked, and the per-account totals because that
  * is where it is filed.
  *
- * **`transfers` is always `0.00`, and saying why is more useful than leaving the column out.**
- * A statutory schedule has a column for reclassifications between positions. summae has no operation
- * that moves an asset from one account to another, so the column is *structurally* zero rather than
- * unimplemented — a schedule missing the column would be incomplete for whoever files it, and one
- * that silently omitted it would be worse. If a transfer operation ever arrives, this column starts
- * carrying figures and nothing else about the shape changes.
+ * **An asset that moved to another account has a row on each** (F-CORE-058): cost and accumulated
+ * depreciation leave the one and arrive on the other under `transfers` and `depreciationOnTransfers`,
+ * so both columns add up to zero over all accounts.
+ *
+ * **It explains the asset accounts, so it holds what is on them** (IMPL-082). An asset expensed at once
+ * never was. A pooled one that was sold still is, where the pack keeps the pool whole until its term ends.
  *
  * **What a disposal does to the year.** The whole accumulated depreciation of a disposed asset
  * leaves with it: it is reported under `onDisposals` and the closing accumulated depreciation is
  * zero. Netting it into the year's depreciation instead would show a year that wrote off less than
  * it did.
+ *
+ * @phpstan-type Stay array{asset: Asset, position: int, account: AccountNumber, from: CalendarDate, until: ?CalendarDate,
+ *     endsWithTransfer: bool, firstDepreciation: int, endOfDepreciations: int}
  */
 final readonly class AssetScheduleProjection
 {
+    /** @param \Closure(Asset): ?CalendarDate $leavesAccountOn */
     public function __construct(
         private Currency $baseCurrency,
         private AssetRepository $assets,
+        private FiscalCalendar $calendar,
+        private \Closure $leavesAccountOn,
     ) {
     }
 
@@ -55,41 +64,43 @@ final readonly class AssetScheduleProjection
     public function compute(array $params): array
     {
         $fiscalYear = Parameters::integerOr($params['fiscalYear'] ?? null, 0);
-        $yearStart = CalendarDate::of(sprintf('%04d-01-01', $fiscalYear));
-        $yearEnd = CalendarDate::of(sprintf('%04d-12-31', $fiscalYear));
+        $yearStart = $this->calendar->startOf($fiscalYear);
+        $yearEnd = $this->calendar->endOf($fiscalYear);
 
-        $assets = $this->assets->all();
-        usort($assets, static function (Asset $a, Asset $b): int {
-            $byAccount = $a->assetAccount->compareTo($b->assetAccount);
-            if ($byAccount !== 0) {
-                return $byAccount;
+        $stays = [];
+        foreach ($this->assets->all() as $asset) {
+            foreach ($asset->route === AssetRoute::ImmediateExpense ? [] : $this->staysOf($asset) as $stay) {
+                // Not there yet, or gone before the year began: both would show a row of zeros.
+                if (!$stay['from']->isAfter($yearEnd) && $stay['until']?->isBefore($yearStart) !== true) {
+                    $stays[] = $stay;
+                }
             }
-            $byDate = $a->acquiredOn->compareTo($b->acquiredOn);
-
-            return $byDate !== 0 ? $byDate : $a->id->compareTo($b->id);
-        });
+        }
+        usort(
+            $stays,
+            static fn (array $a, array $b): int => $a['account']->compareTo($b['account'])
+                ?: $a['asset']->acquiredOn->compareTo($b['asset']->acquiredOn)
+                ?: $a['asset']->id->compareTo($b['asset']->id)
+                ?: $a['position'] <=> $b['position'],
+        );
 
         $rows = [];
         /** @var array<string, array<string, Money>> $byAccount */
         $byAccount = [];
 
-        foreach ($assets as $asset) {
-            // An asset acquired after the year has no line in it at all. One disposed before it has
-            // none either — both would otherwise show a row of zeros that a reader has to discount.
-            if ($asset->acquiredOn->isAfter($yearEnd)) {
-                continue;
-            }
-            if ($asset->disposedOn() !== null && $asset->disposedOn()->isBefore($yearStart)) {
-                continue;
-            }
+        foreach ($stays as $stay) {
+            $figures = $this->scheduleFor($stay, $yearStart, $yearEnd);
+            $account = $stay['account']->value;
+            $rows[] = [
+                'assetId' => $stay['asset']->id->value,
+                'name' => $stay['asset']->name,
+                'account' => $account,
+                ...array_map(static fn (Money $figure): string => $figure->amountAsString(), $figures),
+            ];
 
-            $row = $this->scheduleFor($asset, $fiscalYear, $yearStart, $yearEnd);
-            $rows[] = ['assetId' => $asset->id->value, 'name' => $asset->name, 'account' => $asset->assetAccount->value] + $row;
-
-            $account = $asset->assetAccount->value;
             $byAccount[$account] ??= $this->zeroFigures();
-            foreach ($this->zeroFigures() as $key => $_) {
-                $byAccount[$account][$key] = $byAccount[$account][$key]->add(Money::of($row[$key], $this->baseCurrency));
+            foreach ($figures as $key => $figure) {
+                $byAccount[$account][$key] = $byAccount[$account][$key]->add($figure);
             }
         }
 
@@ -137,6 +148,7 @@ final readonly class AssetScheduleProjection
             'depreciationOfYear' => $zero,
             'writeUpsOfYear' => $zero,
             'depreciationOnDisposals' => $zero,
+            'depreciationOnTransfers' => $zero,
             'closingDepreciation' => $zero,
             'openingBookValue' => $zero,
             'closingBookValue' => $zero,
@@ -144,35 +156,67 @@ final readonly class AssetScheduleProjection
     }
 
     /**
-     * @return array<string, string>
+     * An asset's time on each account it was on. All but the last end with a transfer.
+     * `firstDepreciation` and `endOfDepreciations` are the part of its history booked on that account.
+     *
+     * @return list<Stay>
      */
-    private function scheduleFor(Asset $asset, int $fiscalYear, CalendarDate $yearStart, CalendarDate $yearEnd): array
+    private function staysOf(Asset $asset): array
     {
+        $transfers = $asset->transfers();
+        $stays = [];
+        foreach ([...$transfers, null] as $position => $next) {
+            $previous = $transfers[$position - 1] ?? null;
+            $stays[] = [
+                'asset' => $asset,
+                'position' => $position,
+                'account' => $next['from'] ?? $asset->assetAccount,
+                'from' => $previous['date'] ?? $asset->acquiredOn,
+                'until' => $next['date'] ?? ($this->leavesAccountOn)($asset),
+                'endsWithTransfer' => $next !== null,
+                'firstDepreciation' => $previous['depreciationsBefore'] ?? 0,
+                'endOfDepreciations' => $next['depreciationsBefore'] ?? PHP_INT_MAX,
+            ];
+        }
+
+        return $stays;
+    }
+
+    /**
+     * @param Stay $stay
+     *
+     * @return array<string, Money>
+     */
+    private function scheduleFor(array $stay, CalendarDate $yearStart, CalendarDate $yearEnd): array
+    {
+        $asset = $stay['asset'];
         $zero = Money::zero($this->baseCurrency);
-        $acquiredInYear = !$asset->acquiredOn->isBefore($yearStart);
-        $disposedOn = $asset->disposedOn();
-        $disposedInYear = $disposedOn !== null && !$disposedOn->isAfter($yearEnd);
+        $cost = $asset->acquisitionCost;
+        $heldAtStart = $stay['from']->isBefore($yearStart);
+        $arrivedByTransfer = !$heldAtStart && $stay['position'] > 0;
+        $left = $stay['until'] !== null && !$stay['until']->isAfter($yearEnd);
 
-        $openingCost = $acquiredInYear ? $zero : $asset->acquisitionCost;
-        $additions = $acquiredInYear ? $asset->acquisitionCost : $zero;
-        $disposals = $disposedInYear ? $asset->acquisitionCost : $zero;
-        $closingCost = $openingCost->add($additions)->subtract($disposals);
-
-        $openingDepreciation = $acquiredInYear
-            ? $zero
-            : $asset->accumulatedDepreciationAt($this->dayBefore($yearStart));
-
+        $openingDepreciation = $heldAtStart ? $asset->accumulatedDepreciationAt($this->dayBefore($yearStart)) : $zero;
+        $arrivedDepreciation = $zero;
         $depreciationOfYear = $zero;
         $writeUpsOfYear = $zero;
-        foreach ($asset->depreciationsForPersistence() as $booking) {
-            $date = CalendarDate::of(is_string($booking['date'] ?? null) ? $booking['date'] : '1970-01-01');
-            if ($date->isBefore($yearStart) || $date->isAfter($yearEnd)) {
-                continue;
+        foreach ($asset->depreciationsForPersistence() as $index => $booking) {
+            if ($index >= $stay['endOfDepreciations']) {
+                break;
             }
 
             /** @var array<string, mixed> $amountData */
             $amountData = is_array($booking['amount'] ?? null) ? $booking['amount'] : [];
             $amount = Money::of(is_string($amountData['amount'] ?? null) ? $amountData['amount'] : '0', $this->baseCurrency);
+            if ($index < $stay['firstDepreciation']) {
+                $arrivedDepreciation = $arrivedByTransfer ? $arrivedDepreciation->add($amount) : $zero;
+                continue;
+            }
+
+            $date = CalendarDate::of(is_string($booking['date'] ?? null) ? $booking['date'] : '1970-01-01');
+            if ($date->isBefore($yearStart) || $date->isAfter($yearEnd)) {
+                continue;
+            }
 
             if (($booking['kind'] ?? null) === 'writeUp') {
                 // A write-up is stored as a negative depreciation so every existing reader picks it
@@ -185,30 +229,32 @@ final readonly class AssetScheduleProjection
             $depreciationOfYear = $depreciationOfYear->add($amount);
         }
 
-        $depreciationOnDisposals = $disposedInYear
-            ? $openingDepreciation->add($depreciationOfYear)->subtract($writeUpsOfYear)
-            : $zero;
+        // Whatever leaves the account takes all of its accumulated depreciation with it.
+        $accumulated = $openingDepreciation->add($arrivedDepreciation)->add($depreciationOfYear)->subtract($writeUpsOfYear);
+        $disposed = $left && !$stay['endsWithTransfer'];
+        $movedOn = $left && $stay['endsWithTransfer'];
 
-        $closingDepreciation = $openingDepreciation
-            ->add($depreciationOfYear)
-            ->subtract($writeUpsOfYear)
-            ->subtract($depreciationOnDisposals);
+        $openingCost = $heldAtStart ? $cost : $zero;
+        $additions = $heldAtStart || $arrivedByTransfer ? $zero : $cost;
+        $disposals = $disposed ? $cost : $zero;
+        $transfers = ($arrivedByTransfer ? $cost : $zero)->subtract($movedOn ? $cost : $zero);
+        $closingCost = $openingCost->add($additions)->subtract($disposals)->add($transfers);
+        $closingDepreciation = $left ? $zero : $accumulated;
 
         return [
-            'openingCost' => $openingCost->amountAsString(),
-            'additions' => $additions->amountAsString(),
-            'disposals' => $disposals->amountAsString(),
-            // Structurally zero: see the class comment. The column is here so the schedule is
-            // complete in shape, not because a transfer could occur and did not.
-            'transfers' => $zero->amountAsString(),
-            'closingCost' => $closingCost->amountAsString(),
-            'openingDepreciation' => $openingDepreciation->amountAsString(),
-            'depreciationOfYear' => $depreciationOfYear->amountAsString(),
-            'writeUpsOfYear' => $writeUpsOfYear->amountAsString(),
-            'depreciationOnDisposals' => $depreciationOnDisposals->amountAsString(),
-            'closingDepreciation' => $closingDepreciation->amountAsString(),
-            'openingBookValue' => $openingCost->subtract($openingDepreciation)->amountAsString(),
-            'closingBookValue' => $closingCost->subtract($closingDepreciation)->amountAsString(),
+            'openingCost' => $openingCost,
+            'additions' => $additions,
+            'disposals' => $disposals,
+            'transfers' => $transfers,
+            'closingCost' => $closingCost,
+            'openingDepreciation' => $openingDepreciation,
+            'depreciationOfYear' => $depreciationOfYear,
+            'writeUpsOfYear' => $writeUpsOfYear,
+            'depreciationOnDisposals' => $disposed ? $accumulated : $zero,
+            'depreciationOnTransfers' => $arrivedDepreciation->subtract($movedOn ? $accumulated : $zero),
+            'closingDepreciation' => $closingDepreciation,
+            'openingBookValue' => $openingCost->subtract($openingDepreciation),
+            'closingBookValue' => $closingCost->subtract($closingDepreciation),
         ];
     }
 

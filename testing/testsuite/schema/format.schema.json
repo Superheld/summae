@@ -1806,6 +1806,46 @@
             },
             "additionalProperties": false
           }
+        },
+        "transfers": {
+          "type": "array",
+          "description": "Seit 0.11: Umgliederungen auf ein anderes Anlagekonto (F-CORE-058). Fehlt bei \u00e4lteren Best\u00e4nden; das Gut steht dann, wo es zugegangen ist.",
+          "items": {
+            "type": "object",
+            "required": [
+              "date",
+              "from",
+              "to",
+              "entryId",
+              "depreciationsBefore"
+            ],
+            "properties": {
+              "date": {
+                "$ref": "#/$defs/date"
+              },
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "entryId": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "depreciationsBefore": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false,

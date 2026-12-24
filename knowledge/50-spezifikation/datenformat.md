@@ -639,6 +639,11 @@ Schätzungsänderung.
 Steuer in den Meldezeitraum der stornierten Buchung gehört. Fehlt das Feld, gilt wie bisher das
 Datum der Stornobuchung. Gespeichert in der neuen Spalte `tax_period` von `summae_journal_entries`.
 
+**`assetState.transfers`** (optional): Umgliederungen auf ein anderes Anlagekonto (F-CORE-058), je mit
+`date`, `from`, `to`, `entryId` (`null`, wenn kein Buchwert mehr zu buchen war) und
+`depreciationsBefore`: so viele Abschreibungen lagen davor und stehen damit noch auf dem alten Konto.
+`asset.assetAccount` ist das heutige Konto. Fehlt das Feld, steht das Gut, wo es zugegangen ist.
+
 **Migration.** Keine nötig; die Spalte legt der Schema-Installer an. Ein vor 0.11 gespeichertes Schema kann den `actor` noch tragen und
 validiert dann nicht gegen `tenantConfiguration`; er wird beim Lesen verworfen und mit dem nächsten
 Schreiben des Schemas nicht mehr abgelegt. Bewegungen, die als `remeasured` gespeichert sind, bleiben

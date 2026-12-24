@@ -1,3 +1,4 @@
+import { FiscalCalendar } from '../ledger/fiscal-calendar.js';
 import { DomainError } from '../domain-error.js';
 import { CurrencyMismatch, InvalidValue } from '../substrate/errors.js';
 import { Money } from '../substrate/money.js';
@@ -148,6 +149,8 @@ export class TenantOperations {
         return this.tenant.assetService.writeDownAsset(input);
       case 'writeUpAsset':
         return this.tenant.assetService.writeUpAsset(input);
+      case 'reclassifyAsset':
+        return this.tenant.assetService.reclassifyAsset(input);
       case 'runDepreciation':
         return this.tenant.assetService.runDepreciation(input);
       case 'valuateInventory':
@@ -285,7 +288,9 @@ export class TenantOperations {
       case 'assetRegister':
         return new AssetRegisterProjection(tenant.assets).compute(params);
       case 'assetSchedule':
-        return new AssetScheduleProjection(tenant.baseCurrency, tenant.assets).compute(params);
+        return new AssetScheduleProjection(tenant.baseCurrency, tenant.assets, new FiscalCalendar(tenant.fiscalYears), (asset) =>
+          tenant.assetService.leavesAccountOn(asset),
+        ).compute(params);
       case 'costAllocationSheet':
         return tenant.costing.costAllocationSheet(params);
       case 'overheadRates':

@@ -22,6 +22,15 @@ final class Asset implements \JsonSerializable
     private array $depreciations = [];
 
     /**
+     * From one asset account to another (F-CORE-058). `entryId` is null when nothing was left to move: a
+     * fully depreciated asset has no carrying amount to post. `depreciationsBefore` says how many
+     * depreciations came before it; those were booked on the old account, the rest on the new one.
+     *
+     * @var list<array{date: CalendarDate, from: AccountNumber, to: AccountNumber, entryId: ?Uuid, depreciationsBefore: int}>
+     */
+    private array $transfers = [];
+
+    /**
      * True once an unplanned write-down has rewritten the remaining plan. From then on the schedule
      * IS the plan and may not be re-derived from the acquisition cost — the whole point of the
      * write-down is that the cost is no longer the basis.
@@ -56,7 +65,8 @@ final class Asset implements \JsonSerializable
         public readonly Uuid $id,
         public readonly string $name,
         public readonly string $assetClass,
-        public readonly AccountNumber $assetAccount,
+        /** Where the asset is now. Changes with `transferTo` and nothing else. */
+        public AccountNumber $assetAccount,
         public readonly Money $acquisitionCost,
         public readonly CalendarDate $acquiredOn,
         public readonly AssetRoute $route,
@@ -124,6 +134,78 @@ final class Asset implements \JsonSerializable
         // The shadow plan starts as the plan. It only diverges when a write-down rebases the live
         // one, which is exactly when the write-up ceiling starts to need it.
         $this->originalSchedule = $monthlySchedule;
+    }
+
+    public function assetAccountAt(?CalendarDate $asOf): AccountNumber
+    {
+        foreach ($this->transfers as $transfer) {
+            if ($asOf !== null && $transfer['date']->isAfter($asOf)) {
+                return $transfer['from'];
+            }
+        }
+
+        return $this->assetAccount;
+    }
+
+    /** @return list<array{date: CalendarDate, from: AccountNumber, to: AccountNumber, entryId: ?Uuid, depreciationsBefore: int}> */
+    public function transfers(): array
+    {
+        return $this->transfers;
+    }
+
+    /** The last day anything was booked about this asset. */
+    public function lastMovementOn(): CalendarDate
+    {
+        $last = $this->acquiredOn;
+        foreach ([...$this->depreciations, ...$this->transfers] as $movement) {
+            if ($movement['date']->isAfter($last)) {
+                $last = $movement['date'];
+            }
+        }
+
+        return $last;
+    }
+
+    public function transferTo(AccountNumber $account, CalendarDate $date, ?Uuid $entryId): void
+    {
+        $this->transfers[] = [
+            'date' => $date,
+            'from' => $this->assetAccount,
+            'to' => $account,
+            'entryId' => $entryId,
+            'depreciationsBefore' => count($this->depreciations),
+        ];
+        $this->assetAccount = $account;
+    }
+
+    /**
+     * What was moved to another account was the carrying amount of that day. A booking dated before it
+     * would change that amount afterwards and hit an account the asset had not reached yet.
+     */
+    public function assertNotTransferredAfter(CalendarDate $date): void
+    {
+        $last = $this->transfers[count($this->transfers) - 1] ?? null;
+        if ($last !== null && $last['date']->isAfter($date)) {
+            throw new DomainError('E_INPUT_INVALID', sprintf(
+                'asset %s moved to account %s on %s, so nothing can be booked about it on %s',
+                $this->id->value,
+                $last['to']->value,
+                $last['date']->iso,
+                $date->iso,
+            ), ['assetId' => $this->id->value, 'reclassifiedOn' => $last['date']->iso, 'date' => $date->iso]);
+        }
+    }
+
+    /** @return list<array{date: string, from: string, to: string, entryId: ?string, depreciationsBefore: int}> */
+    public function transfersForPersistence(): array
+    {
+        return array_map(static fn (array $transfer): array => [
+            'date' => $transfer['date']->iso,
+            'from' => $transfer['from']->value,
+            'to' => $transfer['to']->value,
+            'entryId' => $transfer['entryId']?->value,
+            'depreciationsBefore' => $transfer['depreciationsBefore'],
+        ], $this->transfers);
     }
 
     /**
@@ -327,6 +409,7 @@ final class Asset implements \JsonSerializable
      * @param list<Money> $monthlySchedule
      * @param list<Money>|null $originalSchedule
      * @param list<array{planMonth: int, date: CalendarDate, amount: Money, entryId: Uuid}> $depreciations
+     * @param list<array{date: CalendarDate, from: AccountNumber, to: AccountNumber, entryId: ?Uuid, depreciationsBefore: int}> $transfers
      */
     public static function restore(
         Uuid $id,
@@ -354,9 +437,11 @@ final class Asset implements \JsonSerializable
         // rather than a fallback: such an asset either has no write-down (so the shadow IS the live
         // plan) or one booked before a write-up was possible at all.
         ?array $originalSchedule = null,
+        array $transfers = [],
     ): self {
         $asset = new self($id, $name, $assetClass, $assetAccount, $acquisitionCost, $acquiredOn, $route, $usefulLifeMonths, $monthlySchedule, $voucherId, $dimensions, $depreciationStart, $depreciationMethod, $specialDepreciationBudget, $specialDepreciationWindowEnd, $totalUnits);
         $asset->reportedUnits = $reportedUnits;
+        $asset->transfers = $transfers;
         // A booking written before write-downs existed is a planned one — that is what it was.
         $asset->depreciations = array_map(
             static fn (array $booking): array => $booking + ['kind' => 'planned'],

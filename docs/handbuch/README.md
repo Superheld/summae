@@ -2027,6 +2027,23 @@ a charge against the same asset. On the income side the only nearby account is *
 and a write-up is not one: booking it there would file the figure under a heading that says
 something untrue about it.
 
+#### reclassifyAsset
+
+Move an asset to another asset account: a building you bought to let and now use yourself, or a machine
+filed in the wrong place. `assetId` (yes), `assetAccount` (yes, an existing account of type `asset`),
+`date` (yes), `text` (no), `voucherId` (no), `actor` (no). Output:
+`{ assetId, entryId, from, to, acquisitionCost, accumulatedDepreciation, bookValue }`.
+
+It posts the book value from the old account to the new one. It is neither a sale nor a purchase: cost,
+method and remaining life stay, and the next depreciation is booked on the new account. Do not post this
+by hand. The balance would move and the register would go on depreciating the old account.
+
+- Nothing can be booked about the asset before that date afterwards, and the date cannot lie before the
+  last booking about it (`E_INPUT_INVALID`). Run the depreciation first, then move it.
+- Only for capitalised assets. A pooled one belongs to its pool, an expensed one is on no asset account.
+- `entryId` is `null` when the asset is fully depreciated: there is no book value left to post.
+- `assetSchedule` shows it under `transfers` and `depreciationOnTransfers`.
+
 #### runDepreciation
 
 Depreciation run, idempotent. `fiscalYear` (yes); with `period` a monthly run,
@@ -2760,12 +2777,12 @@ are your application's data. summae answers what the components add up to and wh
 `fiscalYear` (yes). Output: `fiscalYear`, `assets[]` (one row per asset), `byAccount[]` (the same
 figures per asset account) and `totals`.
 
-Each row carries the twelve figures a statutory schedule wants:
+Each row carries the thirteen figures a statutory schedule wants:
 
 | | |
 |---|---|
 | `openingCost` · `additions` · `disposals` · `transfers` · `closingCost` | the cost side of the year |
-| `openingDepreciation` · `depreciationOfYear` · `writeUpsOfYear` · `depreciationOnDisposals` · `closingDepreciation` | what has been written off it |
+| `openingDepreciation` · `depreciationOfYear` · `writeUpsOfYear` · `depreciationOnDisposals` · `depreciationOnTransfers` · `closingDepreciation` | what has been written off it |
 | `openingBookValue` · `closingBookValue` | what is left, at both ends |
 
 **This is not `assetRegister` with different words.** The register reports the *stock* — cost,
@@ -2781,13 +2798,18 @@ Three things to read carefully:
 - **A write-up is reported positive, under its own name.** Internally it is stored as a negative
   depreciation so every other reader picks it up without a special case; a schedule that showed it
   as "less depreciation" would hide a legally distinct event.
-- **`transfers` is always `0.00`, and that is a statement rather than an omission.** summae has no
-  operation that moves an asset between positions, so the column is *structurally* zero. It is here
-  because a schedule missing it would be incomplete for whoever files it — not because a transfer
-  could have happened and did not.
+- **An asset that moved to another account has a row on each** (`reclassifyAsset`). It leaves the one and
+  arrives on the other under `transfers` and `depreciationOnTransfers`; over all accounts both are zero.
 
-Assets acquired after the year, or disposed before it, are left out entirely rather than shown as a
-row of zeros a reader has to discount.
+`openingBookValue` and `closingBookValue` are the balances of the asset accounts, and that decides what is
+in it:
+
+- An asset expensed at once was never on an asset account and is not listed.
+- A pooled asset that was sold stays until the pool's term ends, if the pack does not reduce the pool on a
+  sale. The German one does not.
+- Assets acquired after the year, or gone before it, are left out.
+
+The year is the fiscal year, also where that is not the calendar year.
 
 ### deferralRegister — what is deferred, over what, and how far it has run
 

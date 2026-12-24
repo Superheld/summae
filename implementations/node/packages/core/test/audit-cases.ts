@@ -581,6 +581,17 @@ export const AUDITED: readonly Case[] = [
     },
   },
   {
+    op: 'reclassifyAsset',
+    objectType: 'asset',
+    action: 'reclassified',
+    run: (ops) => {
+      const { voucherId } = seed(ops);
+      const assetId = acquire(ops, voucherId);
+      ops.execute('createAccount', { number: '0499', name: 'Andere Anlagen', type: 'asset' });
+      ops.execute('reclassifyAsset', { assetId, assetAccount: '0499', date: '2026-06-30' });
+    },
+  },
+  {
     op: 'bookSpecialDepreciation',
     objectType: 'asset',
     action: 'specialDepreciationBooked',

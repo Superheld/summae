@@ -39,6 +39,22 @@ versioning per SemVer (0.x: minor may break).
 - `systemDescription` lists operations and reports in alphabetical order. The two implementations had
   different ones.
 
+### Moving an asset to another account
+
+- **`reclassifyAsset`** moves the book value and lets the depreciation run on. `assetSchedule` shows it under
+  `transfers` and the new `depreciationOnTransfers`.
+
+### Assets when the fiscal year is not the calendar year (IMPL-082)
+
+**Check your depreciation if your fiscal year does not start in January.** A run made before the next fiscal
+year was set up could depreciate 18 months instead of 12. Usage and special depreciation were dated 31
+December, which may lie outside the year.
+
+- **Pack `de`: a pool (GWG-Sammelposten) formed in a short fiscal year** got less than a fifth in that year.
+  If the year is still open, call `runDepreciation` for it again; it books the difference.
+- `assetSchedule` now covers the fiscal year instead of January to December. It leaves out assets expensed at
+  once and keeps sold items of a pool that is not reduced, so it matches the balances of the asset accounts.
+
 ### AI assistants can read the books
 
 **`@superheld/summae-mcp`**, a new Node package: an MCP server over stdio for CLI workspaces. Eleven common

@@ -51,6 +51,7 @@ final readonly class AssetRegisterProjection
                 $row['status'] = 'active';
                 $row['disposedOn'] = null;
             }
+            $row['assetAccount'] = $asset->assetAccountAt($asOf)->value;
             $row['accumulatedDepreciation'] = $asset->accumulatedDepreciationAt($asOf)->jsonSerialize();
             $row['bookValue'] = $asset->bookValueAt($asOf)->jsonSerialize();
 

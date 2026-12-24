@@ -1,8 +1,9 @@
 import { DomainError, rejectedValue } from '../../../domain-error.js';
 import type { AuditWriter } from '../../../ledger/audit-writer.js';
+import { FiscalCalendar } from '../../../ledger/fiscal-calendar.js';
 import type { Ledger } from '../../../ledger/ledger.js';
 import { Voucher } from '../../../records/voucher.js';
-import type { AssetRepository, FiscalYearRepository, VoucherRepository } from '../../../port.js';
+import type { AccountRepository, AssetRepository, FiscalYearRepository, VoucherRepository } from '../../../port.js';
 import { AccountNumber } from '../../../substrate/account-number.js';
 import { CalendarDate } from '../../../substrate/calendar-date.js';
 import type { Currency } from '../../../substrate/currency.js';
@@ -38,12 +39,14 @@ interface Threshold {
  */
 export class AssetService {
   private ruleModule: Record<string, unknown> = {};
+  private readonly calendar: FiscalCalendar;
 
   constructor(
     private readonly baseCurrency: Currency,
     private readonly assets: AssetRepository,
     private readonly fiscalYears: FiscalYearRepository,
     private readonly vouchers: VoucherRepository,
+    private readonly accounts: AccountRepository,
     private readonly ledger: Ledger,
     private readonly ids: IdGenerator,
     // An asset run posts through the ledger, so `journalEntry/created` records exist — but
@@ -52,7 +55,9 @@ export class AssetService {
     // tenant, like the configuration singletons.
     private readonly tenantId: Uuid | null = null,
     private readonly audit: AuditWriter | null = null,
-  ) {}
+  ) {
+    this.calendar = new FiscalCalendar(fiscalYears);
+  }
 
   private trace(
     input: Record<string, unknown>,
@@ -212,6 +217,7 @@ export class AssetService {
     asset.assertActive();
 
     const disposedOn = CalendarDate.of(asString(input.disposedOn) ?? '');
+    asset.assertNotTransferredAfter(disposedOn);
     asset.dispose(disposedOn);
     this.assets.save(asset);
 
@@ -237,7 +243,7 @@ export class AssetService {
     const lines = this.disposalLines(asset, carrying, proceeds, bankAccount, asString(input.proceedsAccount));
 
     if (lines.length > 0) {
-      this.postMachineEntry(disposedOn, voucherId, `Asset disposal ${asset.name}`, this.withDimensions(asset, lines));
+      this.postAbout(asset, disposedOn, voucherId, `Asset disposal ${asset.name}`, lines);
     }
 
     this.trace(input, 'asset', asset.id, 'disposed', {
@@ -315,21 +321,22 @@ export class AssetService {
       );
     }
 
-    const date = CalendarDate.of(`${String(fiscalYear).padStart(4, '0')}-12-31`);
+    const date = this.calendar.endOf(fiscalYear);
 
     const voucherId =
       typeof input.voucherId === 'string' && input.voucherId !== ''
         ? this.requireVoucherId(input.voucherId)
         : this.usageVoucher(asset, fiscalYear);
 
-    const entry = this.postMachineEntry(
+    const entry = this.postAbout(
+      asset,
       date,
       voucherId,
       `Output depreciation ${asset.name} ${fiscalYear} (${units} units)`,
-      this.withDimensions(asset, [
+      [
         { account: this.depreciationExpenseAccount(), side: 'debit', money: amount.toJSON() },
         { account: asset.assetAccount.value, side: 'credit', money: amount.toJSON() },
-      ]),
+      ],
     );
 
     const before = asset.reportedUnits();
@@ -359,7 +366,7 @@ export class AssetService {
     const voucher = new Voucher({
       id: this.ids.next(),
       voucherNumber: `LAFA-${fiscalYear}-${asset.id.value.slice(-6)}`,
-      voucherDate: CalendarDate.of(`${String(fiscalYear).padStart(4, '0')}-12-31`),
+      voucherDate: this.calendar.endOf(fiscalYear),
       kind: 'internal',
     });
     this.vouchers.add(voucher);
@@ -415,21 +422,22 @@ export class AssetService {
       );
     }
 
-    const date = CalendarDate.of(`${String(fiscalYear).padStart(4, '0')}-12-31`);
+    const date = this.calendar.endOf(fiscalYear);
 
     const voucherId =
       typeof input.voucherId === 'string' && input.voucherId !== ''
         ? this.requireVoucherId(input.voucherId)
         : this.specialDepreciationVoucher(asset, fiscalYear);
 
-    const entry = this.postMachineEntry(
+    const entry = this.postAbout(
+      asset,
       date,
       voucherId,
       `Special depreciation ${asset.name} ${fiscalYear}`,
-      this.withDimensions(asset, [
+      [
         { account: this.depreciationExpenseAccount(), side: 'debit', money: amount.toJSON() },
         { account: asset.assetAccount.value, side: 'credit', money: amount.toJSON() },
-      ]),
+      ],
     );
 
     asset.recordSpecialDepreciation(date, amount, entry);
@@ -455,7 +463,7 @@ export class AssetService {
     const voucher = new Voucher({
       id: this.ids.next(),
       voucherNumber: `SAFA-${fiscalYear}-${asset.id.value.slice(-6)}`,
-      voucherDate: CalendarDate.of(`${String(fiscalYear).padStart(4, '0')}-12-31`),
+      voucherDate: this.calendar.endOf(fiscalYear),
       kind: 'internal',
     });
     this.vouchers.add(voucher);
@@ -484,7 +492,7 @@ export class AssetService {
       const rest = String(Math.round((100 - Number(rate)) * 10000) / 10000);
       const budget = cost.allocate(rate, rest)[0]!;
 
-      return [budget, acquiredOn.year() + years - 1];
+      return [budget, this.calendar.yearOf(acquiredOn) + years - 1];
     }
 
     throw new DomainError(
@@ -551,14 +559,15 @@ export class AssetService {
         ? this.requireVoucherId(input.voucherId)
         : this.writeDownVoucher(asset, date);
 
-    const entry = this.postMachineEntry(
+    const entry = this.postAbout(
+      asset,
       date,
       voucherId,
       `Write-down ${asset.name}: ${reason}`,
-      this.withDimensions(asset, [
+      [
         { account: this.impairmentExpenseAccount(), side: 'debit', money: amount.toJSON() },
         { account: asset.assetAccount.value, side: 'credit', money: amount.toJSON() },
-      ]),
+      ],
     );
 
     asset.recordWriteDown(date, amount, entry, openPlanMonths);
@@ -656,14 +665,15 @@ export class AssetService {
         ? this.requireVoucherId(input.voucherId)
         : this.writeUpVoucher(asset, date);
 
-    const entry = this.postMachineEntry(
+    const entry = this.postAbout(
+      asset,
       date,
       voucherId,
       `Write-up ${asset.name}: ${reason}`,
-      this.withDimensions(asset, [
+      [
         { account: asset.assetAccount.value, side: 'debit', money: amount.toJSON() },
         { account: this.writeUpIncomeAccount(), side: 'credit', money: amount.toJSON() },
-      ]),
+      ],
     );
 
     asset.recordWriteUp(date, amount, entry, openPlanMonths);
@@ -721,6 +731,104 @@ export class AssetService {
     });
     this.vouchers.add(voucher);
     return voucher.id;
+  }
+
+  /**
+   * Moves an asset to another asset account at its carrying amount (F-CORE-058): a building bought to be
+   * let that the business now uses itself, a machine that was filed in the wrong place.
+   *
+   * It is neither a disposal nor an acquisition. Nothing is gained or lost, the plan runs on, and the
+   * movement schedule shows it in columns of its own. Doing it by hand moves the balance and leaves the
+   * register behind, which goes on depreciating the old account.
+   */
+  reclassifyAsset(input: Record<string, unknown>): Record<string, unknown> {
+    const asset = this.requireAsset(input.assetId);
+    asset.assertActive();
+
+    // An expensed asset is on no asset account; a pooled one shares its account with the pool it
+    // belongs to and cannot leave it alone.
+    if (asset.route !== 'capitalize') {
+      throw new DomainError(
+        'E_INPUT_INVALID',
+        `reclassifyAsset: applies to a capitalised asset, not to route "${asset.route}"`,
+        { assetId: asset.id.value, route: asset.route },
+      );
+    }
+
+    const from = asset.assetAccount;
+    const to = AccountNumber.of(asString(input.assetAccount) ?? '');
+    const account = this.accounts.byNumber(to);
+    if (account === null) {
+      throw new DomainError('E_ACCOUNT_UNKNOWN', `account ${to.value} does not exist`, { account: to.value });
+    }
+    if (account.type !== 'asset' || to.equals(from)) {
+      throw new DomainError(
+        'E_INPUT_INVALID',
+        `reclassifyAsset: "assetAccount" must be another asset account, ${to.value} is ${to.equals(from) ? 'the one it is on' : `of type "${account.type}"`}`,
+        { assetAccount: to.value },
+      );
+    }
+
+    const date = CalendarDate.of(asString(input.date) ?? '');
+    const last = asset.lastMovementOn();
+    if (date.isBefore(last)) {
+      throw new DomainError(
+        'E_INPUT_INVALID',
+        `reclassifyAsset: something was booked about asset ${asset.id.value} on ${last.iso} already, so its carrying amount on ${date.iso} can no longer be moved`,
+        { assetId: asset.id.value, date: date.iso, lastMovementOn: last.iso },
+      );
+    }
+
+    const bookValue = asset.bookValueAt(null);
+    const voucherId = asString(input.voucherId);
+    const entryId = bookValue.isZero()
+      ? null
+      : this.postAbout(
+          asset,
+          date,
+          voucherId === null ? this.reclassificationVoucher(asset, date) : this.requireVoucherId(voucherId),
+          asString(input.text) ?? `Reclassification ${asset.name}`,
+          [
+            { account: to.value, side: 'debit', money: bookValue.toJSON() },
+            { account: from.value, side: 'credit', money: bookValue.toJSON() },
+          ],
+        );
+
+    asset.transferTo(to, date, entryId);
+    this.assets.save(asset);
+    this.trace(input, 'asset', asset.id, 'reclassified', { assetAccount: { from: from.value, to: to.value } });
+
+    return {
+      assetId: asset.id.value,
+      entryId: entryId?.value ?? null,
+      from: from.value,
+      to: to.value,
+      acquisitionCost: asset.acquisitionCost.amountAsString(),
+      accumulatedDepreciation: asset.accumulatedDepreciationAt(null).amountAsString(),
+      bookValue: bookValue.amountAsString(),
+    };
+  }
+
+  private reclassificationVoucher(asset: Asset, date: CalendarDate): Uuid {
+    const voucher = new Voucher({
+      id: this.ids.next(),
+      voucherNumber: `UMB-${date.iso.replaceAll('-', '')}-${asset.id.value.slice(-6)}`,
+      voucherDate: date,
+      kind: 'internal',
+    });
+    this.vouchers.add(voucher);
+    return voucher.id;
+  }
+
+  /**
+   * The day an asset leaves its account, or null. For a pooled one that its pack keeps in the pool after
+   * a sale, that is the end of the pool's term, not the day of the sale.
+   */
+  leavesAccountOn(asset: Asset): CalendarDate | null {
+    const disposedOn = asset.disposedOnDate();
+    if (disposedOn === null || !this.staysInPool(asset)) return disposedOn;
+    const termEnds = this.calendar.endOf(this.planMonthYear(asset, asset.monthlySchedule.length));
+    return termEnds.isAfter(disposedOn) ? termEnds : disposedOn;
   }
 
   private rebaseAfterSpecialWindow(asset: Asset, fiscalYear: number): void {
@@ -809,14 +917,15 @@ export class AssetService {
 
       const bookingDate = this.bookingDate(asset, fiscalYear, period, months);
       const periodLabel = period === null ? '' : `/${String(period).padStart(2, '0')}`;
-      const entry = this.postMachineEntry(
+      const entry = this.postAbout(
+        asset,
         bookingDate,
         this.depreciationVoucher(asset, fiscalYear, period),
         `Depreciation ${asset.name} ${fiscalYear}${periodLabel}`,
-        this.withDimensions(asset, [
+        [
           { account: this.depreciationExpenseAccount(), side: 'debit', money: amount.toJSON() },
           { account: asset.assetAccount.value, side: 'credit', money: amount.toJSON() },
-        ]),
+        ],
       );
 
       const monthAmounts = months.length === 1 ? [amount] : this.monthAmounts(asset, months, amount);
@@ -931,6 +1040,19 @@ export class AssetService {
     }
     const periodEntity = year.period(period);
     const life = asset.monthlySchedule.length;
+
+    if (this.isDissolvedByFiscalYear(asset)) {
+      // One part of the pool per fiscal year. A year with fewer periods than plan months takes the rest
+      // in its last one.
+      const first = (fiscalYear - this.calendar.yearOf(asset.acquiredOn)) * 12 + period;
+      if (first < 1 || first > life) return [[], zero, false];
+      const isLast = period === year.periods().length;
+      const due = Array.from({ length: isLast ? 12 - ((first - 1) % 12) : 1 }, (_, index) => first + index);
+      const open = due.filter((planMonth) => !asset.isMonthBooked(planMonth));
+      const amount = open.reduce((sum, planMonth) => sum.add(asset.monthlySchedule[planMonth - 1]!), zero);
+      return [open, amount, open.length === 0];
+    }
+
     for (let planMonth = 1; planMonth <= life; planMonth++) {
       const date = asset.planMonthDate(planMonth);
       if (!periodEntity.contains(date)) continue;
@@ -981,6 +1103,12 @@ export class AssetService {
     return lines.map((line) => ({ ...line, dimensions: asset.dimensions.map((d) => ({ ...d })) }));
   }
 
+  /** An entry about an asset's carrying amount. */
+  private postAbout(asset: Asset, date: CalendarDate, voucherId: Uuid, text: string, lines: Array<Record<string, unknown>>): Uuid {
+    asset.assertNotTransferredAfter(date);
+    return this.postMachineEntry(date, voucherId, text, this.withDimensions(asset, lines));
+  }
+
   private postMachineEntry(
     date: CalendarDate,
     voucherId: Uuid,
@@ -998,7 +1126,7 @@ export class AssetService {
     const voucher = new Voucher({
       id: this.ids.next(),
       voucherNumber: `AFA-${fiscalYear}${periodLabel}-${asset.id.value.slice(-6)}`,
-      voucherDate: CalendarDate.of(`${String(fiscalYear).padStart(4, '0')}-12-31`),
+      voucherDate: this.calendar.endOf(fiscalYear),
       kind: 'internal',
     });
     this.vouchers.add(voucher);
@@ -1162,17 +1290,21 @@ export class AssetService {
    * following fiscal year were pulled into this one. Which months belong to a fiscal year is what a
    * fiscal year is; reading it off the calendar was simply wrong.
    *
-   * Falls back to the calendar year for a month beyond every fiscal year that has been set up. That is
-   * not a second opinion about the boundary — it keeps the weighting COMPLETE. The yearly amount comes
-   * from allocating the cost across all buckets by month count, so dropping the months that reach past
-   * the last configured year would push their share into the years that remain and write the asset off
-   * too fast. With calendar-year fiscal years the fallback is identical to the answer above; with
-   * deviating ones it is the old behaviour, and it corrects itself as soon as the year is created. The
-   * honest limit: set up the fiscal years an asset runs through.
+   * A month beyond every fiscal year that has been set up has one as well (`FiscalCalendar`). Leaving it
+   * out would push its share into the years that remain; filing it under its calendar year put half of
+   * the next year into this one wherever the two differ (IMPL-082).
    */
   private planMonthYear(asset: Asset, planMonth: number): number {
-    const date = asset.planMonthDate(planMonth);
-    return this.fiscalYears.forDate(date)?.year ?? date.year();
+    // A pool is dissolved in equal parts per fiscal year, however short one is, so its twelve plan months
+    // belong to one year each time (IMPL-082).
+    if (this.isDissolvedByFiscalYear(asset)) {
+      return this.calendar.yearOf(asset.acquiredOn) + Math.floor((planMonth - 1) / 12);
+    }
+    return this.calendar.yearOf(asset.planMonthDate(planMonth));
+  }
+
+  private isDissolvedByFiscalYear(asset: Asset): boolean {
+    return asset.route === 'pool' && this.applicableThreshold(asset.acquiredOn)?.poolProRataInFirstYear === false;
   }
 
   /**
@@ -1390,14 +1522,15 @@ export class AssetService {
     for (const planMonth of due) amount = amount.add(asset.monthlySchedule[planMonth - 1]!);
     if (amount.isZero()) return;
 
-    const entry = this.postMachineEntry(
+    const entry = this.postAbout(
+      asset,
       disposedOn,
       voucherId,
       `Depreciation up to disposal ${asset.name}`,
-      this.withDimensions(asset, [
+      [
         { account: this.depreciationExpenseAccount(), side: 'debit', money: amount.toJSON() },
         { account: asset.assetAccount.value, side: 'credit', money: amount.toJSON() },
-      ]),
+      ],
     );
 
     const amounts = this.monthAmounts(asset, due, amount);

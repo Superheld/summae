@@ -981,6 +981,7 @@ export class DatabaseAssetRepository implements AssetRepository {
       disposedOn: asset.toJSON().disposedOn,
       accumulated: asset.accumulatedDepreciationAt(null).toJSON(),
       depreciations: asset.depreciationsForPersistence(),
+      transfers: asset.transfersForPersistence(),
     };
   }
 
@@ -1036,6 +1037,14 @@ export class DatabaseAssetRepository implements AssetRepository {
       typeof data.totalUnits === 'number' ? data.totalUnits : null,
       typeof data.reportedUnits === 'number' ? data.reportedUnits : 0,
       originalSchedule,
+      // Absent before format 0.11: such an asset is where it was acquired.
+      (Array.isArray(state.transfers) ? state.transfers : []).filter(H.isRecord).map((transfer) => ({
+        date: H.requireDate(transfer.date, 'transfer date'),
+        from: AccountNumber.of(str(transfer, 'from')),
+        to: AccountNumber.of(str(transfer, 'to')),
+        entryId: typeof transfer.entryId === 'string' ? Uuid.fromString(transfer.entryId) : null,
+        depreciationsBefore: int(transfer, 'depreciationsBefore'),
+      })),
     );
   }
 

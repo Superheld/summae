@@ -13,6 +13,17 @@ interface Depreciation {
   kind: string;
 }
 
+/** From one asset account to another (F-CORE-058). */
+export interface AssetTransfer {
+  readonly date: CalendarDate;
+  readonly from: AccountNumber;
+  readonly to: AccountNumber;
+  /** Null when nothing was left to move: a fully depreciated asset has no carrying amount to post. */
+  readonly entryId: Uuid | null;
+  /** How many depreciations came before it. They were booked on the old account, the rest on the new one. */
+  readonly depreciationsBefore: number;
+}
+
 /** Last day of the month `monthsToAdd` after `base` (1-based plan months). */
 function lastDayOfMonthAfter(base: CalendarDate, monthsToAdd: number): CalendarDate {
   const totalMonth0 = base.month() - 1 + monthsToAdd;
@@ -30,6 +41,7 @@ function lastDayOfMonthAfter(base: CalendarDate, monthsToAdd: number): CalendarD
  */
 export class Asset {
   private readonly depreciations: Depreciation[] = [];
+  private readonly transfers: AssetTransfer[] = [];
 
   /**
    * True once an unplanned write-down has rewritten the remaining plan. From then on the schedule IS
@@ -60,7 +72,8 @@ export class Asset {
     readonly id: Uuid,
     readonly name: string,
     readonly assetClass: string,
-    readonly assetAccount: AccountNumber,
+    /** Where it was acquired. `assetAccount` says where it is. */
+    private readonly acquiredTo: AccountNumber,
     readonly acquisitionCost: Money,
     readonly acquiredOn: CalendarDate,
     readonly route: AssetRoute,
@@ -126,6 +139,52 @@ export class Asset {
     // The shadow plan starts as the plan. It only diverges when a write-down rebases the live one,
     // which is exactly when the write-up ceiling starts to need it.
     this.originalSchedule = [...monthlySchedule];
+  }
+
+  get assetAccount(): AccountNumber {
+    return this.transfers.at(-1)?.to ?? this.acquiredTo;
+  }
+
+  assetAccountAt(asOf: CalendarDate | null): AccountNumber {
+    const later = asOf === null ? undefined : this.transfers.find((transfer) => transfer.date.isAfter(asOf));
+    return later?.from ?? this.assetAccount;
+  }
+
+  assetTransfers(): readonly AssetTransfer[] {
+    return this.transfers;
+  }
+
+  /** The last day anything was booked about this asset. */
+  lastMovementOn(): CalendarDate {
+    return [...this.depreciations, ...this.transfers].reduce(
+      (last, { date }) => (date.isAfter(last) ? date : last),
+      this.acquiredOn,
+    );
+  }
+
+  transferTo(account: AccountNumber, date: CalendarDate, entryId: Uuid | null): void {
+    this.transfers.push({
+      date,
+      from: this.assetAccount,
+      to: account,
+      entryId,
+      depreciationsBefore: this.depreciations.length,
+    });
+  }
+
+  /**
+   * What was moved to another account was the carrying amount of that day. A booking dated before it
+   * would change that amount afterwards and hit an account the asset had not reached yet.
+   */
+  assertNotTransferredAfter(date: CalendarDate): void {
+    const last = this.transfers.at(-1);
+    if (last?.date.isAfter(date) === true) {
+      throw new DomainError(
+        'E_INPUT_INVALID',
+        `asset ${this.id.value} moved to account ${last.to.value} on ${last.date.iso}, so nothing can be booked about it on ${date.iso}`,
+        { assetId: this.id.value, reclassifiedOn: last.date.iso, date: date.iso },
+      );
+    }
   }
 
   /** Units reported so far — never more than `totalUnits`, which is what caps the last booking. */
@@ -325,6 +384,16 @@ export class Asset {
     }));
   }
 
+  transfersForPersistence(): Array<{ date: string; from: string; to: string; entryId: string | null; depreciationsBefore: number }> {
+    return this.transfers.map(({ date, from, to, entryId, depreciationsBefore }) => ({
+      date: date.iso,
+      from: from.value,
+      to: to.value,
+      entryId: entryId?.value ?? null,
+      depreciationsBefore,
+    }));
+  }
+
   /**
    * Restore from persistence: set master data + depreciation history + disposal
    * status directly (no re-validation) — counterpart to PHP's `Asset::restore`.
@@ -355,12 +424,13 @@ export class Asset {
     // than a fallback: such an asset either has no write-down (so the shadow IS the live plan) or one
     // booked before a write-up was possible at all.
     originalSchedule: Money[] | null = null,
+    transfers: readonly AssetTransfer[] = [],
   ): Asset {
     const asset = new Asset(
       id,
       name,
       assetClass,
-      assetAccount,
+      transfers[0]?.from ?? assetAccount,
       acquisitionCost,
       acquiredOn,
       route,
@@ -375,6 +445,7 @@ export class Asset {
       totalUnits,
     );
     asset.reportedUnitsValue = reportedUnits;
+    asset.transfers.push(...transfers);
     for (const booking of depreciations) {
       asset.depreciations.push({
         planMonth: booking.planMonth,

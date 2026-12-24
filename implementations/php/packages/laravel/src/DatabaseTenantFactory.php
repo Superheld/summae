@@ -242,7 +242,7 @@ final readonly class DatabaseTenantFactory
             $configStore,
         );
         $partnerService = new PartnerService($partners, $audit, $clock, $ids, $accounts, $vouchers, $openItems);
-        $assetService = new AssetService($baseCurrency, $assets, $fiscalYears, $vouchers, $ledger, $ids, [], $tenantId, $auditWriter);
+        $assetService = new AssetService($baseCurrency, $assets, $fiscalYears, $vouchers, $accounts, $ledger, $ids, [], $tenantId, $auditWriter);
         $resultAppropriation = new ResultAppropriationService($baseCurrency, $accounts, $journal, $ledger, $auditWriter);
         $costing = new CostingService(
             $baseCurrency,

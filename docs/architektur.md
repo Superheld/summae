@@ -90,7 +90,7 @@ Each policy kind is a **socket** (the law-free mechanism in the core) fed by a
 - **Expansion** — intent → balanced postings, *for example* `expandTax`,
   `postVoucher`, `settle` with a difference (cash discount/§ 17), `runDepreciation`,
   the low-value-asset branch in `acquireAsset`, `disposeAsset`, `writeDownAsset` /
-  `writeUpAsset`, `valuateInventory`, the four provision operations,
+  `writeUpAsset`, `reclassifyAsset`, `valuateInventory`, the four provision operations,
   `recognizeDeferral` / `runDeferralRelease`, `adjustInputTax` (§ 15a),
   `appropriateResult`, `reverse` (general reversal), costing allocations. Socket in
   the core, **plug** (rule data) from the pack.

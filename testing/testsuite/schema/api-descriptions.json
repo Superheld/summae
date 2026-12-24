@@ -170,7 +170,7 @@
         "rows[].validTo": "Postings are accepted up to this day.",
         "format": "Without effect."
       },
-      "example": {"rows": [{"number": "6036", "name": "Storage unit", "type": "expense"}, {"number": "6037", "name": "Parking", "type": "expense"}]}
+      "example": {"rows": [{"number": "6036", "name": "Storage unit", "type": "expense"}, {"number": "6037", "name": "Parking", "type": "expense"}, {"number": "0110", "name": "Machines", "type": "asset", "subtype": "fixed_asset"}]}
     },
     "defineDimensionType": {
       "summary": "Declares an axis for posting lines, for example cost centres or projects.",
@@ -439,6 +439,16 @@
         "voucherId": "The document. Default: one is created."
       },
       "example": {"assetId": "$press", "amount": {"amount": "1000.00", "currency": "EUR"}, "date": "2026-09-30", "reason": "Repaired"}
+    },
+    "reclassifyAsset": {
+      "summary": "Moves an asset to another asset account at its book value. Its depreciation runs on.",
+      "fields": {
+        "assetAccount": "Where it goes: an existing account of type asset.",
+        "date": "The day. Not before the last booking about the asset.",
+        "text": "The posting text. Default: \"Reclassification\" and the asset's name.",
+        "voucherId": "The document. Default: one is created."
+      },
+      "example": {"assetId": "$press", "assetAccount": "0110", "date": "2026-12-31"}
     },
     "setAllocationScheme": {
       "summary": "Says how costs move from one cost centre to others, and what overhead rates to work out.",

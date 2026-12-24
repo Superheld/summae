@@ -336,7 +336,7 @@ export class Tenant {
       auditWriter,
       configStore,
     );
-    const assetService = new AssetService(baseCurrency, assets, fiscalYears, vouchers, ledger, ids, tenantId, auditWriter);
+    const assetService = new AssetService(baseCurrency, assets, fiscalYears, vouchers, accounts, ledger, ids, tenantId, auditWriter);
     const resultAppropriation = new ResultAppropriationService(baseCurrency, accounts, journal, ledger, auditWriter);
     const costing = new CostingService(
       baseCurrency,

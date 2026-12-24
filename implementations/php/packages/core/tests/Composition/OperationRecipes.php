@@ -196,6 +196,7 @@ trait OperationRecipes
         yield 'disposeAsset' => ['disposeAsset', 'asset', 'disposed'];
         yield 'writeDownAsset' => ['writeDownAsset', 'asset', 'writtenDown'];
         yield 'writeUpAsset' => ['writeUpAsset', 'asset', 'writtenUp'];
+        yield 'reclassifyAsset' => ['reclassifyAsset', 'asset', 'reclassified'];
         yield 'bookSpecialDepreciation' => ['bookSpecialDepreciation', 'asset', 'specialDepreciationBooked'];
         yield 'reportAssetUsage' => ['reportAssetUsage', 'asset', 'usageReported'];
         yield 'valuateInventory' => ['valuateInventory', 'inventoryValuation', 'valued'];
@@ -597,6 +598,12 @@ trait OperationRecipes
                     'date' => '2026-09-30',
                     'reason' => 'Schaden behoben',
                 ]);
+
+                return;
+            case 'reclassifyAsset':
+                $assetId = $this->acquire($ops);
+                $ops->execute('createAccount', ['number' => '0499', 'name' => 'Andere Anlagen', 'type' => 'asset']);
+                $ops->execute('reclassifyAsset', ['assetId' => $assetId, 'assetAccount' => '0499', 'date' => '2026-06-30']);
 
                 return;
             case 'bookSpecialDepreciation':

@@ -560,6 +560,14 @@ final class OperationParameters
             'voucherId' => [ 'type' => 'string' ],
             'actor' => [ 'type' => 'string' ],
         ],
+        'reclassifyAsset' => [
+            'assetId' => [ 'type' => 'string', 'required' => true ],
+            'assetAccount' => [ 'type' => 'string', 'required' => true ],
+            'date' => [ 'type' => 'date', 'required' => true ],
+            'text' => [ 'type' => 'string' ],
+            'voucherId' => [ 'type' => 'string' ],
+            'actor' => [ 'type' => 'string' ],
+        ],
         'setAllocationScheme' => [
             'method' => [ 'type' => 'string' ],
             'steps' => [
