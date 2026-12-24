@@ -1,0 +1,84 @@
+{
+  "fixture": "run-nothing-due",
+  "description": "Die beiden periodischen Läufe sagen, WARUM sie nichts gebucht haben. Gemeldet aus einer einbettenden Anwendung (App-Befund F-40): auf frischen Büchern — keine Anlage, kein Abgrenzungsposten — antwortete runDepreciation mit `alreadyRun: true`, also mit dem Satz „der Lauf war schon\". Das sind zwei Zustände unter einem Namen. „Die Periode ist abgearbeitet\" heißt: alles steht in den Büchern, hier ist nichts mehr zu tun. „Es lag nie etwas an\" heißt: kein Posten, keine Anlage, oder die Rate fällt in eine andere Periode — und genau dann müsste jemand hinsehen, statt die Periode abzuhaken. Der Aufrufer kann die Frage nicht selbst beantworten; sie ist die, die der Lauf gerade beantwortet hat. `alreadyRun` BEHÄLT seine Bedeutung („dieser Lauf hat nichts erzeugt\"), weil bestehende Fixtures genau das anpinnen — pool-reduced-on-disposal pinnt es für eine Periode, in der die Anlage längst weg war, und erklärt in Prosa, was das Flag nicht sagen konnte. Die Antwort wird erweitert, nicht umgedeutet.",
+  "covers": ["F-AST-003", "F-CORE-053"],
+  "setup": {
+    "tenant": { "name": "Fixture GmbH", "baseCurrency": "EUR" },
+    "accounts": [
+      { "number": "1200", "name": "Bank", "type": "asset", "subtype": "bank" },
+      { "number": "0420", "name": "Technische Anlagen", "type": "asset", "subtype": "fixed_asset" },
+      { "number": "4830", "name": "AfA", "type": "expense" },
+      { "number": "4855", "name": "GWG-Sofortabschreibung", "type": "expense" }
+    ],
+    "fiscalYears": [
+      { "year": 2026, "start": "2026-01-01", "end": "2026-12-31" }
+    ],
+    "vouchers": [
+      { "id": "$V1", "voucherNumber": "ER-LAPTOP", "voucherDate": "2026-01-01" }
+    ],
+    "ruleModule": {
+      "gwgThresholds": [
+        { "validFrom": "2018-01-01", "validTo": null, "immediateMax": "800.00", "poolMin": "250.01", "poolMax": "1000.00" }
+      ],
+      "usefulLife": [ { "assetClass": "it-hardware", "months": 36 } ],
+      "assetAccounts": {
+        "acquisitionCounterAccount": "1200",
+        "depreciationExpenseAccount": "4830",
+        "gwgExpenseAccount": "4855"
+      },
+      "deferrals": {
+        "kinds": [
+          { "kind": "prepaidExpense", "account": "2900", "label": "Aktive Rechnungsabgrenzung" }
+        ]
+      }
+    }
+  },
+  "steps": [
+    {
+      "op": "runDepreciation",
+      "input": { "fiscalYear": 2026, "period": 5 },
+      "expect": {
+        "comment": "Frische Bücher, keine einzige Anlage. Vorher war das von der Antwort auf einen zweiten Lauf nicht zu unterscheiden",
+        "result": { "alreadyRun": true, "nothingDue": true, "entriesCreated": 0 }
+      }
+    },
+    {
+      "op": "runDeferralRelease",
+      "input": { "fiscalYear": 2026, "period": 5 },
+      "expect": {
+        "comment": "Dasselbe für den Auflösungslauf — er hat die Konvention von runDepreciation geerbt, samt der Zweideutigkeit",
+        "result": { "alreadyRun": true, "nothingDue": true, "entriesCreated": 0 }
+      }
+    },
+    {
+      "op": "acquireAsset",
+      "input": {
+        "name": "Laptop",
+        "assetClass": "it-hardware",
+        "assetAccount": "0420",
+        "acquisitionCost": { "amount": "3600.00", "currency": "EUR" },
+        "acquiredOn": "2026-01-01",
+        "voucherId": "$V1",
+        "gwgChoice": "auto"
+      },
+      "expect": { "result": { "route": "capitalize", "usefulLifeMonths": 36, "id": "$A1" } }
+    },
+    {
+      "op": "runDepreciation",
+      "input": { "fiscalYear": 2026, "period": 5 },
+      "expect": {
+        "comment": "Jetzt liegt etwas an und wird gebucht: 3600,00 / 36 Monate",
+        "result": { "entriesCreated": 1, "totalDepreciation": { "amount": "100.00", "currency": "EUR" } }
+      }
+    },
+    {
+      "op": "runDepreciation",
+      "input": { "fiscalYear": 2026, "period": 5 },
+      "expect": {
+        "comment": "Der Kern: dieselbe leere Antwort wie im ersten Schritt, aber aus dem anderen Grund — und das steht jetzt drin, statt dass es jemand raten muss",
+        "result": { "alreadyRun": true, "nothingDue": false, "entriesCreated": 0 }
+      }
+    }
+  ],
+  "projections": []
+}

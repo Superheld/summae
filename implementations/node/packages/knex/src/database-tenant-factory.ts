@@ -1,4 +1,5 @@
 import {
+  AccountCombinationRegistry,
   type Clock,
   Currency,
   DimensionRegistry,
@@ -57,6 +58,27 @@ export interface DatabaseTenantOptions {
   packIdentity?: { id: string; version: string } | null;
   /** The embedding's declaration about `actor` (SPEC-020) — passed on every open, never stored. */
   actorAuthentication?: { declared: boolean; method: string | null } | null;
+
+  /**
+   * The constraint socket's second and third predicates — which accounts must or must not meet in
+   * one entry, and which this tenant may not post at all (F-CORE-042/047). Pack data like
+   * `taxCodes`, so it arrives on every open and is never stored.
+   *
+   * **It was missing here for three minor versions, and the shape of that is the point.** The
+   * socket was built in 0.16.0, the German pack shipped three rules for it in 0.18.0, and
+   * `Tenant.fromPorts` grew a THIRTEENTH parameter for it — which this factory, calling twelve,
+   * simply did not pass. Nothing failed to compile, nothing warned: an optional trailing parameter
+   * makes "not wired" and "deliberately empty" the same expression. So every rule the pack declared
+   * was in force on an in-memory tenant and inert wherever a database was involved, and
+   * `tenantConfiguration` reported two empty lists to an embedding that could see the rules resolve.
+   * Reported from an application that compared the two (app finding F-34).
+   *
+   * This factory has met that exact failure once before — three services took an OPTIONAL
+   * AuditWriter and it left all three off, so real persistence wrote no audit record for tax
+   * profile, asset events or costing runs while every in-memory test stayed green. Same file, same
+   * mechanism, second time.
+   */
+  combinations?: AccountCombinationRegistry;
 }
 
 /**
@@ -84,7 +106,13 @@ export class DatabaseTenantFactory {
       },
     };
 
-    const { record, store } = openTenantConfiguration(records, seed);
+    // In a transaction because the first open writes: two processes opening a new tenant at the same
+    // moment would otherwise both find nothing and both seed it. An existing tenant is only read,
+    // and opening one must not queue behind whoever is posting.
+    const { record, store } =
+      records.load() === null
+        ? db.transaction(() => openTenantConfiguration(records, seed))
+        : openTenantConfiguration(records, seed);
     const config = record.config;
 
     // The pack's rules, the tenant's master data — see `withMasterData`.
@@ -122,6 +150,7 @@ export class DatabaseTenantFactory {
         provisions: new DatabaseProvisionRepository(db, tenantId, baseCurrency),
         deferrals: new DatabaseDeferralRepository(db, tenantId, baseCurrency),
         audit: new DatabaseAuditTrail(db, tenantId),
+        unitOfWork: { run: (work) => db.transaction(work) },
       },
       clock,
       ids,
@@ -136,6 +165,7 @@ export class DatabaseTenantFactory {
       record.packIdentity,
       store,
       options.actorAuthentication ?? null,
+      options.combinations ?? AccountCombinationRegistry.empty(),
     );
 
     // Replayed, not re-set: `restore…` runs the same validation without auditing a change nobody

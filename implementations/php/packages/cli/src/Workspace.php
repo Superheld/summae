@@ -56,6 +56,18 @@ final class Workspace
             throw new \RuntimeException(sprintf('Workspace already exists: %s', $this->configPath()));
         }
 
+        // Checked before writing rather than after failing (IMPL-060). `--dir` naming a directory
+        // that is not there used to produce two raw PHP warnings on stdout and then
+        // `E_UNEXPECTED: Call to undefined method Illuminate\Container\Container::basePath()` —
+        // a Laravel internal, for a mistyped path. The directory is a caller argument like any
+        // other, so it is refused like one.
+        if (!is_dir($this->directory) || !is_writable($this->directory)) {
+            throw new DomainError('E_INPUT_INVALID', sprintf(
+                '--dir names a directory that does not exist or cannot be written: %s',
+                $this->directory,
+            ), ['dir' => $this->directory]);
+        }
+
         $this->config = [
             'name' => $name,
             'baseCurrency' => $currency,
@@ -65,7 +77,7 @@ final class Workspace
 
         file_put_contents(
             $this->configPath(),
-            json_encode($this->config, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
+            json_encode($this->config, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         );
 
         $connection = $this->connection();
@@ -108,10 +120,13 @@ final class Workspace
     public function tenant(): Tenant
     {
         if (!$this->exists()) {
-            throw new \RuntimeException(sprintf(
+            // A caller error with the caller's code, not `E_UNEXPECTED` — which the contract
+            // reserves for "summae failed to classify this" and is a bug report (IMPL-060). The
+            // message already told the caller exactly what to do; only the classification was wrong.
+            throw new DomainError('E_INPUT_INVALID', sprintf(
                 'No workspace in %s — run `summae init` first',
                 $this->directory,
-            ));
+            ), ['dir' => $this->directory]);
         }
 
         $raw = file_get_contents($this->configPath());

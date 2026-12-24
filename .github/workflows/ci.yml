@@ -61,6 +61,43 @@ jobs:
       - name: Conformance fixtures against the database adapter (strict, SQLite)
         run: pnpm fixtures --subject=database --strict
 
+  # The database a multi-user embedding actually runs on. The suite above is SQLite throughout, and
+  # the two differ where it hurts: column types, row order, JSON operators, and how writers lock.
+  # PHP only — the Node adapter is SQLite-only by design (synchronous ports, see its CLAUDE.md).
+  php-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: summae
+          POSTGRES_USER: summae
+          POSTGRES_PASSWORD: summae
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U summae" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      SUMMAE_DB_DRIVER: pgsql
+      SUMMAE_DB_HOST: 127.0.0.1
+    defaults:
+      run:
+        working-directory: implementations/php
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: bcmath, pdo_pgsql
+          ini-values: memory_limit=512M
+          coverage: none
+      - name: Composer install
+        run: composer install --no-interaction --no-progress
+      - name: Conformance fixtures against Postgres (strict)
+        run: php runner/bin/run-fixtures.php --strict --subject=database
+      - name: Several processes on one tenant
+        run: vendor/bin/phpunit --filter ConcurrentWritersTest
+
   # SF-15: shared database across the language boundary — PHP writes SQLite, Node reads.
   cross:
     runs-on: ubuntu-latest
@@ -95,3 +132,30 @@ jobs:
       - name: Node compares journalExport in BOTH directions
         working-directory: implementations/node
         run: pnpm exec tsx runner/bin/cross-read.ts --dir=${{ github.workspace }}/.cross-dbs
+
+  # What a user installs, not what the monorepo resolves: the packages are packed, installed into an
+  # empty directory and used. Everything above runs against the source tree, where a file outside the
+  # package is as good as one inside it — which is how the CLI shipped without its packs for
+  # fourteen releases (IMPL-063).
+  packaging:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: bcmath, pdo_sqlite
+          coverage: none
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: pnpm install
+        working-directory: implementations/node
+        run: pnpm install --frozen-lockfile
+      - name: Install the packed Node CLI and use it
+        run: ./bin/check-packaging.sh node
+      - name: Install the split PHP CLI and use it
+        run: ./bin/check-packaging.sh php

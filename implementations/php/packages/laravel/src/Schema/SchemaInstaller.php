@@ -13,6 +13,17 @@ use Illuminate\Database\Schema\Builder;
  * Journal append-only: posting lines, periods, settlements and
  * depreciation life cycles live as JSON documents on the aggregate (the
  * published language is JSON; projections are computed by the core, never the database).
+ *
+ * **The documents are `text`, never a native JSON column, and that is a format decision
+ * (IMPL-048).** `$table->json()` reads like the more precise type and on two of the three supported
+ * engines it is: on SQLite and Postgres it is textual and hands back the bytes it was given.
+ * MySQL's `JSON` is **binary** — it reorders object keys and strips insignificant whitespace on the
+ * way in — so a document written there comes back canonicalised by the database rather than by us.
+ * Since format 0.10 the cross-test compares the stored documents byte for byte between the two
+ * engines, and the audit chain hashes the re-canonicalised record rather than the stored bytes; the
+ * first would then be comparing MySQL's rewrite, and the second would hide it. A column that stores
+ * exactly what it was handed is the only one that keeps "one database, several engines, one truth"
+ * true.
  */
 final class SchemaInstaller
 {
@@ -63,14 +74,14 @@ final class SchemaInstaller
             $table->date('start');
             $table->date('end');
             $table->string('status', 16)->default('open');
-            $table->json('periods');
+            $table->text('periods');
             $table->unique(['tenant_id', 'year']);
         });
 
         self::ensure($schema, 'vouchers', static function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('tenant_id')->index();
-            $table->json('payload');
+            $table->text('payload');
         });
 
         self::ensure($schema, 'journal_entries', static function (Blueprint $table): void {
@@ -85,7 +96,7 @@ final class SchemaInstaller
             $table->string('recorded_at', 40);
             $table->uuid('voucher_id');
             $table->text('text');
-            $table->json('lines');
+            $table->text('lines');
             $table->uuid('reverses')->nullable();
             $table->uuid('reversed_by')->nullable();
             $table->unique(['tenant_id', 'fiscal_year', 'sequence_number']);
@@ -102,27 +113,27 @@ final class SchemaInstaller
             $table->uuid('voucher_id');
             $table->date('opened_at');
             $table->uuid('partner_id')->nullable();
-            $table->json('settlements');
+            $table->text('settlements');
         });
 
         self::ensure($schema, 'partners', static function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('tenant_id')->index();
-            $table->json('payload');
+            $table->text('payload');
         });
 
         self::ensure($schema, 'assets', static function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('tenant_id')->index();
-            $table->json('payload');
-            $table->json('state');
+            $table->text('payload');
+            $table->text('state');
         });
 
         self::ensure($schema, 'audit_log', static function (Blueprint $table): void {
             $table->bigIncrements('seq');
             $table->uuid('id')->unique();
             $table->uuid('tenant_id')->index();
-            $table->json('payload');
+            $table->text('payload');
         });
 
         self::ensure($schema, 'costing_runs', static function (Blueprint $table): void {
@@ -135,7 +146,7 @@ final class SchemaInstaller
             $table->integer('period');
             $table->integer('version');
             $table->string('status', 16);
-            $table->json('payload');
+            $table->text('payload');
             $table->unique(['tenant_id', 'fiscal_year', 'period', 'version']);
         });
 
@@ -148,7 +159,7 @@ final class SchemaInstaller
             $table->integer('fiscal_year');
             $table->integer('period');
             $table->integer('version');
-            $table->json('payload');
+            $table->text('payload');
             $table->unique(['tenant_id', 'fiscal_year', 'period', 'version']);
         });
 
@@ -160,7 +171,7 @@ final class SchemaInstaller
             $table->uuid('tenant_id')->index();
             $table->string('account', 32);
             $table->string('status', 16);
-            $table->json('payload');
+            $table->text('payload');
         });
 
         self::ensure($schema, 'deferrals', static function (Blueprint $table): void {
@@ -171,7 +182,7 @@ final class SchemaInstaller
             $table->uuid('tenant_id')->index();
             $table->string('kind', 32);
             $table->string('status', 16);
-            $table->json('payload');
+            $table->text('payload');
         });
 
         self::ensure($schema, 'tenants', static function (Blueprint $table): void {
@@ -190,7 +201,7 @@ final class SchemaInstaller
             $table->string('base_currency', 3);
             $table->string('pack_id')->nullable();
             $table->string('pack_version')->nullable();
-            $table->json('config');
+            $table->text('config');
         });
 
         // Columns added to a table that already exists (F-CORE-045). `ensure` above only ever

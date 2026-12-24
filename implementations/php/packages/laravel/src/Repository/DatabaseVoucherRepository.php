@@ -7,6 +7,7 @@ namespace Summae\Laravel\Repository;
 use Illuminate\Database\ConnectionInterface;
 use Summae\Core\Records\Voucher;
 use Summae\Core\Port\VoucherRepository;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Uuid;
 use Summae\Laravel\Schema\SchemaInstaller;
 
@@ -62,7 +63,7 @@ final readonly class DatabaseVoucherRepository implements VoucherRepository
             Hydrator::date($data['voucherDate'] ?? null) ?? throw new \RuntimeException('voucherDate missing'),
             Hydrator::date($data['due'] ?? null),
             (bool) ($data['recurring'] ?? false),
-            is_int($data['economicYear'] ?? null) ? $data['economicYear'] : null,
+            JsonNumber::asInteger($data['economicYear'] ?? null),
             is_string($data['supplierTaxationMethod'] ?? null) ? $data['supplierTaxationMethod'] : null,
             Hydrator::date($data['serviceDate'] ?? null),
             Hydrator::date($servicePeriod['from'] ?? null),

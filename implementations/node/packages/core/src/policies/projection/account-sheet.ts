@@ -8,6 +8,7 @@ import { isBalanceCarrying } from '../../substrate/types.js';
 import { integerOr, isIntegerParam } from './parameters.js';
 import type { JournalEntry } from '../../substrate/journal-entry.js';
 import type { Side } from '../../substrate/types.js';
+import { compareStrings } from '../../substrate/string-order.js';
 
 /**
  * Account sheet: all movements of an account in the fiscal year with a running balance.
@@ -118,7 +119,7 @@ export class AccountSheetProjection {
       seen.set(account.number.value, account.name);
     }
     return [...seen.entries()]
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .sort(([a], [b]) => compareStrings(a, b))
       .map(([number, name]) => ({ account: number, name }));
   }
 }

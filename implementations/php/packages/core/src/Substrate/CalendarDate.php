@@ -60,7 +60,7 @@ final readonly class CalendarDate implements \JsonSerializable, \Stringable
 
     public function compareTo(self $other): int
     {
-        return strcmp($this->iso, $other->iso) <=> 0;
+        return StringOrder::compare($this->iso, $other->iso);
     }
 
     public function equals(self $other): bool

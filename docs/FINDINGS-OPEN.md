@@ -38,6 +38,13 @@ They are open in the strongest sense — shipped code runs on an unconfirmed rea
 they are questions for a human with the statute, not defects, and copying them here is exactly the
 duplication this register was split to avoid.
 
+**Both open findings are waiting on a decision, not on work**, and that is worth saying out loud
+because it changes what "pick one up" means here. IMPL-043 asks what a requirement promises;
+IMPL-047 asks what a stored configuration may keep, which is a privacy question before it is a
+format one. Neither is blocked on someone finding the time; each is blocked on someone answering. Decisions that wait on a
+person rather than on work are collected in
+[`proposals/open-decisions.md`](proposals/open-decisions.md).
+
 ## IMPL-043 — F-KLR-005 is covered by three fixtures about the one case it excludes
 
 **Found 2026-08-28** while deciding IMPL-041.
@@ -149,5 +156,26 @@ by enumeration (nineteen operations that fit none of its three buckets, because 
 never written). Those three were fixed and guarded the same day (IMPL-044). What could **not** be
 fixed by writing is the pair above: both are about records the format does not declare, and that is
 a decision about the format, not a paragraph.
+
+**IMPL-051 closed on 2026-08-31 as well**, and it is the one that says most about this register.
+The reported defect was fixed the day it arrived; what stayed open was *why the suite could not see
+it*, and that was the larger half — the entire pack layer had never been executed against real
+persistence, with two fixtures pinning the exact broken behaviour green the whole time. Closing it
+needed a decision (the composition root learns to compose more than one thing) and a guard that
+does **not** rest on the suite being green, because the suite was green before the fix too, running
+the wrong code.
+
+**IMPL-053 closed on 2026-08-31 and its shape is the one to keep in mind here.** It was found by
+*reading* the comparators a different fix rested on, not by a failing test, and the reason no test
+could fail is that the two engines only disagreed above the BMP, where no fixture, pack or scenario
+had ever put a character. The fix then turned up a second divergence nobody had predicted — an
+`assetSchedule` sorted with `localeCompare` in Node, which diverged on plain mixed-case account
+numbers and had been reachable from ordinary data all along. **A finding is a lead, not a verdict**
+holds in this direction too: picking one up is how you find the one beside it.
+
+**IMPL-049 and IMPL-062 closed on 2026-12-24, and the first one had been read too kindly.** The
+entry said a torn write needs a crash. It needed a typo: a posting refused for an unknown account
+left its voucher behind, on every setup, from the first release on. It had been on this register for
+four months as a decision about ports; one attempt to reproduce it would have moved it to the top.
 
 The next one goes here.

@@ -19,6 +19,7 @@ use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\IdGenerator;
 use Summae\Core\Policies\Expansion\Tax\TaxCodeRegistry;
 use Summae\Core\Policies\Expansion\Tax\TaxProfile;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Tenant;
 
 /**
@@ -29,12 +30,26 @@ use Summae\Core\Tenant;
 final readonly class TenantFactory
 {
     /**
-     * @param array<string, mixed> $ruleModules profiles, chartsOfAccounts, taxCodes
+     * **The port set is injected (IMPL-051).** This class used to call `Tenant::inMemory` directly,
+     * which made a composition root that could compose exactly one thing — and the cost was not
+     * theoretical: the conformance runner's `--subject=database` swaps the port set through a
+     * builder, that builder was consulted on the `setup` path and *not* here, so **every pack
+     * fixture ran in memory in both subjects**. The whole pack layer — resolver, modules, all three
+     * policy kinds — had never once been executed against real persistence, and two fixtures that
+     * pin exactly the behaviour a reported defect broke stayed green throughout.
+     *
+     * `$buildTenant` takes `Tenant::inMemory`'s arguments positionally and defaults to it, so no
+     * existing caller moves; an embedding that wants a database-backed tenant from a pack now has
+     * the seam a factory is for.
+     *
+     * @param array<string, mixed>            $ruleModules profiles, chartsOfAccounts, taxCodes
+     * @param (\Closure(string, mixed...): Tenant)|null $buildTenant
      */
     public function __construct(
         private array $ruleModules,
         private Clock $clock,
         private IdGenerator $ids,
+        private ?\Closure $buildTenant = null,
     ) {
     }
 
@@ -75,7 +90,7 @@ final readonly class TenantFactory
         $defaults = is_array($profile['defaults'] ?? null) ? $profile['defaults'] : [];
         $taxProfile = TaxProfile::fromData($defaults, $vatPeriods);
 
-        $currencyScale = is_int($packPolicy['currencyScale'] ?? null) ? $packPolicy['currencyScale'] : null;
+        $currencyScale = JsonNumber::asInteger($packPolicy['currencyScale'] ?? null);
         $granularity = is_string($packPolicy['taxRoundingGranularity'] ?? null)
             ? $packPolicy['taxRoundingGranularity']
             : 'perVoucher';
@@ -105,7 +120,13 @@ final readonly class TenantFactory
             ? array_values($this->ruleModules['accountUsageRules'])
             : [];
 
-        $tenant = Tenant::inMemory(
+        $build = $this->buildTenant ?? static function (string $n, mixed ...$args): Tenant {
+            /** @phpstan-ignore-next-line builder contract: arguments correspond to Tenant::inMemory */
+            return Tenant::inMemory($n, ...$args);
+        };
+
+        /** @var Tenant $tenant */
+        $tenant = $build(
             is_string($input['name'] ?? null) ? $input['name'] : 'Tenant',
             Currency::of(is_string($input['baseCurrency'] ?? null) ? $input['baseCurrency'] : 'EUR', $currencyScale),
             $this->clock,
@@ -137,7 +158,7 @@ final readonly class TenantFactory
             $accountCount++;
         }
 
-        $year = is_int($input['firstFiscalYear'] ?? null) ? $input['firstFiscalYear'] : 0;
+        $year = JsonNumber::integerOr($input['firstFiscalYear'] ?? null, 0);
         if ($year > 0) {
             $tenant->fiscalYears->add(FiscalYear::create(
                 $tenant->ids->next(),

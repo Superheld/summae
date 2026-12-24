@@ -62,6 +62,19 @@ final class Deferral implements \JsonSerializable
         return [self::PREPAID_EXPENSE, self::DEFERRED_INCOME];
     }
 
+    /**
+     * Whether the item still has something to release. Two values, derived rather than stored —
+     * `isSettled()` is the whole definition — and named here for the reason `kinds()` is:
+     * `deferralRegister` filters on this word, and an unknown word must not read as an EMPTY
+     * register (app finding F-37).
+     *
+     * @return list<string>
+     */
+    public static function statuses(): array
+    {
+        return ['open', 'settled'];
+    }
+
     public function isReleased(int $fiscalYear, int $period): bool
     {
         return isset($this->released[self::key($fiscalYear, $period)]);

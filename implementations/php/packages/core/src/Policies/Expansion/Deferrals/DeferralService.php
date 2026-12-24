@@ -17,6 +17,7 @@ use Summae\Core\Substrate\CalendarDate;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Exception\InvalidValue;
 use Summae\Core\Substrate\IdGenerator;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\Uuid;
 
@@ -94,7 +95,7 @@ final class DeferralService
             throw new DomainError('E_INPUT_INVALID', 'recognizeDeferral: amount must be positive', ['field' => 'amount']);
         }
 
-        $periods = is_int($input['periods'] ?? null) ? $input['periods'] : 0;
+        $periods = JsonNumber::integerOr($input['periods'] ?? null, 0);
         if ($periods < 1) {
             throw new DomainError(
                 'E_INPUT_INVALID',
@@ -104,8 +105,8 @@ final class DeferralService
             );
         }
 
-        $firstYear = is_int($input['firstFiscalYear'] ?? null) ? $input['firstFiscalYear'] : 0;
-        $firstPeriod = is_int($input['firstPeriod'] ?? null) ? $input['firstPeriod'] : 0;
+        $firstYear = JsonNumber::integerOr($input['firstFiscalYear'] ?? null, 0);
+        $firstPeriod = JsonNumber::integerOr($input['firstPeriod'] ?? null, 0);
         if ($firstYear < 1 || $firstPeriod < 1) {
             throw new DomainError(
                 'E_INPUT_INVALID',
@@ -179,8 +180,8 @@ final class DeferralService
      */
     public function runRelease(array $input): array
     {
-        $fiscalYear = is_int($input['fiscalYear'] ?? null) ? $input['fiscalYear'] : 0;
-        $period = is_int($input['period'] ?? null) ? $input['period'] : 0;
+        $fiscalYear = JsonNumber::integerOr($input['fiscalYear'] ?? null, 0);
+        $period = JsonNumber::integerOr($input['period'] ?? null, 0);
 
         if ($fiscalYear < 1 || $period < 1) {
             throw new DomainError(
@@ -192,10 +193,14 @@ final class DeferralService
 
         $date = $this->periodEnd($fiscalYear, $period);
         $entriesCreated = 0;
+        $anythingWasDue = false;
         $total = Money::zero($this->baseCurrency);
 
         foreach ($this->deferrals->all() as $deferral) {
+            // Released already: this period WAS due for this item, and it is done. That is a
+            // different answer from an item whose plan simply has no instalment here (F-40).
             if ($deferral->isReleased($fiscalYear, $period)) {
+                $anythingWasDue = true;
                 continue;
             }
 
@@ -203,6 +208,8 @@ final class DeferralService
             if ($instalment === null || $instalment->isZero()) {
                 continue;
             }
+
+            $anythingWasDue = true;
 
             $lines = $deferral->kind === Deferral::PREPAID_EXPENSE
                 ? [
@@ -238,8 +245,12 @@ final class DeferralService
             ]);
         }
 
+        // Same widening as the depreciation run, and inherited from it: `alreadyRun: true` on
+        // fresh books with no deferred item at all said "the run was already done", which is the
+        // answer that makes an operator tick the period off (app finding F-40). `alreadyRun` keeps
+        // its meaning — "this run created nothing" — and `nothingDue` says which reason it was.
         if ($entriesCreated === 0) {
-            return ['alreadyRun' => true, 'entriesCreated' => 0];
+            return ['alreadyRun' => true, 'nothingDue' => !$anythingWasDue, 'entriesCreated' => 0];
         }
 
         return ['entriesCreated' => $entriesCreated, 'totalReleased' => $total->jsonSerialize()];
@@ -254,8 +265,34 @@ final class DeferralService
      */
     public function register(array $params): array
     {
-        $kind = is_string($params['kind'] ?? null) ? $params['kind'] : null;
-        $status = is_string($params['status'] ?? null) ? $params['status'] : null;
+        // Both words are closed, and neither was checked: `recognizeDeferral` already refuses an
+        // unknown `kind` while READING one filtered the register empty (app finding F-37). The
+        // write side being stricter than the read side is the wrong way round — a rejected write
+        // is visible immediately, an empty register is a sentence about the business.
+        $kind = null;
+        if (($params['kind'] ?? null) !== null) {
+            $raw = $params['kind'];
+            $kind = is_string($raw) && in_array($raw, Deferral::kinds(), true) ? $raw : null;
+            if ($kind === null) {
+                throw new DomainError(
+                    'E_INPUT_INVALID',
+                    'deferralRegister: "kind" must be "prepaidExpense" or "deferredIncome"',
+                    ['kind' => DomainError::rejectedValue($raw)],
+                );
+            }
+        }
+        $status = null;
+        if (($params['status'] ?? null) !== null) {
+            $raw = $params['status'];
+            $status = is_string($raw) && in_array($raw, Deferral::statuses(), true) ? $raw : null;
+            if ($status === null) {
+                throw new DomainError(
+                    'E_INPUT_INVALID',
+                    'deferralRegister: "status" must be "open" or "settled"',
+                    ['status' => DomainError::rejectedValue($raw)],
+                );
+            }
+        }
 
         $rows = [];
         $outstanding = Money::zero($this->baseCurrency);

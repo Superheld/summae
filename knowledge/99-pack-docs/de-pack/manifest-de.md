@@ -1,7 +1,7 @@
 # Manifest — `de` (Deutschland)
 
 ```
-pack: de · version: 2026.16 · formatVersion: 0.9
+pack: de · version: 2026.17 · formatVersion: 0.9
 Datei: pack-library/de-pack/de.json · 14 Module · frühere Fassungen in versions/
 ```
 
@@ -24,7 +24,7 @@ Widerspruch: sie **addieren** sich, anders als `policy`, von dem es genau eines 
 
 | `kind` | `id` | Version |
 |---|---|---|
-| `accounts` | `de-konten` | 2026.8 |
+| `accounts` | `de-konten` | 2026.9 |
 | `tax` | `de-ust` | 2026.4 |
 | `mapping` | `de-bilanz` | 2026.5 |
 | `mapping` | `de-guv` | 2026.3 |

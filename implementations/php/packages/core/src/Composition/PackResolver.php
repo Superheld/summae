@@ -9,6 +9,8 @@ use Summae\Core\Policies\Expansion\Tax\TaxProfile;
 use Summae\Core\Substrate\AccountSubtype;
 use Summae\Core\Policies\Expansion\Tax\TaxMechanisms;
 use Summae\Core\Substrate\CanonicalJson;
+use Summae\Core\Substrate\JsonNumber;
+use Summae\Core\Substrate\StringOrder;
 
 /**
  * Pack resolver (`resolvePack`) — pure resolution of a manifest against a
@@ -114,7 +116,7 @@ final class PackResolver
                 return (int) $l <=> (int) $r;
             }
 
-            return strcmp($l, $r) <=> 0;
+            return StringOrder::compare($l, $r);
         }
 
         return 0;
@@ -430,7 +432,7 @@ final class PackResolver
                         'legalForms.forms.' . (string) $name . ' without resolution.required (I9)',
                     );
                 }
-                if ($resolution['required'] === true && !is_int($resolution['deadlineMonths'] ?? null)) {
+                if ($resolution['required'] === true && JsonNumber::asInteger($resolution['deadlineMonths'] ?? null) === null) {
                     throw new DomainError(
                         'E_PACK_INCOHERENT',
                         'legalForms.forms.' . (string) $name . ' requires a resolution but names no deadline (I9)',
@@ -668,7 +670,7 @@ final class PackResolver
             if ($ready === []) {
                 throw new DomainError('E_PACK_INCOHERENT', 'Dependency cycle');
             }
-            usort($ready, static fn (array $a, array $b): int => strcmp(self::moduleKey($a), self::moduleKey($b)));
+            usort($ready, static fn (array $a, array $b): int => StringOrder::compare(self::moduleKey($a), self::moduleKey($b)));
             $next = $ready[0];
             $out[] = $next;
             $done[self::moduleKey($next)] = true;
@@ -725,7 +727,7 @@ final class PackResolver
                         foreach ($numbers as $n) {
                             // PHP casts numeric array keys to int → back to string before strcmp.
                             $ns = (string) $n;
-                            if (strcmp($ns, $from) >= 0 && strcmp($ns, $to) <= 0) {
+                            if (StringOrder::compare($ns, $from) >= 0 && StringOrder::compare($ns, $to) <= 0) {
                                 $hits++;
                             }
                         }
@@ -869,7 +871,7 @@ final class PackResolver
         foreach ($numbers as $n) {
             // PHP casts numeric array keys to int → back to string before strcmp.
             $ns = (string) $n;
-            if (strcmp($ns, $from) >= 0 && strcmp($ns, $to) <= 0) {
+            if (StringOrder::compare($ns, $from) >= 0 && StringOrder::compare($ns, $to) <= 0) {
                 $out[] = $ns;
             }
         }
@@ -890,8 +892,8 @@ final class PackResolver
         if ($granularity === null || !in_array($granularity, self::TAX_GRANULARITIES, true)) {
             throw new DomainError('E_POLICY_INVALID', 'Invalid taxRoundingGranularity');
         }
-        $scale = $policy['currencyScale'] ?? null;
-        if (!is_int($scale) || $scale < 0 || $scale > 4) {
+        $scale = JsonNumber::asInteger($policy['currencyScale'] ?? null);
+        if ($scale === null || $scale < 0 || $scale > 4) {
             throw new DomainError('E_POLICY_INVALID', 'currencyScale outside 0–4');
         }
     }

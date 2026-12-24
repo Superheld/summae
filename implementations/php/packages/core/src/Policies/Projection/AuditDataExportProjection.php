@@ -13,6 +13,7 @@ use Summae\Core\Substrate\EntryLine;
 use Summae\Core\Substrate\JournalEntry;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\Side;
+use Summae\Core\Substrate\StringOrder;
 use Summae\Core\Substrate\Timestamp;
 
 /**
@@ -117,7 +118,7 @@ final readonly class AuditDataExportProjection
         }
 
         $numbers = array_keys($ending);
-        sort($numbers, SORT_STRING);
+        usort($numbers, StringOrder::compare(...));
         $zero = Money::zero($this->baseCurrency);
 
         $rows = [];
@@ -162,7 +163,7 @@ final readonly class AuditDataExportProjection
     private function accountRows(): array
     {
         $accounts = $this->accounts->all();
-        usort($accounts, static fn (Account $a, Account $b): int => strcmp($a->number->value, $b->number->value));
+        usort($accounts, static fn (Account $a, Account $b): int => $a->number->compareTo($b->number));
 
         return array_map(static fn (Account $a): array => [
             'glAccountNumber' => $a->number->value,

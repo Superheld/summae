@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Summae\Core\Policies\Projection;
 
+use Summae\Core\Substrate\JsonNumber;
+
 /**
  * Reading projection parameters — one place that says what each declared type means.
  *
@@ -14,7 +16,9 @@ namespace Summae\Core\Policies\Projection;
  * $params['x'] : <default>` at every single call site — used the type check as a silent policy
  * decision, and a wrong value became a plausible default 18 times over.
  *
- * They also carry the int/float normalisation, which is the whole cross-language point:
+ * They also carry the int/float normalisation — since 2026-08-30 by delegating to
+ * `Substrate\JsonNumber`, so the rule has ONE home that every layer may import. It is the whole
+ * cross-language point:
  * `json_decode('2026.0')` yields a float here while `JSON.parse('2026.0')` yields an integer in
  * Node. `is_int` therefore answered "no" to a number Node had long since accepted, and the same
  * JSON call produced a VAT return in one language and an empty one in the other. A whole-valued
@@ -23,10 +27,18 @@ namespace Summae\Core\Policies\Projection;
 final class Parameters
 {
     /** Beyond 2^53-1 a JS number is no longer an exact integer while a PHP int still is. */
-    public const MAX_SAFE_INTEGER = 9007199254740991;
+    public const MAX_SAFE_INTEGER = JsonNumber::MAX_SAFE_INTEGER;
 
-    /** ISO calendar date, zoneless. Whether the date exists is CalendarDate's business. */
-    private const ISO_DATE = '/^\d{4}-\d{2}-\d{2}$/';
+    /**
+     * ISO calendar date, zoneless — **and a date that exists** (IMPL-058).
+     *
+     * This used to be the shape alone, with a comment saying whether the date exists is
+     * CalendarDate's business. It is, and that was exactly the problem: `2026-02-30` passed the
+     * parameter contract, reached a projection, and detonated in `CalendarDate` as a raw
+     * `InvalidValue` — past the catalogue, out of the CLI as `E_UNEXPECTED`. The contract is the
+     * place that answers "is this a date", so it answers the whole question here.
+     */
+    private const string ISO_DATE = '/^(\d{4})-(\d{2})-(\d{2})$/';
 
     /**
      * A whole number, as int. Returns null for anything else — including a fractional float,
@@ -34,15 +46,7 @@ final class Parameters
      */
     public static function asInteger(mixed $value): ?int
     {
-        if (is_int($value)) {
-            return abs($value) <= self::MAX_SAFE_INTEGER ? $value : null;
-        }
-
-        if (is_float($value) && $value === floor($value) && abs($value) <= (float) self::MAX_SAFE_INTEGER) {
-            return (int) $value;
-        }
-
-        return null;
+        return JsonNumber::asInteger($value);
     }
 
     public static function matchesType(mixed $value, string $type): bool
@@ -50,7 +54,7 @@ final class Parameters
         return match ($type) {
             'integer' => self::asInteger($value) !== null,
             'string' => is_string($value) && $value !== '',
-            'date' => is_string($value) && preg_match(self::ISO_DATE, $value) === 1,
+            'date' => is_string($value) && self::isCalendarDate($value),
             'boolean' => is_bool($value),
             // Structure, for the operation contract (F-9). The inner shape stays the operation's
             // business: this answers what a key MAY be, not what a voucher looks like. `money` is
@@ -80,5 +84,14 @@ final class Parameters
     public static function integerOrNull(mixed $value): ?int
     {
         return self::asInteger($value);
+    }
+
+    private static function isCalendarDate(string $value): bool
+    {
+        if (preg_match(self::ISO_DATE, $value, $parts) !== 1) {
+            return false;
+        }
+
+        return checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]);
     }
 }

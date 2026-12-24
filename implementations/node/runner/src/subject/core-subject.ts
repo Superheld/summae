@@ -1,6 +1,9 @@
 import {
   Account,
+  AccountCombinationRegistry,
+  type AccountCombinationRuleData,
   AccountNumber,
+  type AccountUsageRuleData,
   CalendarDate,
   type Clock,
   Currency,
@@ -48,9 +51,13 @@ function asRecordList(value: unknown): Record<string, unknown>[] {
  * is translated into SubjectError (catalog code).
  */
 /**
- * Adapter hook: builds the tenant from the setup block. Default = in-memory;
- * the database subject passes in a builder that wires up DB-backed ports
- * (signature = `Tenant.inMemory`).
+ * Adapter hook: builds the tenant. Default = in-memory; the database subject passes in a builder
+ * that wires up DB-backed ports (signature = `Tenant.inMemory`, positionally).
+ *
+ * **It reaches the pack path too since IMPL-051**, which is why the trailing four exist here. They
+ * were not merely unused before — the pack path did not consult this hook at all and went through
+ * `TenantFactory`, which called `Tenant.inMemory` itself, so every pack fixture ran in memory under
+ * `--subject=database` and the whole pack layer was unverified against persistence.
  */
 export type TenantBuilder = (
   name: string,
@@ -61,6 +68,10 @@ export type TenantBuilder = (
   taxCodes: TaxCodeRegistry,
   taxProfile: TaxProfile,
   mappings: MappingRegistry,
+  taxRoundingGranularity?: string,
+  packIdentity?: { id: string; version: string } | null,
+  actorAuthentication?: { declared: boolean; method: string | null } | null,
+  combinations?: AccountCombinationRegistry,
 ) => Tenant;
 
 export class CoreSubject implements Subject {
@@ -83,7 +94,25 @@ export class CoreSubject implements Subject {
       taxCodes,
       taxProfile,
       mappings,
-    ) => Tenant.inMemory(name, baseCurrency, clock, ids, dimensions, taxCodes, taxProfile, mappings),
+      taxRoundingGranularity,
+      packIdentity,
+      actorAuthentication,
+      combinations,
+    ) =>
+      Tenant.inMemory(
+        name,
+        baseCurrency,
+        clock,
+        ids,
+        dimensions,
+        taxCodes,
+        taxProfile,
+        mappings,
+        taxRoundingGranularity,
+        packIdentity,
+        actorAuthentication,
+        combinations,
+      ),
     // Shipped pack library as an additional module/manifest source.
     // Inline setup takes precedence; if absent, the loader applies (createTenant(pack:"default")).
     private readonly library: PackLibrary = loadPackLibrary(),
@@ -165,7 +194,33 @@ export class CoreSubject implements Subject {
       Array.isArray(ruleModules.mappings) ? ruleModules.mappings : [],
     );
 
-    const tenant = this.buildTenant(name, currency, clock, ids, dimensions, taxCodes, taxProfile, mappings);
+    // The constraint socket's other two plugs (IMPL-051, second half). No fixture reaches this path
+    // with them today — they all arrive through a pack — but "nothing in either runner ever
+    // constructs an AccountCombinationRegistry" was true of both paths, and a fixture that declared
+    // the rules inline would have had them silently dropped.
+    const combinations = AccountCombinationRegistry.fromData(
+      (Array.isArray(ruleModules.accountCombinationRules) ? ruleModules.accountCombinationRules : []).filter(
+        (rule): rule is AccountCombinationRuleData => isRecord(rule),
+      ),
+      (Array.isArray(ruleModules.accountUsageRules) ? ruleModules.accountUsageRules : []).filter(
+        (rule): rule is AccountUsageRuleData => isRecord(rule),
+      ),
+    );
+
+    const tenant = this.buildTenant(
+      name,
+      currency,
+      clock,
+      ids,
+      dimensions,
+      taxCodes,
+      taxProfile,
+      mappings,
+      undefined,
+      undefined,
+      undefined,
+      combinations,
+    );
     tenant.assetService.setRuleModule(ruleModules);
     tenant.costing.setRuleModule(ruleModules);
     tenant.resultAppropriation.setRuleModule(ruleModules);
@@ -229,17 +284,21 @@ export class CoreSubject implements Subject {
     if (typeof input.pack === 'string' || isRecord(input.pack)) {
       const manifest = this.findManifest({ manifest: input.pack });
       const resolved = resolvePack(manifest, this.packModules);
+      // The injected port set reaches the pack path too (IMPL-051). Without this argument the
+      // factory built an in-memory tenant no matter what --subject asked for, so the pack layer
+      // was never once executed against persistence.
       const factory = new TenantFactory(
         ruleModulesFromResolved(resolved),
         clock,
         new DeterministicIdGenerator(clock),
+        this.buildTenant,
       );
       const created = factory.create({ ...input, profile: asString(resolved.profile.id) ?? '' });
       this.tenants.set(created.tenant.id.value, created.tenant);
       const { profile: _profile, ...rest } = created.result;
       return { ...rest, pack: { id: resolved.id, version: resolved.version, contentDigest: resolved.contentDigest } };
     }
-    const factory = new TenantFactory(this.ruleModules, clock, new DeterministicIdGenerator(clock));
+    const factory = new TenantFactory(this.ruleModules, clock, new DeterministicIdGenerator(clock), this.buildTenant);
     const created = factory.create(input);
     this.tenants.set(created.tenant.id.value, created.tenant);
     return created.result;

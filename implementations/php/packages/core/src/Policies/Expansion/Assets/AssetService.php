@@ -16,6 +16,7 @@ use Summae\Core\Substrate\CalendarDate;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Exception\InvalidValue;
 use Summae\Core\Substrate\IdGenerator;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\Uuid;
 
@@ -329,7 +330,7 @@ final class AssetService
             ]);
         }
 
-        $fiscalYear = is_int($input['fiscalYear'] ?? null) ? $input['fiscalYear'] : 0;
+        $fiscalYear = JsonNumber::integerOr($input['fiscalYear'] ?? null, 0);
         $bookValue = $asset->acquisitionCost->subtract($asset->accumulatedDepreciationAt(null));
 
         if ($bookValue->isZero()) {
@@ -438,7 +439,7 @@ final class AssetService
             ), ['assetId' => $asset->id->value]);
         }
 
-        $fiscalYear = is_int($input['fiscalYear'] ?? null) ? $input['fiscalYear'] : 0;
+        $fiscalYear = JsonNumber::integerOr($input['fiscalYear'] ?? null, 0);
         $firstYear = $this->planMonthYear($asset, 1);
 
         if ($fiscalYear < $firstYear || $fiscalYear > $asset->specialDepreciationWindowEnd) {
@@ -536,7 +537,7 @@ final class AssetService
             }
 
             $rate = is_string($raw['rate'] ?? null) ? $raw['rate'] : null;
-            $years = is_int($raw['years'] ?? null) ? $raw['years'] : null;
+            $years = JsonNumber::asInteger($raw['years'] ?? null);
 
             if ($rate === null || $years === null || $years < 1) {
                 continue;
@@ -871,10 +872,11 @@ final class AssetService
      */
     public function runDepreciation(array $input): array
     {
-        $fiscalYear = is_int($input['fiscalYear'] ?? null) ? $input['fiscalYear'] : 0;
-        $period = is_int($input['period'] ?? null) ? $input['period'] : null;
+        $fiscalYear = JsonNumber::integerOr($input['fiscalYear'] ?? null, 0);
+        $period = JsonNumber::asInteger($input['period'] ?? null);
 
         $entriesCreated = 0;
+        $anythingWasDue = false;
         $total = Money::zero($this->baseCurrency);
 
         foreach ($this->assets->all() as $asset) {
@@ -896,13 +898,19 @@ final class AssetService
             // yearly amount and runs the book value below zero. Once, and only once, per asset.
             $this->rebaseAfterSpecialWindow($asset, $fiscalYear);
 
-            [$months, $amount] = $period === null
+            [$months, $amount, $alreadyBooked] = $period === null
                 ? $this->yearTarget($asset, $fiscalYear)
                 : $this->monthTarget($asset, $fiscalYear, $period);
+
+            if ($alreadyBooked) {
+                $anythingWasDue = true;
+            }
 
             if ($months === [] || $amount->isZero()) {
                 continue;
             }
+
+            $anythingWasDue = true;
 
             $bookingDate = $this->bookingDate($asset, $fiscalYear, $period, $months);
 
@@ -941,8 +949,19 @@ final class AssetService
             ]);
         }
 
+        // Two states used to come back under one name (app finding F-40): "the period is done" and
+        // "there was never anything here". An operator told the first hooks the period off; if in
+        // truth no asset was ever capitalised, or the plan starts in a different period, that is
+        // precisely the moment to look. The caller cannot tell them apart on its own — "was there
+        // anything?" is the question this run just answered.
+        //
+        // `alreadyRun` KEEPS its meaning ("this run created nothing"), because that is what every
+        // existing fixture pins — pool-reduced-on-disposal pins it for a period in which the asset
+        // was gone and explains in prose what the flag could not say. Widening the answer is
+        // additive; redefining the flag would rewrite a contract, which is not what a finding gets
+        // to do.
         if ($entriesCreated === 0) {
-            return ['alreadyRun' => true, 'entriesCreated' => 0];
+            return ['alreadyRun' => true, 'nothingDue' => !$anythingWasDue, 'entriesCreated' => 0];
         }
 
         return [
@@ -975,7 +994,11 @@ final class AssetService
      * Year target: all open plan months of the calendar year; amount =
      * yearly allocation (month weights per year) minus what is already booked.
      *
-     * @return array{0: list<int>, 1: Money}
+     * The third element says WHY nothing is open when nothing is: true = every month of this
+     * year is already booked, false = this asset has no month here at all. Two different answers
+     * that `runDepreciation` used to report under one word (app finding F-40).
+     *
+     * @return array{0: list<int>, 1: Money, 2: bool}
      */
     private function yearTarget(Asset $asset, int $fiscalYear): array
     {
@@ -987,7 +1010,7 @@ final class AssetService
         }
 
         if (!isset($monthsByYear[$fiscalYear])) {
-            return [[], Money::zero($this->baseCurrency)];
+            return [[], Money::zero($this->baseCurrency), false];
         }
 
         if ($asset->scheduleIsAuthoritative()) {
@@ -1005,7 +1028,7 @@ final class AssetService
             $yearAmounts = $asset->acquisitionCost->allocate(...$weights);
             $yearIndex = array_search($fiscalYear, $years, true);
             if ($yearIndex === false) {
-                return [[], Money::zero($this->baseCurrency)];
+                return [[], Money::zero($this->baseCurrency), false];
             }
             $yearAmount = $yearAmounts[$yearIndex];
         }
@@ -1024,18 +1047,24 @@ final class AssetService
 
         $amount = $yearAmount->subtract($bookedAmount);
 
-        if ($openMonths === [] || !$amount->isPositive()) {
-            return [[], Money::zero($this->baseCurrency)];
+        if ($openMonths === []) {
+            return [[], Money::zero($this->baseCurrency), true];
         }
 
-        return [$openMonths, $amount];
+        if (!$amount->isPositive()) {
+            return [[], Money::zero($this->baseCurrency), false];
+        }
+
+        return [$openMonths, $amount, false];
     }
 
     /**
      * Month target: the plan month that falls in (fiscalYear, period) —
      * amount from the flat monthly schedule (determinismus.md §2).
      *
-     * @return array{0: list<int>, 1: Money}
+     * Third element as in `yearTarget`: already booked, or never due here.
+     *
+     * @return array{0: list<int>, 1: Money, 2: bool}
      */
     private function monthTarget(Asset $asset, int $fiscalYear, int $period): array
     {
@@ -1055,13 +1084,13 @@ final class AssetService
             }
 
             if ($asset->isMonthBooked($planMonth)) {
-                return [[], Money::zero($this->baseCurrency)];
+                return [[], Money::zero($this->baseCurrency), true];
             }
 
-            return [[$planMonth], $asset->monthlySchedule[$planMonth - 1]];
+            return [[$planMonth], $asset->monthlySchedule[$planMonth - 1], false];
         }
 
-        return [[], Money::zero($this->baseCurrency)];
+        return [[], Money::zero($this->baseCurrency), false];
     }
 
     /**
@@ -1268,7 +1297,7 @@ final class AssetService
                 'immediateMax' => $raw['immediateMax'],
                 'poolMin' => is_string($raw['poolMin'] ?? null) ? $raw['poolMin'] : null,
                 'poolMax' => is_string($raw['poolMax'] ?? null) ? $raw['poolMax'] : null,
-                'poolYears' => is_int($raw['poolYears'] ?? null) && $raw['poolYears'] >= 1 ? $raw['poolYears'] : null,
+                'poolYears' => (JsonNumber::asInteger($raw['poolYears'] ?? null) ?? 0) >= 1 ? JsonNumber::asInteger($raw['poolYears'] ?? null) : null,
                 'poolReducedOnDisposal' => is_bool($raw['poolReducedOnDisposal'] ?? null)
                     ? $raw['poolReducedOnDisposal']
                     : null,
@@ -1322,11 +1351,9 @@ final class AssetService
             return null;
         }
 
-        if (is_int($value)) {
-            $units = $value;
-        } elseif (is_float($value) && $value === floor($value)) {
-            $units = (int) $value;
-        } else {
+        $units = JsonNumber::asInteger($value);
+
+        if ($units === null) {
             throw new DomainError('E_INPUT_INVALID', 'acquireAsset: "totalUnits" must be a whole number', [
                 'totalUnits' => DomainError::rejectedValue($value),
             ]);
@@ -1446,7 +1473,7 @@ final class AssetService
                 continue;
             }
 
-            $factor = is_int($raw['factor'] ?? null) ? $raw['factor'] : null;
+            $factor = JsonNumber::asInteger($raw['factor'] ?? null);
             $maxRate = is_string($raw['maxRate'] ?? null) ? $raw['maxRate'] : null;
 
             if ($factor === null || $factor < 1 || $maxRate === null) {
@@ -1493,7 +1520,9 @@ final class AssetService
 
         $months = is_float($value) && $value === floor($value) ? (int) $value : $value;
 
-        if (!is_int($months) || $months < 1) {
+        $months = JsonNumber::asInteger($months);
+
+        if ($months === null || $months < 1) {
             throw new DomainError(
                 'E_INPUT_INVALID',
                 'acquireAsset: "usefulLifeMonths" must be a whole number of months, at least 1',
@@ -1507,8 +1536,13 @@ final class AssetService
     private function usefulLifeMonths(string $assetClass): int
     {
         foreach (is_array($this->ruleModule['usefulLife'] ?? null) ? $this->ruleModule['usefulLife'] : [] as $raw) {
-            if (is_array($raw) && ($raw['assetClass'] ?? null) === $assetClass && is_int($raw['months'] ?? null)) {
-                return $raw['months'];
+            if (!is_array($raw) || ($raw['assetClass'] ?? null) !== $assetClass) {
+                continue;
+            }
+
+            $months = JsonNumber::asInteger($raw['months'] ?? null);
+            if ($months !== null) {
+                return $months;
             }
         }
 

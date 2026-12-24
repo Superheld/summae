@@ -8,7 +8,333 @@ versioning per SemVer (0.x: minor may break).
 > `F-0xx` → `SPEC-0xx`, `F-CROSS-001` → `SPEC-C01`, `NF-0xx` → `IMPL-0xx`; the numbers are
 > unchanged. These notes keep the IDs they were published with, because a released note
 > should describe what was released. The mapping lives at the top of
-> [`FINDINGS-OPEN.md`](FINDINGS-OPEN.md).
+> [`docs/FINDINGS-OPEN.md`](docs/FINDINGS-OPEN.md).
+
+## 0.19.0 — 2026-12-24
+
+### An operation is all or nothing (IMPL-049, F-CORE-057)
+
+**Every version up to 0.18.0 keeps half of a refused posting.** `postVoucher` stores the voucher and
+then posts; if the posting is refused — unknown account, lines that do not balance, closed period —
+the voucher and its audit record stayed. The corrected retry then left two vouchers with one number,
+and `duplicateVouchers` reported a duplicate nobody had entered. Provisions, deferrals, inventory,
+assets and the input-tax adjustment write in the same order and were affected in the same way.
+
+Every operation now runs in a unit of work: all of its writes, or none, including the configuration
+the process holds in memory. `tenant.atomically(…)` bundles several operations into one act.
+
+**Books that already contain such vouchers are left as they are** — the audit trail names them, and
+deleting what the trail names would be the larger defect.
+
+**Breaking for custom adapters:** `Tenant.fromPorts` (Node) and the `Tenant` constructor (PHP) take a
+`UnitOfWork`, and it is required. The in-memory and database adapters shipped here pass it already.
+
+### Parallel writers queue instead of breaking the audit trail (IMPL-062)
+
+Two processes writing at the same moment could link two audit records behind the same predecessor.
+`auditTrailIntegrity` then reports `linkMismatch` — for good, because an append-only chain cannot be
+repaired — and some calls failed with `E_UNEXPECTED`. Each operation now takes the tenant's write lock
+before it reads anything. A writer that does not get its turn in time is refused with the new
+`E_WRITE_CONFLICT`: nothing was written, and repeating the same call is the right answer. Verified with
+real processes on SQLite in both languages and on Postgres in PHP.
+
+If you posted in parallel before this version, run `auditTrailIntegrity` and document a break it
+reports; the handbook says how to read one.
+
+Configuration operations no longer write back the whole record from memory, which let one long-lived
+process undo what another had configured.
+
+### The installed CLI contains the packs it offers (IMPL-063)
+
+`summae init --pack de` failed in every published version of both CLIs: the packs were looked up
+relative to the repository and were not part of the package. They ship inside it now. An unknown pack
+is `E_INPUT_INVALID` and names the known ones, instead of `E_UNEXPECTED`. The npm CLI can also be
+`require`d; its CommonJS build crashed on load.
+
+Both CLIs are now installed from their packed form and used, in CI and before anything is published.
+
+### Which databases work, corrected
+
+The handbook promised Postgres for the Node adapter in four places. There is none and never was: the
+library's interface is synchronous and Node's Postgres drivers are not. For PHP it listed MySQL and
+MariaDB next to SQLite and Postgres; those two have never been tested, and it says so now. CI runs the
+full suite against Postgres in addition to SQLite.
+
+### The pack layer runs against a database now, for the first time (IMPL-051)
+
+`--subject=database` swaps the conformance runner's port set by handing `CoreSubject` a builder. The
+`setup` path honoured it. The **pack** path did not: it went through `TenantFactory`, which called
+`Tenant::inMemory` itself — so **every pack fixture ran in memory in both subjects**, and the whole
+pack layer (resolver, modules, all three policy kinds) had never once been executed against real
+persistence. Two fixtures that pin exactly the behaviour a reported defect broke were green through
+all of it, because the run that would have failed never reached them.
+
+`TenantFactory` takes the port set as an injected argument now, defaulted to `Tenant::inMemory` so
+no existing caller moves — an embedding that wants a database-backed tenant *from a pack* has the
+seam a factory is for. Both runners pass their builder into it, and the setup path additionally
+builds the `AccountCombinationRegistry` that nothing in either runner had ever constructed.
+
+**The guard does not rest on the suite being green**, because the suite was green before the fix
+too, on a run that executed the wrong code. `PackPathPortSetTest` /
+`pack-path-port-set.test.ts` assert that the builder is *called*, with the pack's data in it — the
+tax-rounding granularity, the pinned pack identity and the constraint rules, not a name and
+defaults. The PHP `runner` coverage floor rose 82 → 89 with them.
+
+### One ordering rule for domain strings (IMPL-053)
+
+PHP compared strings with `strcmp` — UTF-8 bytes, therefore Unicode **code points** — and Node with
+`<`, which is UTF-16 **code units**. The two agree across the whole BMP and invert above it, because
+UTF-16 spells an astral character as a surrogate pair in `D800..DFFF` and so sorts it ahead of
+`E000..FFFF`. Account numbers accept every character but whitespace and control characters, partner
+names accept anything, and both feed `journalExport` streams whose bytes are hashed into the export
+manifest — so a chart or a customer list with an emoji in it would have produced two different
+normative exports from the same books.
+
+The rule is now UTF-16 code units, named once per language (`Substrate\StringOrder` /
+`substrate/string-order.ts`) and reached from roughly forty comparison sites across the core, both
+persistence adapters and both conformance runners. It was not a free choice: RFC 8785 already sorts
+the canonical JSON's keys that way, and one convention for the keys and another for the values
+inside them is the worse half of both.
+
+**The conversion already existed** — `CanonicalJson` had carried a private `utf16SortKey` for this
+exact reason since the format was written, used in one method while every other comparator kept the
+plain call. A rule with one user is a rule with one exception, so the guards check both directions:
+`StringOrderParityTest` forbids the raw comparisons on the PHP side, `string-order-guard.test.ts`
+forbids locale collation on the Node side, and both assert the rule is actually *reached*.
+
+**The sweep found a second divergence that needed no astral character at all:** `assetSchedule`
+ordered account numbers in Node with `localeCompare`, so any chart mixing upper- and lower-case
+account numbers already produced a different asset schedule from the two engines.
+
+Pinned by `determinism/string-order-above-bmp`, which carries U+1F600 and U+FF01 in account numbers
+and partner names, asserts the order through `accounts` and both `journalExport` streams, and — via
+its `setup.tenant` — runs in the cross-test, so those strings are written by one engine and read
+byte-for-byte by the other.
+
+### An adversarial-input pass before 0.19.0 — seven findings, and six of them were the same shape
+
+Deliberately wrong input was sent at both engines before tagging. Seven defects came back
+(IMPL-054 … IMPL-060), and six share one failure shape: **a broken input came back as a plausible
+answer instead of a refusal.** An empty trial balance, a VAT return with 0.00 in every box, a report
+for parameters the CLI never read, a stock position of −5,000.00, a GoBD Z3 data carrier containing
+every year instead of the one requested. None of them looks like a failure at the call site.
+
+**Two wrote to the books differently in the two languages**, which is the top quality policy failing
+rather than a bug in one engine:
+
+- **`2026.0` was not an integer here and was one in Node** (IMPL-054). The parameter contract says
+  under `types.integer` that `2026` and `2026.0` are the same value and both are accepted; Node gets
+  that from `Number.isInteger` and PHP does not. `Parameters::asInteger` existed to end the old
+  `is_int(…) ? … : <default>` idiom and said so in its own docblock — the migration reached eighteen
+  call sites and stopped, leaving forty. `closePeriod` therefore closed the period in one engine and
+  raised `E_PERIOD_UNKNOWN` in the other, `createVoucher` stored `economicYear` on one side of a
+  shared database and dropped it on the other, and `gdpduExport` fell back to *all years* here while
+  Node exported the one asked for. The rule now has one home (`Substrate\JsonNumber`) and
+  `WholeNumberParityTest` greps for the idiom.
+- **A JSON object whose keys spell a list was booked as one** (IMPL-055). `{"0":a,"1":b}` becomes a
+  PHP list under `json_decode(…, true)`, so a posting sent that way was written here and refused by
+  Node — one engine with a journal entry in its manifest, the other with an empty ledger and
+  different content hashes. It was order-dependent too: `{"1":b,"0":a}` was correctly refused, so
+  whether a voucher was booked depended on how the client sorted its keys. Caught at the JSON
+  boundary now, where the distinction still exists.
+
+**The rest, in one line each:**
+
+- A **negative `unitCost`** posted a negative stock position with a matching entry on the change
+  account — the quantity was sign-checked and the unit value was not (IMPL-056).
+- The **CLI substituted `{}`** for a missing `@file`, a JSON array or a bare number, so a typo came
+  back as `E_ENTRY_TOO_FEW_LINES` and `--params '[1,2]'` produced a report with exit 0 (IMPL-057).
+- **`required: true` was declared on fifteen projections and enforced by nothing**, an impossible
+  date like `2026-02-30` passed the shape check and detonated later as a raw exception, and every
+  value-object refusal left the dispatcher unclassified as `E_UNEXPECTED` (IMPL-058).
+- **`quarter: 9` filed a return with 0.00 in every box** while `month: 13` beside it was refused, and
+  an explicit `quarter: 0` silently meant the whole year (IMPL-059).
+- An **unknown CLI flag** left as a stack trace with exit 255, `init --dir` on a missing directory
+  leaked a Laravel internal, and a **control character** in `mediaName` made `index.xml` — the
+  DTD-declared carrier handed to an auditor — stop being XML at that byte (IMPL-060).
+
+**Three were invisible to every existing gate, for reasons worth repeating.** The negative unit value
+was *identical in both engines*, so the cross-test and the shared oracle agreed on the same wrong
+number. `required` was declared, mirrored into both languages and compared against the contract file
+by a test that checks the declaration rather than the enforcement. And the whole-valued float
+**cannot be written as a fixture at all**: `CanonicalJson` forbids floats, and in Node
+`JSON.parse('2026.0')` yields `2026` before a test can see it — the one shape both shared test
+formats erase is the one shape the two languages disagreed about.
+
+**What the pass did NOT find is part of the result.** Money and decimals came back clean against both
+engines, twice, over roughly thirty hostile amounts — `"1e5"`, `"-0.00"`, `"NaN"`, a 40-digit amount,
+fullwidth digits, U+2212 minus, mixed currency and scale across lines — including the decimal-echo
+invariant where `brick/math` keeps scale and `big.js` normalises. So did the book invariants, the
+string surface and pack input.
+
+**Two decisions came out of the pass rather than two more fixes.** Enforcing `required` broke the
+SF-15 cross-test, whose oracle *is* `journalExport` without a fiscal year — the whole ledger across
+every year a fixture writes. The projection has always defined that absent case, `gdpduExport`
+declares the same parameter optional with the same meaning, and a caller has depended on it for the
+life of the project: so the **declaration** was wrong rather than fourteen call sites, and
+`journalExport.fiscalYear` is optional now with the reasoning in the contract file. And the three new
+fixtures pushed the Postgres run past `max_connections` (IMPL-061) — the runner opened a connection
+per fixture and closed none, which is invisible against SQLite `:memory:` and a server-side client
+slot against Postgres. The suite had been sitting just under the limit; it dies at 214 and now closes
+what it opens.
+
+New test data: `parameter-contract-boundaries`, `negative-unit-value` and `gdpdu-control-character`
+in the conformance suite, `WholeNumberInputTest` / `WholeNumberParityTest` / `JsonInputTest` /
+`JsonArgumentTest` / `CliErrorContractTest` per language, and an `absentRequired` rule in
+`api-parameters.json`.
+
+
+### The order of a repository read is a contract now, not a property of SQLite (IMPL-048)
+
+Two adapters agreed on the order of every list they return, and nothing said they had to. Node
+ordered nine reads by `ORDER BY rowid` — a column that exists in no other engine, so those queries
+would not merely sort differently off SQLite, they would fail. PHP ordered three of the same reads
+by nothing at all and got scan order, which SQL guarantees nothing about. Most of it was absorbed
+downstream by re-sorting in application code, but `open_items.all()` and `assets.all()` were sorted
+in **neither** language's — they agreed because UUIDv7 is time-ordered, so id order happened to
+equal insertion order. `journalExport` emits its `vouchers` and `partners` streams in repository
+order and sorts nothing itself, so byte identity of the normative export rested on that coincidence.
+
+**The rule:** every read that answers with more than one record answers in a total order over
+domain values, established by the adapter **in its own code after hydration**, never by `ORDER BY`
+— a query without one promises nothing, and one over a text column sorts by the connection's
+collation. It sits on the ports in both languages, method by method, and three doc comments had to
+say what they meant: "in creation order", "in acquisition order" and "in the order they were
+recognised" are all **by ID**, because a store has no column for when an object was made. One
+deliberate exception, `AuditTrail.find`, which pages in the store and orders over the integer `seq`.
+
+**The guard makes the store adversarial**, because a test that merely checks the order would pass on
+SQLite regardless: `RepositoryOrderContractTest` / `repository-order-contract.test.ts` empty every
+`summae_*` table and re-insert the rows **backwards**, then demand thirteen reads come back
+unchanged — and read the audit trail back as a *chain* rather than a sorted list, since every record
+names its predecessor's hash.
+
+**The document columns are pinned to `text`.** `t.json()` / `$table->json()` is textual on SQLite
+and Postgres but binary on MySQL, where it reorders object keys and strips whitespace — and the
+cross-test has compared stored documents byte for byte since format 0.10. SQLite cannot be asked
+whether this holds (both spellings map to the same column there), so the guard records the schema
+**builder** itself and refuses a `json` call.
+
+**Pinning the type found a live Postgres defect:** nine fixtures crashed the moment
+`audit_log.payload` stopped being a `json` column, because `AuditSql`'s Postgres branch reads into
+the payload with `->>`, which needs a json value. That filter is SPEC-018 — the criteria travelling
+to the store so a screen's cost does not scale with the age of the books — so it stays, with a cast
+per row in the predicate where it is visible.
+
+**Also corrected, because a claim nothing checks goes stale:** the Node knex package advertised
+"better-sqlite3 / pg" in its description and in `implementations/node/CLAUDE.md`. There is no `pg`
+dependency, `sync-db.ts` hard-codes the `better-sqlite3` client, and the audit filter carries only
+the SQLite branch. The reason is structural — the core ports are synchronous and `pg` is async-only
+— and is now stated where the claim was.
+
+**One finding opened on the way (IMPL-053):** PHP compares strings with `strcmp` (UTF-8 byte =
+code-point order), Node with `<` (UTF-16 code-unit order). They agree across the whole BMP and
+disagree above it, so an astral character in an account number or a partner name would order
+`accounts.all()` and `partners.all()` differently in the two engines — on two streams whose bytes
+are hashed into the export manifest. The project solved exactly this once, deliberately, in
+`CanonicalJson`'s private `utf16SortKey`, and nowhere else.
+
+
+### The app inbox, worked through — five defects fixed, three questions written down instead
+
+`docs/FINDINGS-APP.md` arrived on 2026-08-30: an embedding application's register of what it needed
+from summae and did not get, forty entries, eight of them open. It is the return value of
+dogfooding, and it earned its keep twice over — not only through the eight, but through what looking
+for them turned up.
+
+**Five were defects and are fixed in both languages, each with a fixture or a per-language guard
+that fails without it** (checked, not assumed):
+
+- **A knex or Laravel tenant could not have the pack's constraint rules at all** (app F-34). The
+  socket was built in 0.16.0 and `de@2026.16` ships three rules for it — § 17 UStG, § 19, no private
+  withdrawal on a capital company's `2400`. `Tenant.fromPorts` grew a thirteenth parameter for the
+  registry and the knex factory called twelve; the Laravel factory did not accept one at all and
+  built its `Ledger` without `legalForms` and `taxProfile` besides, so the `appliesWhen` conditions
+  would have been permanently dormant too. Everything was in force in memory and inert behind a
+  database, and `tenantConfiguration` reported two empty lists to an embedding that could watch the
+  rules resolve. `AccountCombinationRegistry` was also never exported from the core, so the adapter
+  could not have named the type it was missing. Guarded now by
+  `ConstraintRulesPersistedTest` / `constraint-rules-persisted.test.ts`.
+- **`provisionRegister` and `deferralRegister` answered an unknown filter word with an empty list**
+  (app F-37). Three of six inputs were checked and three were not, and the damage is not cosmetic:
+  an empty list of receivables looks like a filter, an empty provision register reads as *this
+  business has no provisions*. `status: 'offen'` wrote that sentence. Both now refuse with
+  `E_INPUT_INVALID`, in `openItems`' pattern, and the repertoires are exported so nobody has to copy
+  them.
+- **`alreadyRun: true` also meant "there was never anything here"** (app F-40). Both periodic runs
+  now return `nothingDue` beside it. `alreadyRun` deliberately keeps its meaning: `pool-reduced-on-disposal`
+  pins it for a period in which the asset was already gone — a nothing-due case — and explains in
+  prose what the flag could not. That fixture is the best evidence for the finding and the reason the
+  answer is widened rather than redefined.
+- **An output tax code on an input entry produced an impossible reporting key** (app F-33).
+  `vatReturn.gapWarnings` gains `reporting_key_sign_mismatch`: a key whose base and tax point in
+  opposite directions. The application proposed a refusal at `postVoucher` as "the stronger answer";
+  checking it against the shipped pack shows it is much the larger one, and that is written up rather
+  than skipped — see below.
+- **`de`'s account 4900 was called "Erträge aus Anlagenabgang"** while `de-guv` maps 4900–4999 to
+  *Sonstige betriebliche Erträge* and three different transactions now book there (app F-39).
+  Renamed; `de-konten@2026.9`, `de@2026.17`. No mapping and no posting changes — only the account
+  sheet stops saying a provision release came from selling a machine.
+
+**Three were not defects**, and building the first plausible answer to any of them would have been
+worse than leaving them open. They are in `docs/proposals/app-inbox-questions.md` with options, costs
+and a recommendation: whether `remeasureProvision` may reopen a settled provision, whether dimensions
+belong on a Z3 carrier (`notProvided` admits the gap in the meantime), and whether an output tax code
+on an input entry should be refused rather than warned about.
+
+**That last one carries a finding the application could not have had.** A refusal has to know which
+codes are input codes, and the obvious derivation — the tax account's subtype — is wrong for three of
+the ten German codes: `RC13b`, `IGE19` and `IGE7` all book to a `tax_out` account and all belong on an
+**input** entry, because reverse charge is exactly the case where the recipient owes the tax. A rule
+reading "output account implies output direction" would refuse the three codes that make the rule
+interesting. A refusal that is wrong about legitimate bookkeeping is worse than the silence it
+replaces, so what shipped is the warning — whose predicate needs no pack data at all and catches every
+other route to the same broken composition.
+
+### Three findings of our own, and all three came out of working the inbox rather than from it
+
+- **IMPL-050 — the subtype repertoire and the format disagreed, and both claimed to be checked.**
+  `ACCOUNT_SUBTYPES` carries a docblock saying it is published because *"a claim nothing checks goes
+  stale"*, and nothing checked it. Format 0.10 added `inventory` and `provision`, the 0.18.0 notes
+  above announce the growth "from eleven to thirteen", and `format.schema.json` went on declaring
+  eleven for two weeks with every gate green — while 29 accounts in the two shipped packs used the
+  missing values. Invisible because `$defs/module.data` is deliberately open, so pack modules are
+  never held against `$defs/account`, and because the cross-test compares stored accounts between
+  engines without validating them. Schema corrected; `AccountRepertoireTest` /
+  `account-repertoire.test.ts` hold both repertoires **and their order** against it in both
+  languages. `ACCOUNT_TYPES` is exported alongside (app F-35) — PHP never had that gap, because a
+  native enum enumerates itself, which is precisely why it went unnoticed on the side that erases.
+- **IMPL-052 — PHP escaped the forward slash and Node did not.** `JSON_UNESCAPED_SLASHES` was set in
+  two of ten encode sites. One of the eight without it was the persistence hydrator, so on a shared
+  database a stored string containing `/` came out as different bytes from the two engines; the
+  others were every CLI output path. Same shape as IMPL-046's `[]` versus `{}` and invisible for the
+  same reason — no fixture had ever put a slash inside a stored string. The one that finally did was
+  written for an app finding about something else entirely, and the cross-test caught it on the first
+  run: 368 green, 1 red, on "Versicherungsprämie 2026/2027". RFC 8785 does not escape the solidus, so
+  Node was right. `JsonEncodingParityTest` now greps all four source trees.
+- **IMPL-051 — no pack fixture has ever run against a database**, and this one stays **open**. It is
+  the answer to the cross-check app F-34 asked for, and it is worse than that finding assumed:
+  `xx-10-constraint-rules-readable` and `de-entgeltminderung-erzwungen-current` pin exactly the
+  behaviour that was broken and were green throughout, because `CoreSubject::createTenant` hard-codes
+  `TenantFactory` on the pack branch and `TenantFactory` hard-codes `Tenant::inMemory`. The injected
+  builder — the whole mechanism by which `--subject=database` swaps the port set — is not consulted
+  there, and the path that does consult it cannot carry the registry anyway. So the entire pack layer
+  is unverified against real persistence and has been since packs existed. Left open on purpose: the
+  fix is a change to the core's composition layer driven by a test concern, and it wants deciding
+  rather than doing. Acceptance criterion is cheap to state — `de-entgeltminderung-erzwungen-current`
+  must be able to fail under `--subject=database`.
+
+**The pattern across all three is one sentence, and it is the inbox's own:** every one of them was
+found by putting two answers of the same system side by side — a repertoire against the format that
+declares it, one engine's bytes against the other's, a pack's rules against the tenant it configured.
+None of them was found by reading code.
+
+### Moved
+
+`FINDINGS-OPEN.md` and `FINDINGS-CLOSED.md` now live in `docs/`, beside the three censuses and the
+new `FINDINGS-APP.md`. Nothing mechanical referenced the old paths; the prose that did — root
+`CLAUDE.md`, `testing/README.md`, two relative links that had silently started pointing one level too
+high — was corrected rather than left to rot.
 
 ## 0.18.0 — 2026-08-29
 

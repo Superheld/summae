@@ -1,9 +1,10 @@
 COMPOSE = docker compose
 PHP     = $(COMPOSE) run --rm php
+PG      = $(COMPOSE) --profile db run --rm -e SUMMAE_DB_DRIVER=pgsql -e SUMMAE_DB_HOST=postgres php
 NODE    = cd implementations/node &&
 
-.PHONY: build install test stan check shell fixtures fixtures-strict fixtures-db cross \
-        node-install node-test node-fixtures node-fixtures-db check-node check-all
+.PHONY: build install test stan check shell fixtures fixtures-strict fixtures-db fixtures-pg cross \
+        node-install node-test node-fixtures node-fixtures-db check-node check-all check-packaging
 
 # ---------------------------------------------------------------------------
 # PHP (in Docker — no local PHP needed)
@@ -25,6 +26,11 @@ fixtures-db:  ## The same fixtures against the DATABASE adapter (SQLite)
 	# That is exactly how a missing AuditWriter in DatabaseTenantFactory went unnoticed
 	# until CI found it — everything was green locally, because `check` did not know this run.
 	$(PHP) php runner/bin/run-fixtures.php --strict --subject=database
+
+fixtures-pg:  ## The same fixtures against Postgres, plus the multi-process test
+	$(COMPOSE) --profile db up -d --wait postgres
+	$(PG) php runner/bin/run-fixtures.php --strict --subject=database
+	$(PG) vendor/bin/phpunit --filter ConcurrentWritersTest
 
 build:        ## Build the PHP image
 	$(COMPOSE) build php
@@ -77,3 +83,7 @@ cross:        ## SF-15 cross-test (both directions): PHP <-> Node on one shared 
 	$(NODE) pnpm exec tsx runner/bin/cross-read.ts
 
 check-all: check check-node cross  ## The full Definition of Green: both gates and the cross-test
+
+check-packaging: ## Install the packages the way a user does, and use them (needs the network)
+	./bin/check-packaging.sh node
+	$(COMPOSE) run --rm -w /app php ./bin/check-packaging.sh php

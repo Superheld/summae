@@ -7,6 +7,7 @@ import type {
   VoucherRepository,
 } from '../../port.js';
 import { FORMAT_VERSION } from '../../substrate/format-version.js';
+import { compareStrings } from '../../substrate/string-order.js';
 
 /**
  * Where identifying data can sit in these books, and how much of it is actually there (F-CORE-041).
@@ -109,7 +110,7 @@ export class PersonalDataDescriptionProjection {
       // Which address keys this tenant's data actually uses. The format declares a recommended
       // shape and does not forbid others, so the only truthful answer to "what is in there" is to
       // look — which is exactly the question a hand-written inventory cannot answer.
-      addressKeys: [...addressKeys].sort(),
+      addressKeys: [...addressKeys].sort(compareStrings),
       counts: {
         partners: partners.length,
         vouchers: vouchers.length,

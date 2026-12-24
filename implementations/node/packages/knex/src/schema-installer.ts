@@ -9,6 +9,16 @@ export const TABLE_PREFIX = 'summae_';
  * (`packages/laravel/src/Schema/SchemaInstaller.php`), so that both languages can work on the same
  * data set. Journal append-only; balances are projections — the database never computes, it holds
  * JSON documents on the aggregate.
+ *
+ * **The documents are `text`, never a native JSON column, and that is a format decision (IMPL-048).**
+ * `t.json()` reads like the more precise type and on two of the three supported engines it is: on
+ * SQLite and Postgres it is textual and hands back the bytes it was given. MySQL's `JSON` is
+ * **binary** — it reorders object keys and strips insignificant whitespace on the way in — so a
+ * document written there comes back canonicalised by the database rather than by us. Since format
+ * 0.10 the cross-test compares the stored documents byte for byte between the two engines, and the
+ * audit chain hashes the re-canonicalised record rather than the stored bytes; the first would then
+ * be comparing MySQL's rewrite, and the second would hide it. A column that stores exactly what it
+ * was handed is the only one that keeps "one database, several engines, one truth" true.
  */
 const TABLES: ReadonlyArray<{ name: string; define: (t: Knex.TableBuilder) => void }> = [
   {
@@ -38,7 +48,7 @@ const TABLES: ReadonlyArray<{ name: string; define: (t: Knex.TableBuilder) => vo
       t.date('start');
       t.date('end');
       t.string('status', 16).defaultTo('open');
-      t.json('periods');
+      t.text('periods');
       t.unique(['tenant_id', 'year']);
     },
   },
@@ -47,7 +57,7 @@ const TABLES: ReadonlyArray<{ name: string; define: (t: Knex.TableBuilder) => vo
     define: (t) => {
       t.uuid('id').primary();
       t.uuid('tenant_id').index();
-      t.json('payload');
+      t.text('payload');
     },
   },
   {
@@ -64,7 +74,7 @@ const TABLES: ReadonlyArray<{ name: string; define: (t: Knex.TableBuilder) => vo
       t.string('recorded_at', 40);
       t.uuid('voucher_id');
       t.text('text');
-      t.json('lines');
+      t.text('lines');
       t.uuid('reverses').nullable();
       t.uuid('reversed_by').nullable();
       t.unique(['tenant_id', 'fiscal_year', 'sequence_number']);
@@ -83,7 +93,7 @@ const TABLES: ReadonlyArray<{ name: string; define: (t: Knex.TableBuilder) => vo
       t.uuid('voucher_id');
       t.date('opened_at');
       t.uuid('partner_id').nullable();
-      t.json('settlements');
+      t.text('settlements');
     },
   },
   {
@@ -91,7 +101,7 @@ const TABLES: ReadonlyArray<{ name: string; define: (t: Knex.TableBuilder) => vo
     define: (t) => {
       t.uuid('id').primary();
       t.uuid('tenant_id').index();
-      t.json('payload');
+      t.text('payload');
     },
   },
   {
@@ -99,8 +109,8 @@ const TABLES: ReadonlyArray<{ name: string; define: (t: Knex.TableBuilder) => vo
     define: (t) => {
       t.uuid('id').primary();
       t.uuid('tenant_id').index();
-      t.json('payload');
-      t.json('state');
+      t.text('payload');
+      t.text('state');
     },
   },
   {
@@ -115,7 +125,7 @@ const TABLES: ReadonlyArray<{ name: string; define: (t: Knex.TableBuilder) => vo
       t.integer('period');
       t.integer('version');
       t.string('status', 16);
-      t.json('payload');
+      t.text('payload');
       t.unique(['tenant_id', 'fiscal_year', 'period', 'version']);
     },
   },
@@ -131,7 +141,7 @@ const TABLES: ReadonlyArray<{ name: string; define: (t: Knex.TableBuilder) => vo
       t.integer('fiscal_year');
       t.integer('period');
       t.integer('version');
-      t.json('payload');
+      t.text('payload');
       t.unique(['tenant_id', 'fiscal_year', 'period', 'version']);
     },
   },
@@ -145,7 +155,7 @@ const TABLES: ReadonlyArray<{ name: string; define: (t: Knex.TableBuilder) => vo
       t.uuid('tenant_id').index();
       t.string('account', 32);
       t.string('status', 16);
-      t.json('payload');
+      t.text('payload');
     },
   },
   {
@@ -158,7 +168,7 @@ const TABLES: ReadonlyArray<{ name: string; define: (t: Knex.TableBuilder) => vo
       t.uuid('tenant_id').index();
       t.string('kind', 32);
       t.string('status', 16);
-      t.json('payload');
+      t.text('payload');
     },
   },
   {
@@ -181,7 +191,7 @@ const TABLES: ReadonlyArray<{ name: string; define: (t: Knex.TableBuilder) => vo
       t.string('base_currency', 3);
       t.string('pack_id').nullable();
       t.string('pack_version').nullable();
-      t.json('config');
+      t.text('config');
     },
   },
   {
@@ -190,7 +200,7 @@ const TABLES: ReadonlyArray<{ name: string; define: (t: Knex.TableBuilder) => vo
       t.bigIncrements('seq');
       t.uuid('id').unique();
       t.uuid('tenant_id').index();
-      t.json('payload');
+      t.text('payload');
     },
   },
 ];

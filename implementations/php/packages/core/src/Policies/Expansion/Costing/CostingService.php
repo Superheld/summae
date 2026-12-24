@@ -17,10 +17,12 @@ use Summae\Core\Substrate\AccountType;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Exception\InvalidValue;
 use Summae\Core\Substrate\IdGenerator;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\PeriodRef;
 use Summae\Core\Substrate\Rational;
 use Summae\Core\Substrate\Side;
+use Summae\Core\Substrate\StringOrder;
 use Summae\Core\Substrate\Uuid;
 
 /**
@@ -289,8 +291,8 @@ final class CostingService
     public function run(array $input): CostingRun
     {
         $this->applyPendingScheme();
-        $fiscalYear = is_int($input['fiscalYear'] ?? null) ? $input['fiscalYear'] : 0;
-        $period = is_int($input['period'] ?? null) ? $input['period'] : 0;
+        $fiscalYear = JsonNumber::integerOr($input['fiscalYear'] ?? null, 0);
+        $period = JsonNumber::integerOr($input['period'] ?? null, 0);
         $periodRef = new PeriodRef($fiscalYear, $period);
 
         // Primary-cost intake: expense lines with costCenter dimension.
@@ -842,7 +844,7 @@ final class CostingService
         }
 
         $codes = array_values(array_unique(array_map(strval(...), $codes)));
-        usort($codes, static fn (string $a, string $b): int => strcmp($a, $b));
+        usort($codes, StringOrder::compare(...));
 
         if ($codes === []) {
             return [];
@@ -918,7 +920,7 @@ final class CostingService
     private function serializeTotals(array $totals): array
     {
         $codes = array_map(strval(...), array_keys($totals));
-        usort($codes, static fn (string $a, string $b): int => strcmp($a, $b));
+        usort($codes, StringOrder::compare(...));
 
         $rows = [];
         foreach ($codes as $code) {

@@ -30,12 +30,17 @@ declare(strict_types=1);
  * uncovered piece, `SummaeServiceProvider`, got its test the same day (`ServiceProviderTest`
  * on orchestra/testbench), which took the package from 96.97 to 99.11 — so the floor rose with
  * it, as floors here only ever do.
+ *
+ * `runner` rose from 82 to 89 on 2026-08-31 (IMPL-051). `PackPathPortSetTest` drives
+ * `DatabaseSubjectFactory` and the pack branch of `CoreSubject::createTenant` from a unit test for
+ * the first time — code the conformance run had always *executed* without any test asserting
+ * anything about it, which is the same shape as the finding it closes.
  */
 const FLOORS = [
     'core' => 91.0,
     'cli' => 87.0,
     'laravel' => 98.0,
-    'runner' => 82.0,
+    'runner' => 89.0,
 ];
 
 $file = $argv[1] ?? 'coverage.xml';

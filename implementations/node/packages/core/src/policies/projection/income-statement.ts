@@ -6,6 +6,7 @@ import { Money } from '../../substrate/money.js';
 import { isBalanceCarrying } from '../../substrate/types.js';
 import { integerOr } from './parameters.js';
 import { UNASSIGNED, UNASSIGNED_LABEL } from './mapping/unassigned.js';
+import { compareStrings } from '../../substrate/string-order.js';
 
 /**
  * Income statement as a projection over a mapping (SF-09). Sign: credit − debit
@@ -81,7 +82,7 @@ export class IncomeStatementProjection {
     // that actually contributed, which is what a reader of THIS report needs. Whether a mapping
     // covers every account regardless of postings is importMapping's question, and it answers it.
     const gapWarnings = [...gapAccounts]
-      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+      .sort(compareStrings)
       .map((account) => ({ account, assignedTo: UNASSIGNED }));
 
     return { positions, netIncome: netIncome.amountAsString(), gapWarnings };

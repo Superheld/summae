@@ -56,7 +56,7 @@ not hand-re-derived — trusted via covers-linkage + the conformance oracle.
   where intent vs. output diverged) against the spec, by hand. ~1–2 h. Catches the same class.
 - **(B) Systematic** — for every fixture, confirm each `expect` value is derivable from the spec it
   `covers`, not just reproduced from the engine. Needs the requirement specs (`knowledge/30-anforderungen/`) open alongside;
-  larger, produces a per-fixture audit table. Findings → `FINDINGS-OPEN.md`.
+  larger, produces a per-fixture audit table. Findings → `../FINDINGS-OPEN.md`.
 - **(C) Structural-only** — rely on the #27 guards + covers-linkage + "fixtures are authored from
   the spec" discipline going forward, and skip the retro-audit. Cheapest; accepts that old
   amount-fixtures are trusted.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Summae\Core\Policies\Projection;
 
 use Summae\Core\Port\CostingRunRepository;
+use Summae\Core\Substrate\StringOrder;
 
 /**
  * Consistency of measurement across periods (F-CORE-049).
@@ -104,8 +105,8 @@ final readonly class MeasurementConsistencyProjection
             // Sorted by code point, like every other list this library emits: the basis is a SET,
             // and comparing two of them must not depend on the order the components were configured
             // in. Two runs with the same components in a different order are the same measurement.
-            sort($included, SORT_STRING);
-            sort($elected, SORT_STRING);
+            usort($included, StringOrder::compare(...));
+            usort($elected, StringOrder::compare(...));
 
             $rows[] = $where + ['included' => $included, 'elected' => $elected];
         }

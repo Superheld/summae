@@ -1,16 +1,11 @@
-import { readFileSync } from 'node:fs';
 import { DomainError, TenantOperations } from '@superheld/summae-core';
 import { Command } from 'commander';
 import { exitCodeFor } from './exit-codes.js';
+import { readJsonArgument } from './json-argument.js';
 import { defaultPackLibraryDir, packToRules } from './pack-library.js';
 import { CLI_VERSION } from './version.js';
 import { Workspace } from './workspace.js';
 
-function parseJson(raw: string): Record<string, unknown> {
-  const text = raw.startsWith('@') ? readFileSync(raw.slice(1), 'utf8') : raw;
-  const parsed: unknown = JSON.parse(text);
-  return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
-}
 
 function emit(value: unknown): void {
   console.log(JSON.stringify(value));
@@ -91,7 +86,7 @@ export function buildProgram(): Command {
     .option('--dir <dir>', 'Working directory', '.')
     .action((operation: string, opts: CommonOptions & { input: string }) => {
       try {
-        const payload = parseJson(opts.input);
+        const payload = readJsonArgument(opts.input, 'input');
         const workspace = Workspace.in(opts.dir);
         // Configuration persists itself now, the same way the ledger always has (SPEC-015). This
         // used to carry a write-back for `importMapping` alone — the one of the five configuration
@@ -111,7 +106,7 @@ export function buildProgram(): Command {
     .option('--dir <dir>', 'Working directory', '.')
     .action((projection: string, opts: CommonOptions & { params: string }) => {
       try {
-        const params = parseJson(opts.params);
+        const params = readJsonArgument(opts.params, 'params');
         emit(new TenantOperations(Workspace.in(opts.dir).tenant()).project(projection, params));
       } catch (error) {
         reportError(error);
@@ -158,7 +153,7 @@ function initialize(opts: InitOptions): void {
         rules.fiscalYears = [{ year: firstFiscalYear, start: `${y}-01-01`, end: `${y}-12-31` }];
       }
     } else {
-      rules = typeof opts.rules === 'string' ? parseJson(`@${opts.rules}`) : {};
+      rules = typeof opts.rules === 'string' ? readJsonArgument(`@${opts.rules}`, 'rules') : {};
     }
 
     const workspace = Workspace.in(opts.dir);
@@ -171,19 +166,22 @@ function initialize(opts: InitOptions): void {
     // way out is deleting files by hand.
     const created = { accounts: 0, fiscalYears: 0 };
     try {
-      const ops = new TenantOperations(workspace.tenant());
-      for (const account of Array.isArray(rules.accounts) ? rules.accounts : []) {
-        if (account !== null && typeof account === 'object') {
-          ops.execute('createAccount', account as Record<string, unknown>);
-          created.accounts++;
+      const tenant = workspace.tenant();
+      const ops = new TenantOperations(tenant);
+      tenant.atomically(() => {
+        for (const account of Array.isArray(rules.accounts) ? rules.accounts : []) {
+          if (account !== null && typeof account === 'object') {
+            ops.execute('createAccount', account as Record<string, unknown>);
+            created.accounts++;
+          }
         }
-      }
-      for (const fiscalYear of Array.isArray(rules.fiscalYears) ? rules.fiscalYears : []) {
-        if (fiscalYear !== null && typeof fiscalYear === 'object') {
-          ops.execute('createFiscalYear', fiscalYear as Record<string, unknown>);
-          created.fiscalYears++;
+        for (const fiscalYear of Array.isArray(rules.fiscalYears) ? rules.fiscalYears : []) {
+          if (fiscalYear !== null && typeof fiscalYear === 'object') {
+            ops.execute('createFiscalYear', fiscalYear as Record<string, unknown>);
+            created.fiscalYears++;
+          }
         }
-      }
+      });
     } catch (error) {
       workspace.discard();
       throw error;
@@ -192,6 +190,40 @@ function initialize(opts: InitOptions): void {
     emit({ initialized: true, tenant: opts.name, baseCurrency: opts.currency, created });
 }
 
+/**
+ * Parsing the command line is part of the output contract too (IMPL-060).
+ *
+ * `summae report trialBalance --bogus` used to print commander's own `error: unknown option` and
+ * exit 1 — not JSON, and the PHP side answered with a Symfony stack trace and exit 255. The CLI's
+ * contract is "one line of JSON, exit code = error code", and it has to hold for the argument
+ * parser as well: an operator that pipes stdout into a parser gets a transport failure otherwise,
+ * for what is an ordinary typo.
+ *
+ * `--help` and `--version` still leave through commander's own exit, with code 0. They are not
+ * errors and never were.
+ */
 export function run(argv: string[]): void {
-  buildProgram().parse(argv);
+  // Applied to the SUBCOMMANDS as well, which is the part that is easy to miss: commander's
+  // `exitOverride` and `configureOutput` are per-command, not inherited, and every real invocation
+  // goes through `init`, `op` or `report` rather than the program itself. `writeErr` is silenced
+  // because commander prints its own `error: …` line before throwing, and two shapes of error
+  // output is one more than the contract allows.
+  const program = buildProgram();
+  const silence = { writeErr: () => {} };
+  program.exitOverride().configureOutput(silence);
+  for (const command of program.commands) {
+    command.exitOverride().configureOutput(silence);
+  }
+
+  try {
+    program.parse(argv);
+  } catch (error) {
+    const code = (error as { code?: string }).code ?? '';
+
+    if (code === 'commander.helpDisplayed' || code === 'commander.help' || code === 'commander.version') {
+      return;
+    }
+
+    reportError(new DomainError('E_INPUT_INVALID', (error as Error).message, { argv: argv.slice(2).join(' ') }));
+  }
 }

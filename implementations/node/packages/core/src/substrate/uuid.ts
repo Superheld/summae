@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { type Clock, SystemClock } from './clock.js';
 import { InvalidValue } from './errors.js';
+import { compareStrings } from './string-order.js';
 
 /**
  * UUIDv7 (RFC 9562): 48 bit Unix milliseconds + random — time-sortable
@@ -37,7 +38,7 @@ export class Uuid {
 
   /** Byte-wise = chronological order for v7. */
   compareTo(other: Uuid): number {
-    return this.value < other.value ? -1 : this.value > other.value ? 1 : 0;
+    return compareStrings(this.value, other.value);
   }
 
   toJSON(): string {

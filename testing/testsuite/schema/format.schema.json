@@ -261,11 +261,13 @@
             "tax_in",
             "tax_out",
             "result_allocation",
+            "inventory",
+            "provision",
             "fixed_asset",
             "opening_balance",
             "private"
           ],
-          "description": "Kanonischer Subtyp — seit 0.9 ein GESCHLOSSENES Repertoire. Bis dahin ein freier String, und genau das war der Defekt: subtype ist das Feld, durch das der Kontenrahmen der Engine sagt, WAS ein Konto ist (welche Bewegung erfolgsneutral ist, welches Konto ein Steuerkonto ist und auf welcher Seite, welche Buchung eine Forderung er\u00f6ffnet). Ein Pack, das tax-out statt tax_out schrieb, erzeugte ein Konto, das annotiert aussah und inert war — die USt-Voranmeldung \u00fcbersprang es, und nichts in der Ausgabe sagte, dass ein Steuerkonto fehlte. Dieselbe Fehlerform, f\u00fcr die v0.8.0 die Steuermechanismen geschlossen hat (reverse-charge fiel auf normale USt zur\u00fcck) und f\u00fcr die PartnerKind geschlossen wurde (custommer war eine Partnerart wie jede andere). Acht der elf Werte liest die Engine und verzweigt darauf; fixed_asset, opening_balance und private sind Annotation, die jedes ausgelieferte Pack tr\u00e4gt und kein Code konsultiert — sie stehen im Repertoire, weil die Packs sie benutzen."
+          "description": "Kanonischer Subtyp — seit 0.9 ein GESCHLOSSENES Repertoire. Bis dahin ein freier String, und genau das war der Defekt: subtype ist das Feld, durch das der Kontenrahmen der Engine sagt, WAS ein Konto ist (welche Bewegung erfolgsneutral ist, welches Konto ein Steuerkonto ist und auf welcher Seite, welche Buchung eine Forderung er\u00f6ffnet). Ein Pack, das tax-out statt tax_out schrieb, erzeugte ein Konto, das annotiert aussah und inert war — die USt-Voranmeldung \u00fcbersprang es, und nichts in der Ausgabe sagte, dass ein Steuerkonto fehlte. Dieselbe Fehlerform, f\u00fcr die v0.8.0 die Steuermechanismen geschlossen hat (reverse-charge fiel auf normale USt zur\u00fcck) und f\u00fcr die PartnerKind geschlossen wurde (custommer war eine Partnerart wie jede andere). Zehn der dreizehn Werte liest die Engine und verzweigt darauf; fixed_asset, opening_balance und private sind Annotation, die jedes ausgelieferte Pack tr\u00e4gt und kein Code konsultiert — sie stehen im Repertoire, weil die Packs sie benutzen. inventory und provision kamen mit 0.10 dazu (Vorr\u00e4te und R\u00fcckstellungen) und standen zwei Wochen lang NUR im Code: die Engine las dreizehn, dieses Schema deklarierte elf, und beide ausgelieferten Packs benutzten die zwei fehlenden — unbemerkt, weil kein Test das Repertoire gegen diese Liste hielt (IMPL-050)."
         },
         "status": {
           "enum": [

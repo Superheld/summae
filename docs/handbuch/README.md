@@ -74,7 +74,7 @@ without changing the business logic:
 |---|---|---|
 | **In-memory** (PHP + Node) | volatile (RAM) | tests, scripts, conformance runs |
 | **Laravel adapter** (PHP) | database (`summae_*` tables) | production in Laravel apps |
-| **Knex adapter** (Node) | database (`summae_*` tables, SQLite/Postgres) | production in Node apps |
+| **Knex adapter** (Node) | database (`summae_*` tables, SQLite) | production in Node apps |
 | **CLI workspace** (PHP + Node) | local SQLite file | terminal/automation |
 
 ---
@@ -96,8 +96,9 @@ composer require superheld/summae-cli
 
 Requirements: **PHP ≥ 8.3** (recommended with the `bcmath` or `gmp` extension
 for fast decimal arithmetic — it also runs without, just more slowly). For the
-Laravel integration you additionally need Laravel 11 or 12 and a supported
-database (MySQL, MariaDB, PostgreSQL or SQLite — engine-agnostic).
+Laravel integration you additionally need Laravel 11 or 12 and a database:
+**PostgreSQL or SQLite** — the whole conformance suite runs against both.
+MySQL and MariaDB are written for and **not tested**; treat them as such.
 
 The Laravel ServiceProvider is registered automatically via package discovery —
 no entry in `config/app.php` is required.
@@ -106,13 +107,15 @@ no entry in `config/app.php` is required.
 
 ```bash
 pnpm add @superheld/summae-core      # or: npm i / yarn add
-pnpm add @superheld/summae-knex      # optional: database persistence (Knex + better-sqlite3 / pg)
+pnpm add @superheld/summae-knex      # optional: database persistence (Knex + better-sqlite3)
 ```
 
 Requirement: **Node ≥ 22**. The core ships dual — **ESM** (`import`) and
 **CJS** (`require`), including type declarations. The core's only runtime dependency is
-`big.js`; the optional `@superheld/summae-knex` adapter adds `knex` + a driver
-(`better-sqlite3` for SQLite, `pg` for Postgres).
+`big.js`; the optional `@superheld/summae-knex` adapter adds `knex` + `better-sqlite3`.
+**Persistence in Node is SQLite only**: the library's interface is synchronous,
+and the Node drivers for Postgres and MySQL are not. Books on a database server
+need the PHP adapter.
 
 > **Publishing status.** All packages are listed in the public registries — the commands
 > above (`composer require …` / `pnpm add …`) work directly, with no further configuration.
@@ -219,8 +222,8 @@ const ops = new TenantOperations(tenant);
 `DatabaseTenantFactory.build(...)` wires the same services as `Tenant.inMemory`,
 only against **DB-backed ports** — the direct counterpart to PHP's Laravel adapter,
 writing the **same `summae_*` schema** (the SF-15 cross-test proves byte-identical
-`journalExport` across the PHP↔Node boundary on a shared database). `better-sqlite3`
-is the SQLite driver; `pg` covers Postgres. The optional `options.tenantId` resumes
+`journalExport` across the PHP↔Node boundary on a shared database). SQLite is
+the only database here (see [§ 2](#2-installation)). The optional `options.tenantId` resumes
 an existing tenant; for one that already exists, `build(db, clock, ids, { tenantId })`
 is the whole call, because the tenant's name, currency and configuration come back
 from its own row. The schema must be installed beforehand (`installSchema`).
@@ -260,7 +263,7 @@ defaults to `EUR` regardless, so `--pack us` wants `--currency USD` alongside it
 > account sheets, the audit trail, and the appropriation of profit.
 
 `--pack de` (or `--pack us` / `--pack default`) loads the pack from the **pack library**
-(`pack-library/`; overridable with `--pack-library <dir>`), resolves it, and
+(shipped inside the CLI package; overridable with `--pack-library <dir>`), resolves it, and
 creates the chart of accounts, tax codes, mappings, depreciation rules, and
 policy in *one* step — the chart of accounts thus comes as a **pack choice**,
 not as an inline-maintained `rules.json`. `rules.json` (§ 5) remains the route
@@ -397,7 +400,7 @@ determinism hooks (`Clock`, `IdGenerator`) as constructor parameters (see § 10)
 
 **Persistent** (`@superheld/summae-knex`): configuration is the `SyncDb` connection
 you pass — `new SyncDb('./accounting.sqlite')` for a file, `new SyncDb()` for an
-in-memory SQLite, or a Postgres connection via `pg`. `installSchema(db)` creates the
+in-memory SQLite. `installSchema(db)` creates the
 `summae_*` tables (the same schema PHP's Laravel adapter migrates). No framework
 config files; the connection is code.
 
@@ -1704,7 +1707,14 @@ booked. summae defers what is there; it does not invent the transaction.
 #### runDeferralRelease
 
 Release what a period owes, for every deferral. `fiscalYear` (yes), `period` (yes), `actor` (no).
-Output: `{ entriesCreated, totalReleased }`, or `{ alreadyRun: true, entriesCreated: 0 }`.
+Output: `{ entriesCreated, totalReleased }`, or `{ alreadyRun: true, nothingDue, entriesCreated: 0 }`.
+
+**`nothingDue` is the one to read.** `alreadyRun` means "this run created nothing", which covers two
+situations that mean opposite things: *the period is done* and *there was never anything here*. An
+operator told the first ticks the period off; if in truth no item exists — because the plan starts
+in a different period, because nothing was ever recognised — that is exactly the moment to look.
+`nothingDue: true` says it was the second. You cannot work this out from outside: "was there
+anything?" is the question the run just answered.
 
 **Deliberately the depreciation run's shape**, down to the answer: one period at a time, idempotent,
 `alreadyRun` where there was nothing left to do. Somebody who has closed a period with
@@ -1845,7 +1855,11 @@ without it a yearly run. Disposed assets are skipped — **except** pooled ones
 whose pack does not reduce the pool on disposal: those keep depreciating until
 the term ends, no matter what happened to the individual items. Distribution via largest-remainder (Σ = acquisition
 cost exactly). Output: `{ "entriesCreated", "totalDepreciation" }`, resp. on a
-no-op `{ "alreadyRun": true, "entriesCreated": 0 }`. Error: `E_PERIOD_UNKNOWN`.
+no-op `{ "alreadyRun": true, "nothingDue": …, "entriesCreated": 0 }`. Error: `E_PERIOD_UNKNOWN`.
+
+`nothingDue` separates the two cases `alreadyRun` alone runs together: `false` means the period was
+due and is done, `true` means nothing was ever due — no capitalised asset, or none with a plan month
+here. See `runDeferralRelease` for why the distinction is the caller's to have.
 
 ```json
 { "fiscalYear": 2026 }   // → entriesCreated 1, totalDepreciation 500.00 (6/36 of 3000)
@@ -2133,10 +2147,14 @@ chain and reports what it finds.
   hashes to its own value), `linkMismatch` (its link does not name the preceding record),
   `unchainedAfterChained` (an insertion).
 
-**Two things it cannot do, and you need both.** A chain never notices records dropped from the
-**end** — that is what `head` is for: keep it somewhere summae cannot reach and compare it later.
-And two concurrent appends can read the same head and both link to it; that fork is reported as a
-break, truthfully, because from the data alone a fork and a removal are the same picture.
+**What it cannot do:** a chain never notices records dropped from the **end** — that is what `head`
+is for: keep it somewhere summae cannot reach and compare it later.
+
+**A `linkMismatch` in books written before 0.19.0 need not be tampering.** Until then, two processes
+writing at the same moment could both link behind the same record. From the data alone that fork and
+a removal are the same picture, and the chain cannot be repaired afterwards — if it happened to you,
+the honest place for the explanation is your Verfahrensdokumentation. Since 0.19.0 writers queue
+([§ 10](#10-determinism--data-format)).
 
 This covers the **trail**, not the postings. A chain over the journal would need the reserved field
 `previousEntryHash`, which the data format forbids writers to populate while readers are instructed
@@ -2594,7 +2612,14 @@ row of zeros a reader has to discount.
 
 ### deferralRegister — what is deferred, over what, and how far it has run
 
-`kind` (no), `status` (no — `open` or `settled`). Output: `deferrals[]` and `outstandingTotal`.
+`kind` (no — `prepaidExpense` or `deferredIncome`), `status` (no — `open` or `settled`). Output:
+`deferrals[]` and `outstandingTotal`.
+
+**Both filters refuse a word they do not know** (`E_INPUT_INVALID`) rather than filtering everything
+away. An empty register is a sentence about the business — *this one defers nothing* — and a typo
+must not be able to write it. Absent still means "no filter". The repertoires are exported
+(`DEFERRAL_KINDS`, `DEFERRAL_STATUSES`, with `parseDeferralKind`/`parseDeferralStatus`) so a caller
+building a select need not copy them.
 
 Each row: `deferralId`, `kind`, `reason`, `account`, `counterAccount`, `recognizedOn`, `amount`,
 `released`, `outstanding`, `status`, and `plan[]` — each instalment
@@ -2608,6 +2633,11 @@ lined up is how a hand-kept schedule went wrong in the first place. One list, on
 
 `status` (no — `open` or `settled`), `asOf` (no). Output: `provisions[]` and `total` (the sum of
 the carrying amounts reported).
+
+**`status` refuses a word it does not know** (`E_INPUT_INVALID`) — see `deferralRegister` for why.
+There are **two** statuses, not three: `used`, `released` and `remeasured` are *movement* kinds, and
+a provision that has been used is still `open` while anything remains. `PROVISION_STATUSES` and
+`parseProvisionStatus` are exported.
 
 Each row: `provisionId`, `reason`, `account`, `recognizedOn`, `dueDate`, `settlementAmount` (the
 undiscounted estimate), `carryingAmount`, `discountRate`, `status`, and `movements[]` — each
@@ -2719,6 +2749,21 @@ account, and refusing it would stop the repair along with the mistake. An empty
 list is the statement "nothing in this period bypassed the tax codes". Which
 accounts count comes from the chart, so a jurisdiction without input-tax
 deduction has no `tax_in` account and never sees the warning.
+
+**A second reason lives in the same list: `reporting_key_sign_mismatch`**, with
+`reportingKey`, `base` and `tax`. It fires where a key's base and tax point in
+opposite directions — a negative tax on a positive base, or the reverse — which
+is a value a real filing cannot carry. The case it was built for is an *output*
+tax code handed `direction: "input"`: everything below accepts it, the entry
+balances, the accounts and the trial balance read correctly, and the payload
+comes out to the same figure the right code would have produced. Only the
+composition is nonsense, and the key where the input tax belongs stays empty.
+The predicate needs no pack data — a base and the tax on it move together, a
+credit note takes both negative — so it holds in every jurisdiction. It is a
+warning rather than a refusal on purpose: three of the ten German codes
+(`RC13b`, `IGE19`, `IGE7`) legitimately put an output tax account on an input
+entry, because reverse charge is exactly the case where the recipient owes the
+tax.
 
 ```json
 // params { "year": 2026, "quarter": 2, "asOf": "2026-07-01" }
@@ -3307,7 +3352,8 @@ Undeclared parameters are **rejected, never silently ignored**; a declared one o
 the wrong type is **rejected, never coerced** (see § 7).
 
 **Other:** `E_NOT_IMPLEMENTED` (operation/projection not wired in the
-dispatcher).
+dispatcher) · `E_WRITE_CONFLICT` (another process holds this tenant's books;
+nothing was written — the one error to answer by repeating the same call).
 
 The **CLI** maps this catalog onto exit codes: on errors it prints
 `{"error": "E_…", "message": …, "details": …}` and exits with an exit code ≥ 10.
@@ -3339,6 +3385,30 @@ reproducible, testable, and interchangeable between implementations.
   (`journalExport` / import), not through two live engines on the same live DB.
   Another implementation may **read** the same database; concurrent writing by
   two engines onto the same journal is deliberately to be avoided.
+
+**One operation is one act.** Everything an operation writes becomes visible together or not at all:
+a posting refused for an unknown account leaves no voucher behind. To bundle several operations into
+one act, wrap them:
+
+```ts
+tenant.atomically(() => {
+  const voucher = ops.execute('createVoucher', { voucher: { … } });
+  ops.execute('post', { voucherId: voucher.id, … });   // refused → the voucher is gone too
+});
+```
+
+`$tenant->atomically(function () use ($ops) { … })` in PHP. A refusal you catch *inside* costs only
+the inner operation. In PHP an outer `DB::transaction()` on the same connection works as well — what
+summae wrote is then final when your transaction is. **Work with the services directly**
+(`tenant.ledger.post(…)`) and nothing wraps it for you: use `atomically`.
+
+**Several processes may write to the same tenant.** They queue: each operation takes the tenant's
+write lock before it reads anything. A writer that does not get its turn in time — five seconds in
+Node (`new SyncDb(file, busyTimeoutMs)`), your connection's own setting in PHP — is refused with
+`E_WRITE_CONFLICT`. Nothing was written; it is the one error where repeating the same call unchanged
+is the right answer. What a process holds in memory — tax profile, dimensions, mappings, legal form,
+allocation scheme — is read when the tenant is opened: after another process changed one of them,
+open the tenant again.
 
 ---
 

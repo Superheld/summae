@@ -4,7 +4,7 @@ import { matchesParameterType, type ParameterType } from '../policies/projection
 /** What the contract says about one parameter. */
 export interface ParameterSpec {
   readonly type: ParameterType;
-  /** Declared for completeness; enforcing it is a separate step (see validateProjectionParams). */
+  /** Must be present. Enforced by `validateProjectionParams` since IMPL-058 — see there. */
   readonly required?: true;
   /** Passed by existing fixtures, read by no implementation — declared so the gap is visible. */
   readonly acceptedWithoutEffect?: true;
@@ -122,7 +122,10 @@ export const PROJECTION_PARAMETERS: Readonly<Record<string, Readonly<Record<stri
     fiscalYear: { type: 'integer', required: true },
   },
   journalExport: {
-    fiscalYear: { type: 'integer', required: true },
+    // Absent means the whole ledger, exactly as on gdpduExport — see the contract file.
+    // Declared `required` and enforced by nothing until IMPL-058; the SF-15 cross-test's oracle is
+    // the whole-ledger export, so the declaration was what was wrong.
+    fiscalYear: { type: 'integer' },
     format: { type: 'string' },
   },
   gdpduExport: {
@@ -216,6 +219,21 @@ export function validateProjectionParams(name: string, params: Record<string, un
     if (!matchesParameterType(value, spec.type)) {
       throw new DomainError('E_INPUT_INVALID', `${name}: parameter "${key}" must be of type ${spec.type}`, {
         [key]: rejectedValue(value),
+      });
+    }
+  }
+
+  // The third rule, and it was declared for a year before anything read it (IMPL-058): a parameter
+  // the contract calls `required` has to be there. The loop above walks the params the CALLER
+  // sent, so a missing one is exactly what it cannot see — `trialBalance {}` came back as
+  // `{"rows":[]}` with exit 0 on both engines, which is a complete, authoritative-looking, empty
+  // set of books. Fifteen projections declare it; every fixture and scenario that omits one
+  // already expected `E_INPUT_INVALID` from a hand-written check inside the projection, so this
+  // takes those checks over rather than changing what anybody was told.
+  for (const [key, spec] of Object.entries(declared)) {
+    if (spec.required === true && (params[key] === undefined || params[key] === null)) {
+      throw new DomainError('E_INPUT_INVALID', `${name}: required parameter "${key}" is missing`, {
+        parameter: key,
       });
     }
   }

@@ -67,13 +67,19 @@ final readonly class DatabaseCostingRunRepository implements CostingRunRepositor
     {
         $runs = [];
 
-        foreach (
-            $this->table()
-                ->where('tenant_id', $this->tenantId->value)
-                ->orderBy('fiscal_year')->orderBy('period')->orderBy('version')->get() as $row
-        ) {
+        foreach ($this->table()->where('tenant_id', $this->tenantId->value)->get() as $row) {
             $runs[] = $this->hydrate($row);
         }
+
+        usort($runs, static function (CostingRun $a, CostingRun $b): int {
+            $byYear = $a->period->fiscalYear <=> $b->period->fiscalYear;
+            if ($byYear !== 0) {
+                return $byYear;
+            }
+            $byPeriod = $a->period->period <=> $b->period->period;
+
+            return $byPeriod !== 0 ? $byPeriod : $a->version <=> $b->version;
+        });
 
         return $runs;
     }

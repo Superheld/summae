@@ -11,10 +11,12 @@ use Summae\Core\DomainError;
 use Summae\Core\Substrate\Account;
 use Summae\Core\Substrate\AccountStatus;
 use Summae\Core\Substrate\AccountType;
+use Summae\Core\Policies\Constraint\AccountCombinationRegistry;
 use Summae\Core\Policies\Constraint\DimensionRegistry;
 use Summae\Core\Substrate\FiscalYear;
 use Summae\Core\Records\Voucher;
 use Summae\Core\Policies\Projection\Mapping\MappingRegistry;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Runner\PackLibrary;
 use Summae\Core\Substrate\AccountNumber;
 use Summae\Core\Substrate\CalendarDate;
@@ -152,6 +154,19 @@ final class CoreSubject implements Subject
         /** @var list<array{accountRange: array{from: string, to: string}, requiredDimension: string}> $dimensionRules */
         $dimensionRules = is_array($ruleModules['dimensionRules'] ?? null) ? array_values($ruleModules['dimensionRules']) : [];
 
+        // The constraint socket's other two plugs (IMPL-051, second half). No fixture reaches this
+        // path with them today — they all arrive through a pack — but "nothing in either runner ever
+        // constructs an AccountCombinationRegistry" was true of both paths, and a fixture that
+        // declared the rules inline would have had them silently dropped.
+        /** @var list<array<string, mixed>> $accountCombinationRules */
+        $accountCombinationRules = is_array($ruleModules['accountCombinationRules'] ?? null)
+            ? array_values($ruleModules['accountCombinationRules'])
+            : [];
+        /** @var list<array<string, mixed>> $accountUsageRules */
+        $accountUsageRules = is_array($ruleModules['accountUsageRules'] ?? null)
+            ? array_values($ruleModules['accountUsageRules'])
+            : [];
+
         $builder = $this->tenantBuilder ?? static function (string $n, mixed ...$args): Tenant {
             /** @phpstan-ignore-next-line builder contract: arguments correspond to Tenant::inMemory */
             return Tenant::inMemory($n, ...$args);
@@ -168,6 +183,10 @@ final class CoreSubject implements Subject
             MappingRegistry::fromRuleModules(
                 is_array($ruleModules['mappings'] ?? null) ? array_values($ruleModules['mappings']) : [],
             ),
+            'perVoucher',
+            null,
+            null,
+            AccountCombinationRegistry::fromData($accountCombinationRules, $accountUsageRules),
         );
 
         foreach (is_array($setup['accounts'] ?? null) ? $setup['accounts'] : [] as $accountData) {
@@ -285,10 +304,14 @@ final class CoreSubject implements Subject
         if (is_string($packRef) || is_array($packRef)) {
             $manifest = $this->findManifest(['manifest' => $packRef]);
             $resolved = PackResolver::resolve($manifest, $this->packModules);
+            // The injected port set reaches the pack path too (IMPL-051). Without this argument the
+            // factory built an in-memory tenant no matter what --subject asked for, so the pack
+            // layer was never once executed against persistence.
             $factory = new TenantFactory(
                 PackResolver::ruleModulesFromResolved($resolved),
                 $clock,
                 new DeterministicIdGenerator($clock),
+                $this->tenantBuilder,
             );
             $profile = is_array($resolved['profile'] ?? null) ? $resolved['profile'] : [];
             $profileId = is_string($profile['id'] ?? null) ? $profile['id'] : '';
@@ -305,7 +328,7 @@ final class CoreSubject implements Subject
             return $result;
         }
 
-        $factory = new TenantFactory($this->ruleModules, $clock, new DeterministicIdGenerator($clock));
+        $factory = new TenantFactory($this->ruleModules, $clock, new DeterministicIdGenerator($clock), $this->tenantBuilder);
         $created = $factory->create($input);
 
         $this->tenants[$created['tenant']->id->value] = $created['tenant'];
@@ -406,7 +429,7 @@ final class CoreSubject implements Subject
      */
     private function buildFiscalYear(Tenant $tenant, array $data): FiscalYear
     {
-        $year = is_int($data['year'] ?? null) ? $data['year'] : 0;
+        $year = JsonNumber::integerOr($data['year'] ?? null, 0);
         $start = CalendarDate::of(is_string($data['start'] ?? null) ? $data['start'] : '');
         $end = CalendarDate::of(is_string($data['end'] ?? null) ? $data['end'] : '');
 
@@ -419,7 +442,7 @@ final class CoreSubject implements Subject
                 }
 
                 $explicitPeriods[] = [
-                    'period' => is_int($periodData['period'] ?? null) ? $periodData['period'] : 0,
+                    'period' => JsonNumber::integerOr($periodData['period'] ?? null, 0),
                     'start' => CalendarDate::of(is_string($periodData['start'] ?? null) ? $periodData['start'] : ''),
                     'end' => CalendarDate::of(is_string($periodData['end'] ?? null) ? $periodData['end'] : ''),
                 ];
@@ -445,7 +468,7 @@ final class CoreSubject implements Subject
             CalendarDate::of(is_string($data['voucherDate'] ?? null) ? $data['voucherDate'] : ''),
             is_string($data['due'] ?? null) ? CalendarDate::of($data['due']) : null,
             (bool) ($data['recurring'] ?? false),
-            is_int($data['economicYear'] ?? null) ? $data['economicYear'] : null,
+            JsonNumber::asInteger($data['economicYear'] ?? null),
             is_string($data['supplierTaxationMethod'] ?? null) ? $data['supplierTaxationMethod'] : null,
             is_string($data['serviceDate'] ?? null) ? CalendarDate::of($data['serviceDate']) : null,
             is_string($servicePeriod['from'] ?? null) ? CalendarDate::of($servicePeriod['from']) : null,

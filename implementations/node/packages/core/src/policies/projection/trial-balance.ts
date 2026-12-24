@@ -1,8 +1,10 @@
+import { DomainError, rejectedValue } from '../../domain-error.js';
 import type { AccountRepository, JournalRepository } from '../../port.js';
 import type { Currency } from '../../substrate/currency.js';
 import { Money } from '../../substrate/money.js';
 import { isBalanceCarrying } from '../../substrate/types.js';
 import { integerOr } from './parameters.js';
+import { compareStrings } from '../../substrate/string-order.js';
 
 interface Totals {
   opening: Money;
@@ -28,6 +30,15 @@ export class TrialBalanceProjection {
   compute(params: Record<string, unknown>): { rows: Array<Record<string, string>> } {
     const fiscalYear = integerOr(params.fiscalYear, 0);
     const throughPeriod = integerOr(params.throughPeriod, Number.MAX_SAFE_INTEGER);
+    // A period number starts at 1, so `throughPeriod: 0` and `-1` name no period at all — and they
+    // used to come back as a complete, empty, authoritative-looking trial balance (IMPL-059). No
+    // upper bound: a fiscal year may have fewer or more than twelve periods, and a number past the
+    // last one honestly means "all of them".
+    if (params.throughPeriod !== undefined && params.throughPeriod !== null && throughPeriod < 1) {
+      throw new DomainError('E_INPUT_INVALID', 'trialBalance: "throughPeriod" must be 1 or greater', {
+        throughPeriod: rejectedValue(params.throughPeriod),
+      });
+    }
     const includeZeroBalances = params.includeZeroBalances === true;
 
     const zero = Money.zero(this.baseCurrency);
@@ -73,7 +84,7 @@ export class TrialBalanceProjection {
       }
     }
 
-    const numbers = [...totals.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const numbers = [...totals.keys()].sort(compareStrings);
     const rows: Array<Record<string, string>> = [];
     for (const number of numbers) {
       const total = totals.get(number)!;

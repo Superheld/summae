@@ -13,9 +13,17 @@ final class InMemoryVoucherRepository implements VoucherRepository
     /** @var array<string, Voucher> */
     private array $byId = [];
 
+    public function __construct(
+        private readonly InMemoryUnitOfWork $work = new InMemoryUnitOfWork(),
+    ) {
+    }
+
     public function add(Voucher $voucher): void
     {
         $this->byId[$voucher->id->value] = $voucher;
+        $this->work->note(function () use ($voucher): void {
+            unset($this->byId[$voucher->id->value]);
+        });
     }
 
     public function byId(Uuid $id): ?Voucher

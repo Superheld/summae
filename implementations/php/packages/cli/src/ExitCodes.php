@@ -121,6 +121,10 @@ final class ExitCodes
         // The offsetting prohibition at import time (F-CORE-054). Its pack-side twin is
         // E_PACK_INCOHERENT, which already has a code.
         'E_MAPPING_SIDE_MIXED',
+        // Two writers, one set of books (IMPL-062). A code of its own because it is the one refusal where
+        // repeating the same call unchanged is the right answer — which a script must be able to tell from
+        // all the others, where it never is.
+        'E_WRITE_CONFLICT',
     ];
 
     private function __construct()

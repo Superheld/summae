@@ -25,6 +25,6 @@ interface DeferralRepository
 
     public function save(Deferral $deferral): void;
 
-    /** @return list<Deferral> in the order they were recognised */
+    /** @return list<Deferral> sorted by ID */
     public function all(): array;
 }

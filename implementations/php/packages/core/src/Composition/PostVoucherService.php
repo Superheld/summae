@@ -10,6 +10,7 @@ use Summae\Core\Records\OpenItem;
 use Summae\Core\Records\Voucher;
 use Summae\Core\Substrate\CalendarDate;
 use Summae\Core\Substrate\Exception\InvalidValue;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Tenant;
 
 /**
@@ -62,7 +63,7 @@ final readonly class PostVoucherService
             $voucherDate,
             is_string($voucherData['due'] ?? null) ? CalendarDate::of($voucherData['due']) : null,
             (bool) ($voucherData['recurring'] ?? false),
-            is_int($voucherData['economicYear'] ?? null) ? $voucherData['economicYear'] : null,
+            JsonNumber::asInteger($voucherData['economicYear'] ?? null),
             self::supplierTaxationMethod($voucherData),
             $serviceDate,
             is_string($servicePeriod['from'] ?? null) ? CalendarDate::of($servicePeriod['from']) : null,

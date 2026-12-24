@@ -85,7 +85,7 @@ never point back.
 **The rule that did survive: fixtures are append-only.** A behaviour change is a *new* fixture,
 never a quiet edit to an existing one — that discipline was never about the mirror, and losing
 `rsync --delete` does not loosen it. Contradiction between spec, fixture and model → do not
-guess and do not bend the fixture; record it in the repo-root `FINDINGS-OPEN.md` (the open register;
+guess and do not bend the fixture; record it in `docs/FINDINGS-OPEN.md` (the open register;
 decided ones move to `FINDINGS-CLOSED.md`) and
 build on with the next most plausible behaviour.
 

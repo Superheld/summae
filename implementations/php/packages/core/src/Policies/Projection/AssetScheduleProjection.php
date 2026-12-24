@@ -9,6 +9,7 @@ use Summae\Core\Port\AssetRepository;
 use Summae\Core\Substrate\CalendarDate;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Money;
+use Summae\Core\Substrate\StringOrder;
 
 /**
  * The fixed-asset movement schedule (F-CORE-055).
@@ -59,7 +60,7 @@ final readonly class AssetScheduleProjection
 
         $assets = $this->assets->all();
         usort($assets, static function (Asset $a, Asset $b): int {
-            $byAccount = strcmp($a->assetAccount->value, $b->assetAccount->value);
+            $byAccount = $a->assetAccount->compareTo($b->assetAccount);
             if ($byAccount !== 0) {
                 return $byAccount;
             }
@@ -93,7 +94,7 @@ final readonly class AssetScheduleProjection
         }
 
         $accounts = array_keys($byAccount);
-        sort($accounts, SORT_STRING);
+        usort($accounts, StringOrder::compare(...));
 
         $groups = [];
         $totals = $this->zeroFigures();

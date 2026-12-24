@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Summae\Core\Policies\Projection\Mapping;
 
+use Summae\Core\Substrate\StringOrder;
+
 /**
  * Loaded mappings of a tenant. Import validation
  * (overlap/gaps) comes with `importMapping` (JOB-008).
@@ -63,7 +65,7 @@ final class MappingRegistry
     public function summaries(): array
     {
         $ids = array_keys($this->byId);
-        sort($ids, SORT_STRING);
+        usort($ids, StringOrder::compare(...));
 
         return array_map(
             fn (string $id): array => [

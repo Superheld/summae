@@ -1,7 +1,7 @@
 # Modul 1 — Konten DE (`accounts`)
 
 ```
-kind: accounts · id: de-konten · version: 2026.8 · formatVersion: 0.6
+kind: accounts · id: de-konten · version: 2026.9 · formatVersion: 0.6
 contributes: ["accounts"] · dependsOn: []
 data.accounts[]  (account-Objekte, § datenformat „account")
 ```
@@ -45,7 +45,7 @@ Nummern (keine SKR-Datenübernahme).
 | 3550 | Erhaltene Anzahlungen | liability | — |
 | 4000 | Erlöse Regelsatz (19 %) | revenue | — |
 | 4010 | Erlöse ermäßigter Satz (7 %) | revenue | — |
-| 4900 | Erträge aus Anlagenabgang | revenue | — |
+| 4900 | Sonstige betriebliche Erträge | revenue | — |
 | 5000 | Wareneinsatz und Fremdleistungen | expense | — |
 | 5010 | Erhaltene Skonti und Nachlässe (vorsteuerpflichtig) | expense | Aufwandsminderung; trägt die Vorsteuerkorrektur (Modul 12) |
 | 6000 | Sonstiger betrieblicher Aufwand | expense | — |

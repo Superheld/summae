@@ -7,6 +7,7 @@ namespace Summae\Core\Policies\Expansion\Costing;
 use Summae\Core\DomainError;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\PeriodRef;
+use Summae\Core\Substrate\StringOrder;
 use Summae\Core\Substrate\Uuid;
 
 /**
@@ -132,7 +133,7 @@ final class CostingRun
     private static function totalsToJson(array $totals): array|\stdClass
     {
         $codes = array_keys($totals);
-        sort($codes, SORT_STRING);
+        usort($codes, StringOrder::compare(...));
 
         $out = [];
         foreach ($codes as $code) {

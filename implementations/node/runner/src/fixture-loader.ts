@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
+import { compareStrings } from '@superheld/summae-core';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -91,6 +92,6 @@ export function loadFixtures(dir: string = fixturesDir): Fixture[] {
   };
   walk(dir);
 
-  fixtures.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  fixtures.sort((a, b) => compareStrings(a.name, b.name));
   return fixtures;
 }

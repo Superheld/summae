@@ -1,4 +1,4 @@
-import { existsSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, rmSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   Currency,
@@ -70,6 +70,18 @@ export class Workspace {
     if (this.exists()) {
       throw new Error(`Workspace already exists: ${this.configPath()}`);
     }
+
+    // Checked before writing rather than after failing (IMPL-060). `--dir` naming a directory that
+    // is not there used to leave as `E_UNEXPECTED: ENOENT`, and on the PHP side as two raw warnings
+    // plus a Laravel internal. The directory is a caller argument like any other, so it is refused
+    // like one.
+    if (!existsSync(this.directory) || !statSync(this.directory).isDirectory()) {
+      throw new DomainError(
+        'E_INPUT_INVALID',
+        `--dir names a directory that does not exist or cannot be written: ${this.directory}`,
+        { dir: this.directory },
+      );
+    }
     const config = { name, baseCurrency: currency, tenantId: Uuid.v7().value, rules: ruleData };
     writeFileSync(this.configPath(), `${JSON.stringify(config, null, 2)}\n`);
 
@@ -90,7 +102,12 @@ export class Workspace {
 
   tenant(): Tenant {
     if (!this.exists()) {
-      throw new Error(`No workspace in ${this.directory} — run \`summae init\` first`);
+      // A caller error with the caller's code, not `E_UNEXPECTED` — which the contract reserves for
+      // "summae failed to classify this" and is a bug report (IMPL-060). The message already told
+      // the caller exactly what to do; only the classification was wrong.
+      throw new DomainError('E_INPUT_INVALID', `No workspace in ${this.directory} — run \`summae init\` first`, {
+        dir: this.directory,
+      });
     }
     const config = JSON.parse(readFileSync(this.configPath(), 'utf8')) as Record<string, unknown>;
 

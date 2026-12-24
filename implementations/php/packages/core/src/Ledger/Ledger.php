@@ -20,6 +20,7 @@ use Summae\Core\Substrate\Exception\InvalidValue;
 use Summae\Core\Substrate\IdGenerator;
 use Summae\Core\Substrate\Money;
 use Summae\Core\Substrate\PeriodRef;
+use Summae\Core\Substrate\StringOrder;
 use Summae\Core\Substrate\Uuid;
 use Summae\Core\Substrate\Account;
 use Summae\Core\Substrate\EntryLine;
@@ -290,7 +291,7 @@ final readonly class Ledger
 
         if (!$hasText && !$hasLines) {
             $fields = array_keys($input);
-            sort($fields);
+            usort($fields, StringOrder::compare(...));
 
             throw new DomainError(
                 'E_INPUT_INVALID',

@@ -38,6 +38,7 @@ import type { TenantConfigStore } from '../composition/tenant-config-store.js';
 import { FiscalPeriodService } from './fiscal-period-service.js';
 import { SettlementService } from './settlement-service.js';
 import { parseEntryDate, requireEntry } from './lookups.js';
+import { compareStrings } from '../substrate/string-order.js';
 
 interface ParsedLine {
   readonly account: string;
@@ -259,7 +260,7 @@ export class Ledger {
     const hasLines = input.lines !== undefined && input.lines !== null;
     if (!hasText && !hasLines) {
       throw new DomainError('E_INPUT_INVALID', 'correct requires "text" or "lines" — nothing to change', {
-        fields: Object.keys(input).sort().join(','),
+        fields: Object.keys(input).sort(compareStrings).join(','),
       });
     }
     if (hasText && typeof input.text !== 'string') {

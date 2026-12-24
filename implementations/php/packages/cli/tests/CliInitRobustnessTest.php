@@ -29,6 +29,17 @@ final class CliInitRobustnessTest extends TestCase
         mkdir($this->dir);
     }
 
+    public function testAnUnknownPackIsAnInputErrorThatNamesTheKnownOnes(): void
+    {
+        // It used to be E_UNEXPECTED, "a summae bug" by the handbook's own definition, for a typo
+        // (IMPL-063).
+        $result = $this->runCli(['command' => 'init', '--name' => 'X', '--dir' => $this->dir, '--pack' => 'ed']);
+
+        self::assertSame('E_INPUT_INVALID', $result['json']['error'] ?? null);
+        self::assertSame(['pack' => 'ed', 'available' => ['de', 'default', 'us']], $result['json']['details'] ?? null);
+        self::assertFileDoesNotExist($this->dir . '/summae.json', 'nothing may be written on a rejected call');
+    }
+
     public function testPackAndRulesTogetherAreRejectedInsteadOfDroppingRules(): void
     {
         // The help calls them alternatives; the code took the pack branch and ignored the file

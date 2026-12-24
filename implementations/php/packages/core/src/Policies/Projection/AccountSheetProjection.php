@@ -12,6 +12,7 @@ use Summae\Core\Substrate\AccountNumber;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\JournalEntry;
 use Summae\Core\Substrate\Money;
+use Summae\Core\Substrate\StringOrder;
 
 /**
  * Account sheet: all movements of an account in the fiscal year with a
@@ -157,7 +158,7 @@ final readonly class AccountSheetProjection
             }
             $seen[$account->number->value] = $account->name;
         }
-        ksort($seen, SORT_STRING);
+        uksort($seen, static fn (int|string $a, int|string $b): int => StringOrder::compare((string) $a, (string) $b));
 
         $out = [];
         foreach ($seen as $number => $name) {

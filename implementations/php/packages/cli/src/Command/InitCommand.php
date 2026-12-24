@@ -134,21 +134,23 @@ final class InitCommand extends Command
         try {
             $tenant = $workspace->tenant();
 
-            foreach (is_array($rules['accounts'] ?? null) ? $rules['accounts'] : [] as $account) {
-                if (is_array($account)) {
-                    /** @var array<string, mixed> $account */
-                    $tenant->ledger->createAccount($account);
-                    $created['accounts']++;
+            $tenant->atomically(static function () use ($tenant, $rules, &$created): void {
+                foreach (is_array($rules['accounts'] ?? null) ? $rules['accounts'] : [] as $account) {
+                    if (is_array($account)) {
+                        /** @var array<string, mixed> $account */
+                        $tenant->ledger->createAccount($account);
+                        $created['accounts']++;
+                    }
                 }
-            }
 
-            foreach (is_array($rules['fiscalYears'] ?? null) ? $rules['fiscalYears'] : [] as $fiscalYear) {
-                if (is_array($fiscalYear)) {
-                    /** @var array<string, mixed> $fiscalYear */
-                    $tenant->ledger->createFiscalYear($fiscalYear);
-                    $created['fiscalYears']++;
+                foreach (is_array($rules['fiscalYears'] ?? null) ? $rules['fiscalYears'] : [] as $fiscalYear) {
+                    if (is_array($fiscalYear)) {
+                        /** @var array<string, mixed> $fiscalYear */
+                        $tenant->ledger->createFiscalYear($fiscalYear);
+                        $created['fiscalYears']++;
+                    }
                 }
-            }
+            });
         } catch (\Throwable $e) {
             $workspace->discard();
 
@@ -160,7 +162,7 @@ final class InitCommand extends Command
             'tenant' => $name,
             'baseCurrency' => $currency,
             'created' => $created,
-        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
         return Command::SUCCESS;
     }

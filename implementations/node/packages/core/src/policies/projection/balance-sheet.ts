@@ -8,6 +8,7 @@ import type { Currency } from '../../substrate/currency.js';
 import { Money } from '../../substrate/money.js';
 import { isBalanceCarrying } from '../../substrate/types.js';
 import { integerOrNull } from './parameters.js';
+import { compareStrings } from '../../substrate/string-order.js';
 
 type Section = 'assets' | 'liabilitiesAndEquity';
 
@@ -133,7 +134,7 @@ export class BalanceSheetProjection {
     }
 
     const gapWarnings = unmatched
-      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+      .sort(compareStrings)
       .map((account) => ({ account, assignedTo: UNASSIGNED }));
 
     return {

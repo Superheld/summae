@@ -11,6 +11,7 @@ use Summae\Core\Port\PartnerRepository;
 use Summae\Core\Port\ProvisionRepository;
 use Summae\Core\Port\VoucherRepository;
 use Summae\Core\Substrate\FormatVersion;
+use Summae\Core\Substrate\StringOrder;
 
 /**
  * Where identifying data can sit in these books, and how much of it is actually there (F-CORE-041).
@@ -95,7 +96,7 @@ final readonly class PersonalDataDescriptionProjection
         }
 
         $keys = array_keys($addressKeys);
-        sort($keys);
+        usort($keys, StringOrder::compare(...));
 
         return [
             'formatVersion' => FormatVersion::CURRENT,

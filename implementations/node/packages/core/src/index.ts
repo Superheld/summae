@@ -2,6 +2,8 @@
 export { Currency } from './substrate/currency.js';
 export { Money } from './substrate/money.js';
 export { canonicalJson } from './substrate/canonical-json.js';
+// Exported because an adapter sorts domain strings too — one rule, not one per package (IMPL-053).
+export { compareStrings } from './substrate/string-order.js';
 export { type Clock, SystemClock, FixedClock } from './substrate/clock.js';
 export { Uuid } from './substrate/uuid.js';
 export { FORMAT_VERSION } from './substrate/format-version.js';
@@ -17,7 +19,11 @@ export { PeriodRef } from './substrate/period-ref.js';
 export { DimensionValue } from './substrate/dimension-value.js';
 
 // Fehler
-export { DomainError } from './domain-error.js';
+// `rejectedValue` travels with it: PHP carries the same helper as `DomainError::rejectedValue`, a
+// public static that every embedder there already has, while this side kept it module-private — so
+// an adapter or CLI on this side could not build the one detail field both languages must agree on
+// byte for byte. Same asymmetry as `ACCOUNT_TYPES` (IMPL-050), same fix.
+export { DomainError, rejectedValue } from './domain-error.js';
 
 // Ledger
 export {
@@ -32,6 +38,7 @@ export {
   type OpenItemStatus,
   type SettlementCause,
   type SettlementDifferenceKind,
+  ACCOUNT_TYPES,
   ACCOUNT_SUBTYPES,
   isAccountType,
   isAccountSubtype,
@@ -66,6 +73,14 @@ export {
   type DimensionValueData,
   type DimensionRuleData,
 } from './policies/constraint/dimension-registry.js';
+// The constraint socket's other two predicates. Unexported until 2026-08-30, which is half of why
+// the knex adapter never passed them: an adapter cannot wire a type it cannot name (app finding
+// F-34). Its sibling above was exported from the day it existed, because the adapter needed it.
+export {
+  AccountCombinationRegistry,
+  type AccountCombinationRuleData,
+  type AccountUsageRuleData,
+} from './policies/constraint/account-combination-registry.js';
 export { Ledger } from './ledger/ledger.js';
 
 // Ports & Adapter
@@ -84,6 +99,7 @@ export type {
   TenantRecordData,
   AuditCriteria,
   AuditTrail,
+  UnitOfWork,
 } from './port.js';
 export {
   InMemoryAccountRepository,
@@ -94,6 +110,7 @@ export {
   InMemoryAssetRepository,
   InMemoryTenantRecordRepository,
   InMemoryAuditTrail,
+  InMemoryUnitOfWork,
 } from './in-memory.js';
 
 // Assets
@@ -108,11 +125,19 @@ export {
   type InventoryCategoryRow,
 } from './policies/expansion/inventory/inventory-valuation.js';
 export { InventoryService } from './policies/expansion/inventory/inventory-service.js';
-export { Provision, type ProvisionMovement } from './policies/expansion/provisions/provision.js';
+export {
+  parseProvisionStatus,
+  Provision,
+  type ProvisionMovement,
+  PROVISION_STATUSES,
+} from './policies/expansion/provisions/provision.js';
 export { ProvisionService } from './policies/expansion/provisions/provision-service.js';
 export {
   Deferral,
   DEFERRAL_KINDS,
+  DEFERRAL_STATUSES,
+  parseDeferralKind,
+  parseDeferralStatus,
   type DeferralInstalment,
   type DeferralRelease,
 } from './policies/expansion/deferrals/deferral.js';
@@ -175,7 +200,7 @@ export {
 } from './composition/projection-parameters.js';
 export { OPERATION_PARAMETERS, validateOperationInput } from './composition/operation-parameters.js';
 export { PostVoucherService } from './composition/post-voucher-service.js';
-export { TenantFactory } from './composition/tenant-factory.js';
+export { TenantFactory, type TenantPortSet } from './composition/tenant-factory.js';
 export {
   findManifest,
   resolvePack,

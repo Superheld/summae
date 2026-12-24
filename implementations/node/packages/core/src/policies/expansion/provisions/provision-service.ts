@@ -1,5 +1,5 @@
 import Big from 'big.js';
-import { DomainError } from '../../../domain-error.js';
+import { DomainError, rejectedValue } from '../../../domain-error.js';
 import type { AuditWriter } from '../../../ledger/audit-writer.js';
 import type { Ledger } from '../../../ledger/ledger.js';
 import type { AccountRepository, ProvisionRepository, VoucherRepository } from '../../../port.js';
@@ -11,7 +11,7 @@ import { InvalidValue } from '../../../substrate/errors.js';
 import type { IdGenerator } from '../../../substrate/id-generator.js';
 import { Money } from '../../../substrate/money.js';
 import { Uuid } from '../../../substrate/uuid.js';
-import { Provision } from './provision.js';
+import { parseProvisionStatus, Provision } from './provision.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -276,7 +276,22 @@ export class ProvisionService {
 
   /** The register (`provisionRegister`). */
   register(params: Record<string, unknown>): Record<string, unknown> {
-    const status = typeof params.status === 'string' ? params.status : null;
+    // A word this engine does not know used to filter everything away and return an EMPTY
+    // register — the same shape `openItems` was fixed for, one level worse: an empty list of
+    // receivables looks like a filter, an empty provision register reads as "this business has
+    // none". `asOf` was already type-checked and the parameter NAMES were already closed; only
+    // the vocabulary of this one value was not (app finding F-37).
+    let status = null;
+    if (params.status !== undefined && params.status !== null) {
+      status = parseProvisionStatus(params.status);
+      if (status === null) {
+        throw new DomainError(
+          'E_INPUT_INVALID',
+          'provisionRegister: "status" must be "open" or "settled"',
+          { status: rejectedValue(params.status) },
+        );
+      }
+    }
     const asOf = this.optionalDate(params.asOf, 'asOf');
 
     const rows: Array<Record<string, unknown>> = [];

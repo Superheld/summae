@@ -26,7 +26,7 @@ implementation must satisfy all fixtures byte-identically and deterministically.
 | `packages/cli/` | `superheld/summae-cli` — CLI, JSON output |
 | `runner/` | fixture runner for the conformance suite |
 | `testing/testsuite/` | the conformance fixtures — authored here, **append-only** |
-| `FINDINGS-OPEN.md` | findings against spec/fixtures (escalation path) |
+| `docs/FINDINGS-OPEN.md` | findings against spec/fixtures (escalation path) |
 
 ## Development
 

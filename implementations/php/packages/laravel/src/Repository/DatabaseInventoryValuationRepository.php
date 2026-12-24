@@ -47,13 +47,19 @@ final readonly class DatabaseInventoryValuationRepository implements InventoryVa
     {
         $valuations = [];
 
-        foreach (
-            $this->table()
-                ->where('tenant_id', $this->tenantId->value)
-                ->orderBy('fiscal_year')->orderBy('period')->orderBy('version')->get() as $row
-        ) {
+        foreach ($this->table()->where('tenant_id', $this->tenantId->value)->get() as $row) {
             $valuations[] = $this->hydrate($row);
         }
+
+        usort($valuations, static function (InventoryValuation $a, InventoryValuation $b): int {
+            $byYear = $a->period->fiscalYear <=> $b->period->fiscalYear;
+            if ($byYear !== 0) {
+                return $byYear;
+            }
+            $byPeriod = $a->period->period <=> $b->period->period;
+
+            return $byPeriod !== 0 ? $byPeriod : $a->version <=> $b->version;
+        });
 
         return $valuations;
     }

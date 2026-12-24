@@ -8,6 +8,7 @@ use Summae\Core\Port\AuditTrail;
 use Summae\Core\Port\JournalRepository;
 use Summae\Core\Substrate\CalendarDate;
 use Summae\Core\Substrate\Clock;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Timestamp;
 
 /**
@@ -58,8 +59,8 @@ final readonly class UnfinalizedEntriesProjection
         $asOf = is_string($params['asOf'] ?? null)
             ? CalendarDate::of($params['asOf'])
             : CalendarDate::of($this->clock->now()->format('Y-m-d'));
-        $olderThanDays = is_int($params['olderThanDays'] ?? null) ? $params['olderThanDays'] : 0;
-        $fiscalYear = is_int($params['fiscalYear'] ?? null) ? $params['fiscalYear'] : null;
+        $olderThanDays = JsonNumber::integerOr($params['olderThanDays'] ?? null, 0);
+        $fiscalYear = JsonNumber::asInteger($params['fiscalYear'] ?? null);
 
         $source = $fiscalYear === null
             ? $this->journal->all()

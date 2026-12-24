@@ -17,6 +17,6 @@ interface FiscalYearRepository
 
     public function forDate(CalendarDate $date): ?FiscalYear;
 
-    /** @return list<FiscalYear> sortiert nach Jahr */
+    /** @return list<FiscalYear> sorted by year */
     public function all(): array;
 }

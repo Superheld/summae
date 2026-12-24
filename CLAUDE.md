@@ -137,10 +137,19 @@ fixture in both languages" + spec retrofit → `implementations/<language>/docs/
 - **Money never as float.** `Money` on a decimal/BigDecimal library (PHP
   `brick/math`, Node `big.js`), commercial half-up (away from zero, *no* banker's
   rounding), `allocate` with largest-remainder.
-- **Determinism.** Same input → byte-identical result (rounding, sorting
-  by Unicode code points, canonical JSON RFC 8785). `Clock`/`IdGenerator` are
+- **Determinism.** Same input → byte-identical result (rounding, string order, canonical JSON
+  RFC 8785). `Clock`/`IdGenerator` are
   injectable — tests **never** against `now()`/randomness; the runner uses `FixedClock` +
   `DeterministicIdGenerator`.
+  **This line said "by Unicode code points" until 2026-08-31, and that phrase was two rules in one
+  word** (IMPL-053): PHP's `strcmp` is UTF-8 bytes = code points, JS `<` is UTF-16 **code units**,
+  and they invert above the BMP because a surrogate pair sits in `D800..DFFF`, ahead of
+  `E000..FFFF`. Every domain string — account number, partner name, cost-centre code, module id —
+  goes through `Substrate\StringOrder` / `substrate/string-order.ts`, and the answer is code
+  **units**, because RFC 8785 already sorts the canonical JSON's keys that way and two conventions
+  would be worse than either. Guarded per language, in both directions (the rule is unviolated *and*
+  reached); Node's twin additionally forbids `localeCompare`, which `assetSchedule` was using and
+  which diverged on plain mixed-case account numbers.
 - **Posting date zoneless** (`CalendarDate`, no time/UTC shift).
 - **A decimal string in is a decimal string out.** `BigDecimal` keeps its input's scale, `big.js`
   normalises (`"12.00"` → `12`), so any non-Money decimal (quantity, rate, percentage) must be
@@ -160,7 +169,7 @@ copy collapsed into one). Alongside them live the machine-readable spec parts th
 change is a *new* fixture, never a quiet edit to an existing one — an edited fixture rewrites
 what the contract always said, and every implementation that agreed with the old expectation
 silently becomes "wrong" retroactively. Contradiction between spec/fixture/model → **do not
-guess, do not bend the fixture**, but document it in the repo-root `FINDINGS-OPEN.md` and
+guess, do not bend the fixture**, but document it in `docs/FINDINGS-OPEN.md` and
 continue building with the next most plausible behavior. **One register for both implementations,
 split by state:** `FINDINGS-OPEN.md` holds what is *open* and is kept short enough to read whole;
 `FINDINGS-CLOSED.md` holds what is decided, in full, plus the status table. Closing a finding
@@ -201,10 +210,15 @@ defect nobody could repair without leaving the repository first.
   (`30-anforderungen/funktional.md`, areas CORE/TAX/AST/KLR/IO/**PACK**/**RP**) · **`NF-n[.n]`**
   non-functional requirement (`30-anforderungen/nicht-funktional.md`) · **`SF-nn`** standard case
   (`30-anforderungen/lieferumfang.md`) · **`SPEC-nnn` / `SPEC-Cnn` / `IMPL-nnn`** findings
-  (repo-root `FINDINGS-OPEN.md` open / `FINDINGS-CLOSED.md` decided). Until 2026-08-23 the findings
+  (`docs/FINDINGS-OPEN.md` open / `docs/FINDINGS-CLOSED.md` decided). Until 2026-08-23 the findings
   ran as `F-0xx`/`NF-0xx`, which a reader — and a grep — could tell from the requirements only by a
   leading zero or a missing area word; the mapping is at the top of `FINDINGS-OPEN.md`. A new series
   gets its own word, not a number range.
+  **A fifth family comes from outside and is deliberately not ours:** the embedding application keeps
+  its own register of what it needs from summae (`docs/FINDINGS.md` in the **summae-app** repository,
+  a sibling, not a path in this one), numbered `F-nn` in *its* namespace. Cite one as "app finding
+  F-34". A copy stood here as `docs/FINDINGS-APP.md` until 2026-12-24; two copies of one register is
+  the drift this repository keeps removing, and the app's had already moved on.
 - **`covers` names requirements — and this line used to claim more than was true.** Until
   2026-08-28 it read "fixtures name only requirements in `covers`" while 21 fixtures cited a
   `F-PACK-*`/`F-RP-*` family that **no requirements file declared**, and the Gate-1 resolver drafts
@@ -270,6 +284,8 @@ unnoticed (a misspelled field, an undeclared key, a routing gap). Five obligatio
    `deferral`, `inventoryValuation`) — is validated against
    `testing/testsuite/schema/format.schema.json` in both languages. A field the engine reads but the schema
    does not declare is a finding (e.g. IMPL-002/SPEC-008 `includeNonCash`), not a convenience.
+   **Edit it surgically, like `api-parameters.json`** — and note its strings are *mixed*: umlauts are
+   `\uXXXX`-escaped, em-dashes are raw. Match on the literal bytes or the replace silently finds nothing.
    **The stored half was undeclared for two years and it cost a real defect** (IMPL-046): PHP wrote an
    empty map as `[]` where Node wrote `{}`, on a shared database, unnoticed because the cross-test
    compared only `journalExport`. It now compares the stored documents themselves and validates both
@@ -307,6 +323,19 @@ unnoticed (a misspelled field, an undeclared key, a routing gap). Five obligatio
    directions, so half the work fails the build.
 
 A contract surface without its own guard is a gate-gap finding, same as an untested requirement.
+
+**And there is a class of defect the shared formats cannot hold at all — know it before you reach for
+a fixture.** Both shared test formats round JSON through a serialiser, so anything the serialiser
+*erases* is invisible to them: `CanonicalJson` rejects floats outright, and `JSON.parse('2026.0')`
+yields `2026` in Node before any assertion runs. The whole-valued float was therefore unwriteable as
+a fixture **and** unwriteable as a CLI scenario — which is precisely why forty PHP call sites read it
+as "not an integer" for a year while Node accepted it, and why `closePeriod` moved one engine's books
+and not the other's (IMPL-054). The same holds for a JSON object whose keys spell a list, which
+`json_decode(…, true)` flattens on the PHP side (IMPL-055). **When the thing under test is how a
+language reads its own input, the test belongs beside that language** — `WholeNumberInputTest`,
+`JsonInputTest`, `JsonEncodingParityTest` — and a grep guard over the source trees is what keeps the
+idiom from creeping back. Reaching for a fixture there does not merely fail; it fails in a way that
+looks like the fixture format's problem.
 
 **GoBD claims are a census, not a slogan.** `docs/gobd-conformance.md` maps every GoBD obligation to
 one of three statuses — verified (naming the fixture/test), open (named and scoped), or not verifiable

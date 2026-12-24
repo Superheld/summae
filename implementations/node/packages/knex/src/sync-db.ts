@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { DomainError } from '@superheld/summae-core';
 import knexFactory from 'knex';
 import type { Knex } from 'knex';
 
@@ -15,9 +16,14 @@ export class SyncDb {
   private readonly db: Database.Database;
   /** Pure query/schema builder (no connection). */
   readonly knex: Knex;
+  private depth = 0;
 
-  constructor(filename = ':memory:') {
-    this.db = new Database(filename);
+  /**
+   * @param busyTimeoutMs how long a writer waits for another one to finish before it gives up with
+   *   `E_WRITE_CONFLICT`. An operation takes milliseconds, so the default is a queue, not a hope.
+   */
+  constructor(filename = ':memory:', busyTimeoutMs = 5000) {
+    this.db = new Database(filename, { timeout: busyTimeoutMs });
     this.db.pragma('foreign_keys = ON');
     this.knex = knexFactory({ client: 'better-sqlite3', useNullAsDefault: true });
   }
@@ -60,6 +66,52 @@ export class SyncDb {
   schema(build: (s: Knex.SchemaBuilder) => Knex.SchemaBuilder): void {
     for (const stmt of build(this.knex.schema).toSQL()) {
       this.db.prepare(stmt.sql).run(...normalize(stmt.bindings));
+    }
+  }
+
+  /**
+   * Runs `work` in a transaction: all of its statements, or none (IMPL-049).
+   *
+   * `IMMEDIATE` is the load-bearing word. SQLite's default transaction takes the write lock at the
+   * first *write*, which is too late here: an operation first reads the next sequence number and
+   * the head of the audit trail and then builds on both, so two of them could read the same answer
+   * before either had written. Taking the lock up front makes the second one wait its turn.
+   *
+   * Nested calls become savepoints, so an inner failure costs the inner work only.
+   */
+  transaction<T>(work: () => T): T {
+    const savepoint = `summae_${this.depth}`;
+    if (this.depth === 0) this.begin();
+    else this.db.exec(`SAVEPOINT ${savepoint}`);
+    this.depth += 1;
+
+    try {
+      const result = work();
+      this.db.exec(this.depth === 1 ? 'COMMIT' : `RELEASE ${savepoint}`);
+      return result;
+    } catch (error) {
+      // SQLite ends the transaction itself on some errors (a full disk, for one); a second
+      // ROLLBACK would then throw and bury the error that matters.
+      if (this.db.inTransaction) {
+        this.db.exec(this.depth === 1 ? 'ROLLBACK' : `ROLLBACK TO ${savepoint}; RELEASE ${savepoint}`);
+      }
+      throw error;
+    } finally {
+      this.depth -= 1;
+    }
+  }
+
+  private begin(): void {
+    try {
+      this.db.exec('BEGIN IMMEDIATE');
+    } catch (error) {
+      if (String((error as { code?: unknown }).code).startsWith('SQLITE_BUSY')) {
+        throw new DomainError(
+          'E_WRITE_CONFLICT',
+          'Another writer holds these books — nothing was written, the operation may be repeated',
+        );
+      }
+      throw error;
     }
   }
 

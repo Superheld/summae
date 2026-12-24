@@ -14,6 +14,67 @@ import type { JournalEntry } from './substrate/journal-entry.js';
 import type { OpenItem } from './records/open-item.js';
 import type { Voucher } from './records/voucher.js';
 
+/**
+ * # The repository order contract (IMPL-048)
+ *
+ * Every read below that answers with more than one record answers in a **total order over domain
+ * values**, and the adapter establishes that order **in its own code, after hydration** — never by
+ * leaving it to the store. Each method says which order it owes; this block says why the rule exists
+ * at all, because the orders themselves look obvious and the rule does not.
+ *
+ * Two reasons, and neither is style:
+ *
+ * 1. **`ORDER BY` is not a portable guarantee.** A query without one promises nothing at all (SQLite
+ *    happens to return scan order, which is why three repositories looked sorted for years without
+ *    being), and a query *with* one over a text column sorts by the connection's collation — MySQL's
+ *    default is case-insensitive, so `id` and `number` would come back in an order Postgres and
+ *    SQLite do not share. Sorting after hydration puts the comparison on `AccountNumber.compareTo`
+ *    and `Uuid.compareTo`, which are code-point comparisons the core defines and every store obeys.
+ * 2. **Two adapters must not agree by accident.** `journalExport` emits its `vouchers` and `partners`
+ *    streams in repository order and sorts nothing itself, so byte identity of the normative export —
+ *    the thing the whole conformance suite is about — rests on this contract. Before it was written
+ *    down the in-memory and the database adapter agreed because UUIDv7 is time-ordered, so id order
+ *    happened to equal insertion order. That is a property of a generator, not of a port.
+ *
+ * **"By ID" is what "in creation order" was always trying to say**, and it is the more honest of the
+ * two. A store has no column for "when this object was made"; it has the id, and both shipped
+ * generators make that monotonic (UUIDv7 from the clock, the deterministic one from a counter). Two
+ * records created inside the same millisecond may sort either way under UUIDv7 — but they sort the
+ * *same* way in every adapter and on every engine, which is what determinism asks for and what
+ * "creation order" never actually promised.
+ *
+ * The one deliberate exception is `AuditTrail.find`, which pages in the store and therefore must
+ * order there. Its order is `seq`, an integer the adapter assigns on append; integer ordering is the
+ * one thing every engine does identically. `AuditTrail.all` follows it, so the trail has one order.
+ *
+ * Guarded by `repository-order-contract.test.ts` / `RepositoryOrderContractTest.php`, which reverse
+ * the physical row order in the store and demand every read come back unchanged.
+ */
+
+/**
+ * Everything an operation writes, or nothing (IMPL-049).
+ *
+ * An operation is several writes: a voucher, its entry, the open items, an audit record each. Until
+ * this port existed they were independent, and it did not take a crash to see it — a `postVoucher`
+ * naming an unknown account was refused, correctly, and left its voucher standing in the books,
+ * where the corrected second attempt then read as a duplicate.
+ *
+ * Contract for an adapter:
+ *
+ * - **All or nothing.** `work` throwing means nothing it wrote through the tenant's ports remains.
+ *   The error is passed on unchanged.
+ * - **One writer per tenant at a time.** The next sequence number and the audit trail's head are
+ *   read and then built upon; two writers reading the same one produce a refused posting at best
+ *   and a forked trail at worst. An adapter over shared storage takes its lock *before* `work`
+ *   reads anything, and reports a lock it cannot get as `E_WRITE_CONFLICT` — nothing was written,
+ *   the caller may simply try again (NF-6.3).
+ * - **Nesting is allowed.** An inner failure undoes the inner work only, so a caller that bundles
+ *   operations and handles one refusal keeps the rest.
+ */
+export interface UnitOfWork {
+  run<T>(work: () => T): T;
+}
+
 /** Account numbers unique per tenant — the adapter MUST guarantee that. */
 export interface AccountRepository {
   add(account: Account): void;
@@ -59,9 +120,9 @@ export interface OpenItemRepository {
   add(item: OpenItem): void;
   save(item: OpenItem): void;
   byId(id: Uuid): OpenItem | null;
-  /** items that arose from this posting */
+  /** items that arose from this posting, sorted by (origin line index, ID) */
   byOriginEntry(entryId: Uuid): OpenItem[];
-  /** in creation order */
+  /** sorted by ID */
   all(): OpenItem[];
 }
 
@@ -87,7 +148,7 @@ export interface AuditCriteria {
 
 export interface AuditTrail {
   append(record: AuditRecord): void;
-  /** in capture order */
+  /** in capture order — `seq` ascending, the trail's own total order */
   all(): AuditRecord[];
   /**
    * The part of the trail a question is about (SPEC-018).
@@ -121,7 +182,7 @@ export interface AssetRepository {
   add(asset: Asset): void;
   save(asset: Asset): void;
   byId(id: Uuid): Asset | null;
-  /** in acquisition order */
+  /** sorted by ID */
   all(): Asset[];
 }
 
@@ -137,7 +198,7 @@ export interface CostingRunRepository {
   add(run: CostingRun): void;
   save(run: CostingRun): void;
   byId(id: Uuid): CostingRun | null;
-  /** sorted by period, then version */
+  /** sorted by fiscal year, then period, then version */
   all(): CostingRun[];
 }
 
@@ -180,7 +241,7 @@ export interface InventoryValuationRepository {
 export interface DeferralRepository {
   add(deferral: Deferral): void;
   save(deferral: Deferral): void;
-  /** in the order they were recognised */
+  /** sorted by ID */
   all(): Deferral[];
 }
 
@@ -188,7 +249,7 @@ export interface ProvisionRepository {
   add(provision: Provision): void;
   save(provision: Provision): void;
   byId(id: Uuid): Provision | null;
-  /** in the order they were recognised */
+  /** sorted by ID */
   all(): Provision[];
 }
 

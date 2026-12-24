@@ -71,6 +71,24 @@ final class Provision implements \JsonSerializable
         return $this->isSettled() ? 'settled' : 'open';
     }
 
+    /**
+     * What `status()` can say. Published for the same reason the subtype repertoire is:
+     * `provisionRegister` filters on this word, and until an embedding asked for `status: 'offen'`
+     * nothing said that a word this engine does not know comes back as an EMPTY register rather
+     * than as a refusal (app finding F-37). An empty provision register reads as "this business
+     * has no provisions", which is the one sentence a filter typo must never be able to write.
+     *
+     * Note for anyone counting: there are TWO, not three. The three words that look like statuses
+     * — `used`, `released`, `remeasured` — are MOVEMENT kinds, and a provision that has been used
+     * is still `open` if anything remains.
+     *
+     * @return list<string>
+     */
+    public static function statuses(): array
+    {
+        return ['open', 'settled'];
+    }
+
     /** @return list<array{kind: string, date: CalendarDate, amount: Money, entryId: Uuid|null, note: string|null}> */
     public function movements(): array
     {

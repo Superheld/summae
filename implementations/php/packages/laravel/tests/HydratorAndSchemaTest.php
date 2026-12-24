@@ -116,6 +116,58 @@ final class HydratorAndSchemaTest extends AdapterTestCase
         self::assertFalse($builder->hasTable(SchemaInstaller::PREFIX . 'accounts'));
     }
 
+    /**
+     * IMPL-048: every document column is `text`, never a native JSON type.
+     *
+     * Asked of the installer rather than of the created SQLite tables, because SQLite cannot answer
+     * it: Laravel and knex both map `json` to a textual column there, so the two spellings are
+     * indistinguishable in the store the tests run against and differ only on MySQL — where the
+     * native type is binary and rewrites the document on the way in. So the builder itself is
+     * recorded: the anonymous `Builder` below reports every column the installer declares without
+     * executing any DDL, and none of their types may be `json`.
+     *
+     * Node twin: `hydrator-and-schema.test.ts`, "declares no native JSON column".
+     */
+    public function testTheSchemaDeclaresNoNativeJsonColumn(): void
+    {
+        $recorder = new class ($this->connection) extends \Illuminate\Database\Schema\Builder {
+            /** @var list<array{table: string, column: string, type: string}> */
+            public array $columns = [];
+
+            /** Nothing exists, so the installer declares the whole schema rather than skipping it. */
+            public function hasTable($table): bool
+            {
+                return false;
+            }
+
+            /** Build the blueprint and read its columns — everything `Builder::create` does except run it. */
+            public function create($table, \Closure $callback): void
+            {
+                foreach ($this->createBlueprint($table, $callback)->getColumns() as $column) {
+                    $name = $column->get('name');
+                    $type = $column->get('type');
+                    $this->columns[] = [
+                        'table' => $table,
+                        'column' => is_string($name) ? $name : '',
+                        'type' => is_string($type) ? $type : '',
+                    ];
+                }
+            }
+        };
+
+        SchemaInstaller::create($recorder);
+
+        $native = array_values(array_filter(
+            $recorder->columns,
+            static fn (array $column): bool => stripos($column['type'], 'json') !== false,
+        ));
+        self::assertSame([], $native, 'a document column was declared as a native JSON type');
+
+        // Proof the recorder actually saw the schema: the thirteen document columns are all `text`.
+        $text = array_filter($recorder->columns, static fn (array $column): bool => $column['type'] === 'text');
+        self::assertGreaterThanOrEqual(13, count($text));
+    }
+
     public function testAnExistingTableGainsANullableColumnInsteadOfBreakingOnTheNextInsert(): void
     {
         // The upgrade path, simulated the only way it can be: drop the table and recreate it in the

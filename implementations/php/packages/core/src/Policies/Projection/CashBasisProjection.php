@@ -22,6 +22,7 @@ use Summae\Core\Port\VoucherRepository;
 use Summae\Core\Substrate\CalendarDate;
 use Summae\Core\Substrate\Currency;
 use Summae\Core\Substrate\Money;
+use Summae\Core\Substrate\StringOrder;
 
 /**
  * Cash-basis accounting as a projection over the double-entry journal — rules R1–R7
@@ -175,7 +176,7 @@ final readonly class CashBasisProjection
         // contributed are named, which is what a reader of THIS report needs. The cast back to
         // string is not cosmetic — PHP turns a numeric string used as an array key into an int.
         $gaps = array_map(strval(...), array_keys($gapAccounts));
-        sort($gaps, SORT_STRING);
+        usort($gaps, StringOrder::compare(...));
 
         $gapWarnings = [];
         foreach ($gaps as $account) {
@@ -399,7 +400,7 @@ final readonly class CashBasisProjection
     private function serializeBucket(array $bucket): array
     {
         $labels = array_map(strval(...), array_keys($bucket));
-        usort($labels, static fn (string $a, string $b): int => strcmp($a, $b));
+        usort($labels, StringOrder::compare(...));
 
         $rows = [];
         foreach ($labels as $label) {

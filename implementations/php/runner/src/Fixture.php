@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Summae\Runner;
 
+use Summae\Core\Substrate\JsonInput;
+
 final readonly class Fixture
 {
     /**
@@ -32,7 +34,7 @@ final readonly class Fixture
         }
 
         /** @var mixed $data */
-        $data = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        $data = JsonInput::decode($raw, 'fixture');
         if (!is_array($data) || !is_string($data['fixture'] ?? null)) {
             return null;
         }
@@ -48,7 +50,7 @@ final readonly class Fixture
         }
 
         /** @var array<string, mixed> $data */
-        $data = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        $data = JsonInput::decode($raw, 'fixture');
 
         $name = $data['fixture'] ?? basename($path, '.json');
         $setup = $data['setup'] ?? [];

@@ -12,6 +12,7 @@ import {
   type AuditCriteria,
   type AuditTrail,
   CalendarDate,
+  compareStrings,
   CostingRun,
   type CostingRunRepository,
   InventoryValuation,
@@ -132,7 +133,7 @@ export class DatabaseAccountRepository implements AccountRepository {
   }
 
   private rows(): Row[] {
-    return this.db.all(this.table().where('tenant_id', this.tenantId.value).orderBy('rowid'));
+    return this.db.all(this.table().where('tenant_id', this.tenantId.value));
   }
 
   private table() {
@@ -184,7 +185,7 @@ export class DatabaseFiscalYearRepository implements FiscalYearRepository {
 
   all(): FiscalYear[] {
     return this.db
-      .all(this.table().where('tenant_id', this.tenantId.value).orderBy('rowid'))
+      .all(this.table().where('tenant_id', this.tenantId.value))
       .map((row) => this.hydrate(row))
       .sort((a, b) => a.year - b.year);
   }
@@ -283,7 +284,7 @@ export class DatabaseJournalRepository implements JournalRepository {
 
   all(): JournalEntry[] {
     return this.db
-      .all(this.table().where('tenant_id', this.tenantId.value).orderBy('rowid'))
+      .all(this.table().where('tenant_id', this.tenantId.value))
       .map((row) => this.hydrate(row))
       .sort((a, b) =>
         a.periodRef.fiscalYear !== b.periodRef.fiscalYear
@@ -294,7 +295,7 @@ export class DatabaseJournalRepository implements JournalRepository {
 
   forFiscalYear(fiscalYear: number): JournalEntry[] {
     return this.db
-      .all(this.table().where('tenant_id', this.tenantId.value).where('fiscal_year', fiscalYear).orderBy('rowid'))
+      .all(this.table().where('tenant_id', this.tenantId.value).where('fiscal_year', fiscalYear))
       .map((row) => this.hydrate(row))
       .sort((a, b) => a.sequenceNumber - b.sequenceNumber);
   }
@@ -345,9 +346,9 @@ export class DatabaseVoucherRepository implements VoucherRepository {
 
   all(): Voucher[] {
     return this.db
-      .all(this.table().where('tenant_id', this.tenantId.value).orderBy('rowid'))
+      .all(this.table().where('tenant_id', this.tenantId.value))
       .map((row) => this.hydrate(row))
-      .sort((a, b) => (a.id.value < b.id.value ? -1 : a.id.value > b.id.value ? 1 : 0));
+      .sort((a, b) => a.id.compareTo(b.id));
   }
 
   private hydrate(row: Row): Voucher {
@@ -415,12 +416,20 @@ export class DatabaseOpenItemRepository implements OpenItemRepository {
 
   byOriginEntry(entryId: Uuid): OpenItem[] {
     return this.db
-      .all(this.table().where('tenant_id', this.tenantId.value).where('origin_entry_id', entryId.value).orderBy('rowid'))
-      .map((row) => this.hydrate(row));
+      .all(this.table().where('tenant_id', this.tenantId.value).where('origin_entry_id', entryId.value))
+      .map((row) => this.hydrate(row))
+      .sort((a, b) =>
+        a.originLineIndex !== b.originLineIndex
+          ? a.originLineIndex - b.originLineIndex
+          : a.id.compareTo(b.id),
+      );
   }
 
   all(): OpenItem[] {
-    return this.db.all(this.table().where('tenant_id', this.tenantId.value).orderBy('rowid')).map((row) => this.hydrate(row));
+    return this.db
+      .all(this.table().where('tenant_id', this.tenantId.value))
+      .map((row) => this.hydrate(row))
+      .sort((a, b) => a.id.compareTo(b.id));
   }
 
   private encodeSettlements(item: OpenItem): string {
@@ -508,14 +517,14 @@ export class DatabaseCostingRunRepository implements CostingRunRepository {
 
   all(): CostingRun[] {
     return this.db
-      .all(
-        this.table()
-          .where('tenant_id', this.tenantId.value)
-          .orderBy('fiscal_year')
-          .orderBy('period')
-          .orderBy('version'),
-      )
-      .map((row) => this.hydrate(row));
+      .all(this.table().where('tenant_id', this.tenantId.value))
+      .map((row) => this.hydrate(row))
+      .sort((a, b) => {
+        const byYear = a.period.fiscalYear - b.period.fiscalYear;
+        if (byYear !== 0) return byYear;
+        const byPeriod = a.period.period - b.period.period;
+        return byPeriod !== 0 ? byPeriod : a.version - b.version;
+      });
   }
 
   private hydrate(row: Row): CostingRun {
@@ -579,14 +588,14 @@ export class DatabaseInventoryValuationRepository implements InventoryValuationR
 
   all(): InventoryValuation[] {
     return this.db
-      .all(
-        this.table()
-          .where('tenant_id', this.tenantId.value)
-          .orderBy('fiscal_year')
-          .orderBy('period')
-          .orderBy('version'),
-      )
-      .map((row) => this.hydrate(row));
+      .all(this.table().where('tenant_id', this.tenantId.value))
+      .map((row) => this.hydrate(row))
+      .sort((a, b) => {
+        const byYear = a.period.fiscalYear - b.period.fiscalYear;
+        if (byYear !== 0) return byYear;
+        const byPeriod = a.period.period - b.period.period;
+        return byPeriod !== 0 ? byPeriod : a.version - b.version;
+      });
   }
 
   private hydrate(row: Row): InventoryValuation {
@@ -652,8 +661,9 @@ export class DatabaseProvisionRepository implements ProvisionRepository {
 
   all(): Provision[] {
     return this.db
-      .all(this.table().where('tenant_id', this.tenantId.value).orderBy('id'))
-      .map((row) => this.hydrate(row));
+      .all(this.table().where('tenant_id', this.tenantId.value))
+      .map((row) => this.hydrate(row))
+      .sort((a, b) => a.id.compareTo(b.id));
   }
 
   private hydrate(row: Row): Provision {
@@ -737,8 +747,9 @@ export class DatabaseDeferralRepository implements DeferralRepository {
 
   all(): Deferral[] {
     return this.db
-      .all(this.table().where('tenant_id', this.tenantId.value).orderBy('id'))
-      .map((row) => this.hydrate(row));
+      .all(this.table().where('tenant_id', this.tenantId.value))
+      .map((row) => this.hydrate(row))
+      .sort((a, b) => a.id.compareTo(b.id));
   }
 
   private hydrate(row: Row): Deferral {
@@ -816,11 +827,11 @@ export class DatabasePartnerRepository implements PartnerRepository {
 
   all(): Partner[] {
     return this.db
-      .all(this.table().where('tenant_id', this.tenantId.value).orderBy('rowid'))
+      .all(this.table().where('tenant_id', this.tenantId.value))
       .map((row) => this.hydrate(row))
       .sort((a, b) => {
-        const byName = a.name() < b.name() ? -1 : a.name() > b.name() ? 1 : 0;
-        return byName !== 0 ? byName : a.id.value < b.id.value ? -1 : a.id.value > b.id.value ? 1 : 0;
+        const byName = compareStrings(a.name(), b.name());
+        return byName !== 0 ? byName : compareStrings(a.id.value, b.id.value);
       });
   }
 
@@ -891,7 +902,10 @@ export class DatabaseAssetRepository implements AssetRepository {
   }
 
   all(): Asset[] {
-    return this.db.all(this.table().where('tenant_id', this.tenantId.value).orderBy('rowid')).map((row) => this.hydrate(row));
+    return this.db
+      .all(this.table().where('tenant_id', this.tenantId.value))
+      .map((row) => this.hydrate(row))
+      .sort((a, b) => a.id.compareTo(b.id));
   }
 
   private payload(asset: Asset): Record<string, unknown> {
@@ -998,10 +1012,10 @@ export class DatabaseAuditTrail implements AuditTrail {
    *
    * The head is read here rather than kept in the process, because the store is the only thing that
    * knows it: a second process appending to the same tenant would otherwise link behind a head that
-   * had already moved. Two truly concurrent appends can still read the same head and both link to
-   * it; that fork is reported as a break by `auditTrailIntegrity` rather than hidden, because from
-   * the data alone a fork and a removal are the same picture. Serialising writes stays the
-   * embedding's, like every other write here.
+   * had already moved. That the head does not move *between* this read and the insert is the unit of
+   * work's doing (IMPL-049): it holds the write lock from before the operation's first read. Two
+   * appends outside one could still fork the chain, and `auditTrailIntegrity` would report the fork
+   * as a break.
    */
   append(record: AuditRecord): void {
     const chained = record.chainedTo(this.head());
@@ -1227,9 +1241,14 @@ export class DatabaseTenantRecordRepository implements TenantRecordRepository {
  * keep its own register beside the books and hope the two agreed.
  */
 export function listTenants(db: SyncDb): Array<{ id: string; name: string; baseCurrency: string }> {
-  return db.all(db.table(`${TABLE_PREFIX}tenants`).orderBy('name').orderBy('id')).map((row) => ({
-    id: String(row.id),
-    name: typeof row.name === 'string' ? row.name : '',
-    baseCurrency: typeof row.base_currency === 'string' ? row.base_currency : '',
-  }));
+  return db
+    .all(db.table(`${TABLE_PREFIX}tenants`))
+    .map((row) => ({
+      id: String(row.id),
+      name: typeof row.name === 'string' ? row.name : '',
+      baseCurrency: typeof row.base_currency === 'string' ? row.base_currency : '',
+    }))
+    // Sorted here rather than in the query, like every repository read: `name` is a text column, so
+    // an `ORDER BY` over it would be the connection's collation talking (see `port.ts`).
+    .sort((a, b) => compareStrings(a.name, b.name) || compareStrings(a.id, b.id));
 }

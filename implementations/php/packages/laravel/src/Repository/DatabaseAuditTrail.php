@@ -8,6 +8,7 @@ use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Query\Builder;
 use Summae\Core\Records\AuditRecord;
 use Summae\Core\Port\AuditTrail;
+use Summae\Core\Substrate\JsonNumber;
 use Summae\Core\Substrate\Uuid;
 use Summae\Laravel\Schema\SchemaInstaller;
 
@@ -24,10 +25,10 @@ final readonly class DatabaseAuditTrail implements AuditTrail
      *
      * The head is read here rather than kept in the process, because the store is the only thing
      * that knows it: a second process appending to the same tenant would otherwise link behind a
-     * head that had already moved. Two truly concurrent appends can still read the same head and
-     * both link to it; that fork is reported as a break by auditTrailIntegrity rather than hidden,
-     * because from the data alone a fork and a removal are the same picture. Serialising writes
-     * stays the embedding's, like every other write here.
+     * head that had already moved. That the head does not move *between* this read and the insert is
+     * the unit of work's doing (IMPL-049): it holds the lock from before the operation's first read.
+     * Two appends outside one could still fork the chain, and auditTrailIntegrity would report the
+     * fork as a break.
      */
     public function append(AuditRecord $record): void
     {
@@ -161,8 +162,8 @@ final readonly class DatabaseAuditTrail implements AuditTrail
 
         $count = (clone $query)->count();
 
-        $offset = max(0, is_int($criteria['offset'] ?? null) ? $criteria['offset'] : 0);
-        $limit = is_int($criteria['limit'] ?? null) ? $criteria['limit'] : null;
+        $offset = max(0, JsonNumber::integerOr($criteria['offset'] ?? null, 0));
+        $limit = JsonNumber::asInteger($criteria['limit'] ?? null);
 
         $page = $query->orderBy('seq');
 

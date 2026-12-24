@@ -5,6 +5,7 @@ import { Money } from '../../substrate/money.js';
 import type { Ledger } from '../../ledger/ledger.js';
 import type { AuditWriter } from '../../ledger/audit-writer.js';
 import { UnappropriatedResult } from '../projection/unappropriated-result.js';
+import { compareStrings } from '../../substrate/string-order.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -172,7 +173,7 @@ export class ResultAppropriationService {
         throw new DomainError(
           'E_APPROPRIATION_UNSUPPORTED',
           `The pack offers no appropriation target "${target}"`,
-          { target, offered: Object.keys(plug.targets).sort() },
+          { target, offered: Object.keys(plug.targets).sort(compareStrings) },
         );
       }
       // Twice the same target would post two lines on one account in one entry — legal, and a
@@ -223,6 +224,6 @@ export class ResultAppropriationService {
   offeredTargets(): string[] {
     const data = isRecord(this.ruleModule.resultAppropriation) ? this.ruleModule.resultAppropriation : null;
     if (data === null) return [];
-    return Object.keys(isRecord(data.targets) ? data.targets : {}).sort();
+    return Object.keys(isRecord(data.targets) ? data.targets : {}).sort(compareStrings);
   }
 }

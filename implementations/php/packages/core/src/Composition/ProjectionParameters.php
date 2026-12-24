@@ -16,7 +16,7 @@ use Summae\Core\Policies\Projection\Parameters;
  * `projection-parameters.test.ts`) asserts this constant equals that file, in both languages.
  * Change the schema in the knowledge base, mirror it, and the tests tell you what to change here.
  *
- * `required` is declared for completeness; enforcing it is a separate step (see validate()).
+ * `required` must be present, and validate() enforces it since IMPL-058 — see there.
  * `acceptedWithoutEffect` marks a parameter existing fixtures pass and no implementation reads —
  * declared so the gap is visible instead of hiding behind a tolerant reader.
  */
@@ -120,7 +120,10 @@ final class ProjectionParameters
             'fiscalYear' => ['type' => 'integer', 'required' => true],
         ],
         'journalExport' => [
-            'fiscalYear' => ['type' => 'integer', 'required' => true],
+            // Absent means the whole ledger, exactly as on gdpduExport — see the contract file.
+            // Declared `required` and enforced by nothing until IMPL-058; the SF-15 cross-test's
+            // oracle is the whole-ledger export, so the declaration was what was wrong.
+            'fiscalYear' => ['type' => 'integer'],
             'format' => ['type' => 'string'],
         ],
         'datevExport' => [
@@ -223,6 +226,24 @@ final class ProjectionParameters
                     'E_INPUT_INVALID',
                     sprintf('%s: parameter "%s" must be of type %s', $name, $key, $type),
                     [$key => DomainError::rejectedValue($value)],
+                );
+            }
+        }
+
+        // The third rule, and it was declared for a year before anything read it (IMPL-058): a
+        // parameter the contract calls `required` has to be there. The loop above walks the params
+        // the CALLER sent, so a missing one is exactly what it cannot see — `trialBalance {}` came
+        // back as `{"rows":[]}` with exit 0 on both engines, which is a complete,
+        // authoritative-looking, empty set of books. Fifteen projections declare it; every fixture
+        // and scenario that omits one already expected `E_INPUT_INVALID` from a hand-written check
+        // inside the projection, so this takes those checks over rather than changing what anybody
+        // was told.
+        foreach ($declared as $key => $spec) {
+            if (($spec['required'] ?? false) === true && ($params[$key] ?? null) === null) {
+                throw new DomainError(
+                    'E_INPUT_INVALID',
+                    sprintf('%s: required parameter "%s" is missing', $name, $key),
+                    ['parameter' => $key],
                 );
             }
         }

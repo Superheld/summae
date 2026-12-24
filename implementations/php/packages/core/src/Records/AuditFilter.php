@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Summae\Core\Records;
 
 use Summae\Core\Substrate\CalendarDate;
+use Summae\Core\Substrate\JsonNumber;
 
 /**
  * The criteria of `AuditTrail::find`, applied in memory (SPEC-018).
@@ -37,8 +38,8 @@ final class AuditFilter
             static fn (AuditRecord $record): bool => self::matches($record, $criteria),
         ));
 
-        $offset = max(0, is_int($criteria['offset'] ?? null) ? $criteria['offset'] : 0);
-        $limit = is_int($criteria['limit'] ?? null) ? $criteria['limit'] : null;
+        $offset = max(0, JsonNumber::integerOr($criteria['offset'] ?? null, 0));
+        $limit = JsonNumber::asInteger($criteria['limit'] ?? null);
 
         // An absent limit means "everything from the offset on" — the same rule `journal` publishes.
         $page = $limit === null || $limit < 0

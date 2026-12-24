@@ -274,6 +274,12 @@ export class InventoryService {
       ? null
       : this.requireRawString(raw.marketValue, `categories[${index}].marketValue`);
     const marketValue = marketRaw === null ? null : this.requireDecimal(marketRaw, `categories[${index}].marketValue`);
+    if (marketValue !== null && marketValue.lt(0)) {
+      throw new DomainError('E_INPUT_INVALID', `valuateInventory: categories[${index}] has a negative marketValue`, {
+        field: 'categories',
+        account: number,
+      });
+    }
     const marketText = marketValue === null || marketRaw === null ? null : decimalString(marketValue, marketRaw);
 
     const writtenDown = marketValue !== null && marketValue.lt(unitCost);
@@ -310,6 +316,17 @@ export class InventoryService {
     if (raw.unitCost !== null && raw.unitCost !== undefined) {
       const text = this.requireRawString(raw.unitCost, `categories[${index}].unitCost`);
       const value = this.requireDecimal(text, `categories[${index}].unitCost`);
+      // Sign-checked like the quantity beside it, and for the same reason rather than a legal one:
+      // a value per unit is a magnitude, so a negative one is not a cheap stock, it is an
+      // arithmetic mistake. It used to be waved through (IMPL-056) and the product landed on the
+      // balance sheet as a negative asset with a matching entry on the change account — a loss the
+      // books had not incurred. The quantity was guarded from the day it was written; the two
+      // halves of the same multiplication simply never got the same reading.
+      if (value.lt(0)) {
+        throw new DomainError('E_INPUT_INVALID', `valuateInventory: categories[${index}] has a negative unitCost`, {
+          field: 'categories',
+        });
+      }
       return [value, decimalString(value, text), 'input'];
     }
 

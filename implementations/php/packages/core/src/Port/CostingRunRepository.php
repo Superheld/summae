@@ -23,6 +23,6 @@ interface CostingRunRepository
 
     public function byId(Uuid $id): ?CostingRun;
 
-    /** @return list<CostingRun> sorted by period, then version */
+    /** @return list<CostingRun> sorted by fiscal year, then period, then version */
     public function all(): array;
 }
